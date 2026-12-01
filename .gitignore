@@ -1,0 +1,9 @@
+node_modules/
+dist/
+*.local
+.DS_Store
+Thumbs.db
+coverage/
+.claude/settings.local.json
+# backup esportati dall'app: contengono dati personali, non vanno mai nel repository
+backup-*.json

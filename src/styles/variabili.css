@@ -1,0 +1,86 @@
+/* Colori, spaziature e misure dell'app. Tema scuro per la sala poco illuminata, tema chiaro per il giorno.
+   La rifinitura completa dell'identità visiva è prevista nella fase 5. */
+
+:root {
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+  --font-numeri: ui-rounded, 'SF Pro Rounded', system-ui, sans-serif;
+
+  --spazio-1: 4px;
+  --spazio-2: 8px;
+  --spazio-3: 12px;
+  --spazio-4: 16px;
+  --spazio-5: 24px;
+  --spazio-6: 32px;
+
+  --raggio: 12px;
+  --raggio-piccolo: 8px;
+  --tocco-minimo: 48px;
+
+  --testo-piccolo: 0.875rem;
+  --testo: 1rem;
+  --testo-grande: 1.25rem;
+  --testo-titolo: 1.75rem;
+
+  --durata: 160ms;
+}
+
+/* Tema scuro (predefinito) */
+:root,
+:root[data-tema='scuro'] {
+  color-scheme: dark;
+  --sfondo: #16120f;
+  --superficie: #211b17;
+  --superficie-alta: #2c241f;
+  --bordo: #3a302a;
+  --testo-primario: #f4ece4;
+  --testo-secondario: #b9aa9c;
+  --accento: #e8623a;
+  --accento-testo: #1a0d07;
+  --accento-tenue: #4a2618;
+  --successo: #6fbf73;
+  --successo-tenue: #1f3a22;
+  --attenzione: #e9b949;
+  --pericolo: #ef6a5f;
+  --tavolo: #3b4a44;
+  --divanetto: #6b4a2e;
+}
+
+:root[data-tema='chiaro'] {
+  color-scheme: light;
+  --sfondo: #f7f2ec;
+  --superficie: #ffffff;
+  --superficie-alta: #f0e8df;
+  --bordo: #e2d6ca;
+  --testo-primario: #231a14;
+  --testo-secondario: #6d5d50;
+  --accento: #c8461f;
+  --accento-testo: #ffffff;
+  --accento-tenue: #fbe3d9;
+  --successo: #2f8a3a;
+  --successo-tenue: #dff1e1;
+  --attenzione: #a86f00;
+  --pericolo: #c0392b;
+  --tavolo: #cfe0d8;
+  --divanetto: #d9b48f;
+}
+
+@media (prefers-color-scheme: light) {
+  :root[data-tema='sistema'] {
+    color-scheme: light;
+    --sfondo: #f7f2ec;
+    --superficie: #ffffff;
+    --superficie-alta: #f0e8df;
+    --bordo: #e2d6ca;
+    --testo-primario: #231a14;
+    --testo-secondario: #6d5d50;
+    --accento: #c8461f;
+    --accento-testo: #ffffff;
+    --accento-tenue: #fbe3d9;
+    --successo: #2f8a3a;
+    --successo-tenue: #dff1e1;
+    --attenzione: #a86f00;
+    --pericolo: #c0392b;
+    --tavolo: #cfe0d8;
+    --divanetto: #d9b48f;
+  }
+}
