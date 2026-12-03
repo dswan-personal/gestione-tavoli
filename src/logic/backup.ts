@@ -73,7 +73,7 @@ const pulisciElemento = (e: unknown): ElementoPianta =>
   scegli<ElementoPianta>(isOggetto(e) ? e : {}, ['id', 'tipo', 'x', 'y', 'larghezza', 'altezza', 'etichetta']);
 
 function pulisciSala(o: Grezzo): Sala {
-  const s = scegli<Sala>(o, ['id', 'nome', 'ordine', 'larghezza', 'altezza', 'elementi']);
+  const s = scegli<Sala>(o, ['id', 'nome', 'ordine', 'larghezza', 'altezza', 'elementi', 'forma', 'unioniLibere']);
   if (Array.isArray(s.elementi)) s.elementi = s.elementi.map(pulisciElemento);
   return s;
 }

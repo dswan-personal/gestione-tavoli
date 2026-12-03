@@ -113,7 +113,7 @@ export function Calendario() {
                   <button
                     type="button"
                     class={classi}
-                    aria-label={`${g.giorno}: ${descrizione}${serata?.doppioTurno ? ', doppio turno' : ''}${serata?.salaSottoAperta ? ', sala sotterranea aperta' : ''}`}
+                    aria-label={`${g.giorno}: ${descrizione}${serata?.doppioTurno ? ', doppio turno' : ''}${serata?.salaSottoAperta ? ', sala tavoloni aperta' : ''}`}
                     aria-current={g.data === oggiData ? 'date' : undefined}
                     onClick={() => (location.hash = `#/prenotazioni/${g.data}`)}
                   >
@@ -127,7 +127,7 @@ export function Calendario() {
                     {(serata?.doppioTurno || serata?.salaSottoAperta) && (
                       <span class="calendario__segni" aria-hidden="true">
                         {serata.doppioTurno && <span class="distintivo">2 turni</span>}
-                        {serata.salaSottoAperta && <span class="distintivo">sotto</span>}
+                        {serata.salaSottoAperta && <span class="distintivo">tavoloni</span>}
                       </span>
                     )}
                   </button>

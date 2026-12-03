@@ -1,11 +1,12 @@
 import { Fragment } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { getDati, type Id, type Sala, type Tavolo, type TipoUnione, type Unione } from '../data';
-import { ID_SALA_PRINCIPALE } from '../data/datiIniziali';
+import { ID_SALA_PRINCIPALE, PIANTINE_STANDARD } from '../data/datiIniziali';
 import { nuovoId } from '../data/repository';
-import { nomeCombinazione, postiUnioneLibera } from '../logic/assegnazioneTavoli';
+import { nomeCombinazione, postiCombinazione } from '../logic/assegnazioneTavoli';
 import { messaggioErrore } from '../ui/errori';
 import { ContenitorePiantina, Legenda, Piantina, type Spostamento, type StatoTavolo } from '../ui/Piantina';
+import { PulsanteConferma } from '../ui/PulsanteConferma';
 import { SchedeSale } from '../ui/SchedeSale';
 
 interface Stato {
@@ -25,6 +26,7 @@ export function Tavoli() {
   const [modifica, setModifica] = useState(false);
   const [selezionati, setSelezionati] = useState<Id[]>([]);
   const [errore, setErrore] = useState<string | null>(null);
+  const [avviso, setAvviso] = useState<string | null>(null);
 
   async function carica() {
     try {
@@ -67,6 +69,7 @@ export function Tavoli() {
   for (const t of tavoliSala) stati.set(t.id, !t.attivo ? 'inattivo' : sel.includes(t.id) ? 'selezionato' : 'libero');
 
   function tocca(id: Id) {
+    setErrore(null);
     if (modifica) {
       setSelezionati((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
     } else {
@@ -75,6 +78,7 @@ export function Tavoli() {
   }
 
   function cambiaSala(id: Id) {
+    setAvviso(null);
     setSalaId(id);
     setSelezionati([]);
   }
@@ -146,7 +150,7 @@ export function Tavoli() {
 
       <SchedeSale sale={stato.sale} attiva={sala.id} onCambia={cambiaSala} />
 
-      {errore && (
+      {errore && sel.length === 0 && (
         <p class="avviso-errore" role="alert">
           {errore}
         </p>
@@ -183,15 +187,58 @@ export function Tavoli() {
         </div>
 
         <aside class="pannello" aria-live="polite">
+          {errore && sel.length > 0 && (
+            <p class="avviso-errore" role="alert">
+              {errore}
+            </p>
+          )}
           {sel.length === 0 && (
             <p class="sottotitolo">
               {modifica ? 'Seleziona un tavolo per modificarlo.' : 'Tocca un tavolo per vederne i dettagli.'}
             </p>
           )}
+          {avviso && sel.length === 0 && (
+            <p class="avviso-ok" role="status">
+              {avviso}
+            </p>
+          )}
+          {modifica && sel.length === 0 && PIANTINE_STANDARD[sala.id] && (
+            <div class="scheda scheda-ripristino">
+              <h2>Piantina standard</h2>
+              <p class="sottotitolo">
+                Rimette tavoli, posti, sedie e unioni di questa sala come all'inizio. I tavoli aggiunti a mano
+                vengono tolti.
+              </p>
+              <div class="azioni">
+                <PulsanteConferma
+                  etichetta="Ripristina la piantina standard"
+                  domanda={`Rimettere la piantina standard in ${sala.nome}? Spostamenti, rotazioni, unioni e tavoli aggiunti di questa sala andranno persi (i tavoli già usati in una prenotazione vengono solo disattivati).`}
+                  conferma="Sì, ripristina"
+                  onConferma={() => {
+                    setAvviso(null);
+                    void esegui(async () => {
+                      const { disattivati } = await (await getDati()).ripristinaPiantina(sala.id);
+                      setAvviso(
+                        disattivati > 0
+                          ? `Piantina standard ripristinata. ${disattivati === 1 ? '1 tavolo aggiunto era già usato in una prenotazione: è stato disattivato.' : `${disattivati} tavoli aggiunti erano già usati in una prenotazione: sono stati disattivati.`}`
+                          : 'Piantina standard ripristinata.',
+                      );
+                    });
+                  }}
+                />
+              </div>
+            </div>
+          )}
           {unoSolo && !modifica && <DettaglioTavolo tavolo={unoSolo} unioni={unioniDelTavolo} />}
           {unoSolo && modifica && (
             <>
-              <ModificaTavolo key={unoSolo.id} tavolo={unoSolo} esegui={esegui} onEliminato={() => setSelezionati([])} />
+              <ModificaTavolo
+                key={unoSolo.id}
+                tavolo={unoSolo}
+                unioni={unioniDelTavolo}
+                esegui={esegui}
+                onEliminato={() => setSelezionati([])}
+              />
               {unioniDelTavolo.map((u) => (
                 <ModificaUnione key={u.id} unione={u} tavoli={tavoliSala} esegui={esegui} />
               ))}
@@ -203,6 +250,7 @@ export function Tavoli() {
               ids={sel}
               tavoli={tavoliSala}
               unioni={unioniSala}
+              sale={stato.sale}
               esegui={esegui}
               onCreata={() => setSelezionati([])}
             />
@@ -247,7 +295,18 @@ function numero(v: string): number {
   return v.trim() === '' ? Number.NaN : Number(v);
 }
 
-function ModificaTavolo({ tavolo, esegui, onEliminato }: { tavolo: Tavolo; esegui: Esegui; onEliminato: () => void }) {
+function ModificaTavolo({
+  tavolo,
+  unioni,
+  esegui,
+  onEliminato,
+}: {
+  tavolo: Tavolo;
+  unioni: Unione[];
+  esegui: Esegui;
+  onEliminato: () => void;
+}) {
+  const frequenti = unioni.filter((u) => u.tipo === 'frequente').map((u) => u.nome);
   const [nome, setNome] = useState(tavolo.nome);
   const [ideali, setIdeali] = useState(String(tavolo.postiIdeali));
   const [max, setMax] = useState(String(tavolo.postiMax));
@@ -292,16 +351,14 @@ function ModificaTavolo({ tavolo, esegui, onEliminato }: { tavolo: Tavolo; esegu
         <button type="button" onClick={() => void salva({ attivo: !tavolo.attivo })}>
           {tavolo.attivo ? 'Disattiva' : 'Riattiva'}
         </button>
-        <button
-          type="button"
-          class="pericolo"
-          onClick={() => {
-            if (!confirm(`Eliminare il tavolo ${tavolo.nome}?`)) return;
-            void esegui(async () => (await getDati()).eliminaTavolo(tavolo.id)).then((ok) => ok && onEliminato());
-          }}
-        >
-          Elimina
-        </button>
+        <PulsanteConferma
+          etichetta="Elimina"
+          domanda={`Eliminare il tavolo ${tavolo.nome}?${
+            frequenti.length ? ` Verrà eliminata anche l'unione frequente ${frequenti.join(', ')}.` : ''
+          }`}
+          conferma="Sì, elimina"
+          onConferma={() => void esegui(async () => (await getDati()).eliminaTavolo(tavolo.id)).then((ok) => ok && onEliminato())}
+        />
       </div>
     </form>
   );
@@ -350,26 +407,24 @@ function ModificaUnione({ unione, tavoli, esegui }: { unione: Unione; tavoli: Ta
         <button type="submit" class="primario">
           Salva
         </button>
-        <button
-          type="button"
-          class="pericolo"
-          onClick={() => {
-            const msg =
-              unione.tipo === 'standard'
-                ? `Dividere per sempre il tavolo ${unione.nome}? I due tavoli diventeranno indipendenti.`
-                : `Eliminare l'unione frequente ${unione.nome}?`;
-            if (confirm(msg)) void esegui(async () => (await getDati()).eliminaUnione(unione.id));
-          }}
-        >
-          {unione.tipo === 'standard' ? 'Dividi' : 'Elimina unione'}
-        </button>
+        <PulsanteConferma
+          etichetta={unione.tipo === 'standard' ? 'Dividi' : 'Elimina unione'}
+          domanda={
+            unione.tipo === 'standard'
+              ? `Dividere per sempre il tavolo ${unione.nome}? I due tavoli diventeranno indipendenti.`
+              : `Eliminare l'unione frequente ${unione.nome}?`
+          }
+          conferma={unione.tipo === 'standard' ? 'Sì, dividi' : 'Sì, elimina'}
+          onConferma={() => void esegui(async () => (await getDati()).eliminaUnione(unione.id))}
+        />
       </div>
     </form>
   );
 }
 
-function NuovaUnione(p: { ids: Id[]; tavoli: Tavolo[]; unioni: Unione[]; esegui: Esegui; onCreata: () => void }) {
-  const posti = postiUnioneLibera(p.ids.length);
+function NuovaUnione(p: { ids: Id[]; tavoli: Tavolo[]; unioni: Unione[]; sale: Sala[]; esegui: Esegui; onCreata: () => void }) {
+  // Unione nuova: nessuna unione salvata con questi tavoli, quindi si usano le regole della sala.
+  const posti = postiCombinazione(p.ids, p.tavoli, [], p.sale);
   const [nome, setNome] = useState(nomeCombinazione(p.ids, p.tavoli, p.unioni).slice(0, 20));
   const [tipo, setTipo] = useState<TipoUnione>('frequente');
   const [ideali, setIdeali] = useState(String(posti.ideali));

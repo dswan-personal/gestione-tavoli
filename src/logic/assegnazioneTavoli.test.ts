@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  SALA_TAVOLONI,
+  TAVOLI_TAVOLONI,
   ID_SALA_PRINCIPALE,
   ID_SALA_SOTTERRANEA,
   SALA_PRINCIPALE,
@@ -14,6 +16,7 @@ import {
   postiCombinazione,
   postiRichiesti,
   postiUnioneLibera,
+  postiUnioneTavoloni,
   saleDaConsiderare,
   seggioloniUsati,
   suggerisciTavoli,
@@ -146,8 +149,8 @@ describe('suggerimento', () => {
     expect(primo(richiesta(5))?.nome).toBe('5');
   });
 
-  it('6 persone: prima l\'unione frequente 10 + 9, poi i doppi centrali', () => {
-    expect(nomi(richiesta(6)).slice(0, 3)).toEqual(['10 + 9', '7', '6']);
+  it('6 persone: prima i tavoli da 6 (7 e 6), poi l\'unione frequente 10 + 9', () => {
+    expect(nomi(richiesta(6)).slice(0, 3)).toEqual(['7', '6', '10 + 9']);
   });
 
   it('i doppi a muro non si dividono mai', () => {
@@ -292,5 +295,44 @@ describe('seggioloni e colore delle sedie', () => {
     expect(nomi(richiesta(5, { tavoli, unioni: [] }))[0]).toBe('9 + 8');
     const tuttiNeri = [copia('10', 'nera'), copia('9', 'nera'), copia('8', 'nera')];
     expect(nomi(richiesta(5, { tavoli: tuttiNeri, unioni: [] }))[0]).toBe('10 + 9');
+  });
+});
+
+describe('sala tavoloni (unioni libere)', () => {
+  const tav = (n: string) => TAVOLI_TAVOLONI.find((t) => t.nome === n)!;
+  const nella = (persone: number, over: Partial<RichiestaAssegnazione> = {}) =>
+    richiesta(persone, { sale: [SALA_TAVOLONI], tavoli: TAVOLI_TAVOLONI, unioni: [], ...over });
+
+  it('i posti di tavoli uniti sono la somma meno i due capotavola persi a ogni giunzione', () => {
+    expect(postiUnioneTavoloni([tav('41'), tav('45')])).toEqual({ ideali: 12, max: 12 });
+    expect(postiUnioneTavoloni([tav('41'), tav('42'), tav('44')])).toEqual({ ideali: 20, max: 20 });
+    expect(postiCombinazione([tav('41').id, tav('42').id], TAVOLI_TAVOLONI, [], [SALA_TAVOLONI])).toEqual({ ideali: 14, max: 14 });
+    // Senza le sale si usa la regola della sala principale.
+    expect(postiCombinazione([tav('41').id, tav('42').id], TAVOLI_TAVOLONI, [])).toEqual(postiUnioneLibera(2));
+  });
+
+  it('8 persone: un tavolo grande da solo', () => {
+    const p = primo(nella(8));
+    expect(p?.tavoliIds).toHaveLength(1);
+    expect(p?.posti.max).toBe(8);
+  });
+
+  it('12 persone: un grande e un piccolo (8 + 6 − 2), i più vicini', () => {
+    const p = primo(nella(12));
+    expect(p?.posti.max).toBe(12);
+    expect(p?.tavoliIds.map((id) => TAVOLI_TAVOLONI.find((t) => t.id === id)!.postiMax).sort()).toEqual([6, 8]);
+  });
+
+  it('14 persone: due grandi, i più vicini tra loro; si uniscono anche tavoli non in fila', () => {
+    const p = primo(nella(14));
+    expect(p).toMatchObject({ tipo: 'libera', posti: { ideali: 14, max: 14 } });
+    expect(p?.nome).toBe('41 + 42');
+  });
+
+  it('usa i tavoli rimasti liberi in quel turno', () => {
+    const occupati = [pren([], { tavoliIds: [tav('41').id, tav('42').id] })];
+    const p = primo(nella(14, { prenotazioni: occupati }));
+    expect(p?.tavoliIds).not.toContain(tav('41').id);
+    expect(p?.posti.max).toBeGreaterThanOrEqual(14);
   });
 });

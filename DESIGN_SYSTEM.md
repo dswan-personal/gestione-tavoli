@@ -7,8 +7,8 @@ modifica alla grafica. I valori precisi stanno in `src/styles/variabili.css`: qu
 
 - **Moderna ed elegante, come il locale.** La pizzeria ha uno stile curato: l'app deve sembrare uno strumento
   di lavoro sobrio, non un gioco.
-- **Pochi colori.** Base neutra e un solo colore d'accento. Il colore si usa solo quando comunica qualcosa
-  (stato di un tavolo, ritardo, errore), mai per decorare.
+- **Pochi colori.** Base neutra e un accento neutro (crema sul tema scuro, quasi nero sul chiaro). Il colore
+  si usa solo quando comunica qualcosa (stato di un tavolo, ritardo, errore), mai per decorare.
 - **Niente decorazioni inutili:** niente rettangoli colorati di riempimento, bagliori, ombre colorate,
   sfumature, emoji, puntini decorativi.
 - **La piantina deve somigliare alla sala vera**, così i camerieri la riconoscono a colpo d'occhio.
@@ -29,12 +29,14 @@ modifica alla grafica. I valori precisi stanno in `src/styles/variabili.css`: qu
 | --- | --- | --- |
 | Sfondo scuro `#141210` | nero dei social | tema scuro, per la sala la sera |
 | Sfondo chiaro `#f4efe8` | crema delle pareti | tema chiaro, di giorno |
-| Accento terracotta | mattoni delle volte | azione principale, selezione, pagina attiva. Uno per schermata. |
+| Accento neutro: crema `#ece3d6` (scuro), quasi nero `#1e1a16` (chiaro) | crema delle pareti, bianco e nero dei social | azione principale, selezione, pagina attiva. Uno per schermata. |
 | Verde salvia | sedie verdi | tavolo con i clienti arrivati, conferme |
 | Rovere / ocra | tavoli in legno | tavolo libero (riempimento), tavolo prenotato (contorno) |
 | Rosso smorzato | — | errori, tavolo occupato nella scelta |
 | Beige | divanetti | divanetti nella piantina |
 
+- **Il rosso è solo per errori ed eliminazioni.** Il titolare ha bocciato il terracotta come colore principale:
+  era troppo simile al rosso degli errori e "Salva" sembrava un'azione pericolosa.
 - Gli stati usano un **fondo tenue + contorno colorato**, mai blocchi di colore pieno.
 - Testo secondario grigio caldo, mai grigio freddo.
 - Ogni colore deve funzionare in tutti e due i temi (scuro e chiaro). Se ne serve uno nuovo, va aggiunto
@@ -52,7 +54,9 @@ modifica alla grafica. I valori precisi stanno in `src/styles/variabili.css`: qu
 ## Componenti
 
 - **Contatori** (pagina Serata): etichetta sopra, numero grande e sottile sotto.
-- **Pulsanti:** alti almeno 48 px. Un solo pulsante principale (terracotta) per schermata, gli altri neutri.
+- **Conferme:** mai le finestre del browser (`confirm()`), che alcuni browser bloccano senza mostrarle: si usa
+  `PulsanteConferma`, che fa comparire la domanda nella pagina.
+- **Pulsanti:** alti almeno 48 px. Un solo pulsante principale (accento neutro) per schermata, gli altri neutri.
 - **Schede e liste:** bordi sottili e angoli poco arrotondati (6–10 px). Niente ombre.
 - **Avvisi:** contorno e testo colorati su fondo tenue.
 - **Testi:** in italiano, brevi e concreti.
@@ -68,6 +72,7 @@ modifica alla grafica. I valori precisi stanno in `src/styles/variabili.css`: qu
   I tavoli a muro stanno un po' sopra il divanetto, come in sala. Nessun cuscino o rettangolo colorato.
 - **Colonne:** quelle dei due lati sono alla stessa altezza (per esempio quella del 16 è di fronte a quella del 5)
   e sporgono dal muro fino a circa metà dei tavoli a muro.
+- **Forma della sala** come quella vera: la saletta ha le pareti dritte e il fondo ad arco (forma `arco`).
 - **Niente piante** né altri oggetti decorativi: il titolare le ha bocciate.
 - **Sedie:** sedie bistrot viste dall'alto (seduta tonda e schienale ad arco verso l'esterno), del loro colore
   vero: nere ai tavoli 7, 8, 9, 10 e in saletta, verdi ai tavoli a muro e al 6. Le sedie con i braccioli hanno lo
@@ -75,8 +80,12 @@ modifica alla grafica. I valori precisi stanno in `src/styles/variabili.css`: qu
   quando serve sono tratteggiate.
 - **I dati della sala vengono dal titolare** (numero e posizione di sedie, colonne, divanetti): se le foto non
   bastano a capire un dettaglio, chiedere prima di disegnarlo.
+- **Tavoli uniti per una prenotazione** (es. 10 + 9 + 8 per 8 persone): si disegnano come un tavolo solo,
+  lungo quanto i tavoli uniti, con il nome della combinazione e della prenotazione. Altrimenti la piantina
+  non fa capire niente (richiesta del titolare).
+- **Seggiolone:** un'icona piccola e neutra (tondino con la seggiola) sull'angolo del tavolo dove c'è il bambino.
 - **Stato del tavolo:** si legge dal contorno e da un fondo tenue (vedi Colori). Il tavolo scelto ha il
-  contorno terracotta più spesso.
+  contorno spesso del colore d'accento (crema / quasi nero).
 
 ## Da evitare
 

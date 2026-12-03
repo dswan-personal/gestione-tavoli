@@ -22,7 +22,7 @@ const elementi: ElementoPianta[] = [
   { id: 'el-sala-festa', tipo: 'passaggio', x: 990, y: 70, larghezza: 20, altezza: 120, etichetta: 'Sala festa' },
   { id: 'el-banco-pizza', tipo: 'bancone', x: 330, y: 1310, larghezza: 340, altezza: 110, etichetta: 'Banco pizza' },
   { id: 'el-bagni', tipo: 'passaggio', x: -10, y: 1310, larghezza: 20, altezza: 100, etichetta: 'Bagni' },
-  { id: 'el-scale', tipo: 'passaggio', x: 840, y: 1340, larghezza: 160, altezza: 110, etichetta: 'Scale – sala sotterranea' },
+  { id: 'el-scale', tipo: 'passaggio', x: 840, y: 1340, larghezza: 160, altezza: 110, etichetta: 'Scale – sala tavoloni' },
   // Divanetti lungo i muri, tra una colonna e l'altra
   { id: 'el-div-s1', tipo: 'divanetto', x: 0, y: 230, larghezza: 55, altezza: 450 },
   { id: 'el-div-s2', tipo: 'divanetto', x: 0, y: 760, larghezza: 55, altezza: 440 },
@@ -45,7 +45,10 @@ export const SALA_PRINCIPALE: Sala = {
   elementi,
 };
 
-/** Sala sotterranea: la piantina verrà disegnata più avanti (i tavoli si aggiungono dall'app). */
+/**
+ * Sala sotterranea com'era fino alla versione 11 (usata dalle migrazioni 2 e 8). Dalla versione 12 si chiama
+ * "Sala tavoloni": vedi `SALA_TAVOLONI`.
+ */
 export const SALA_SOTTERRANEA: Sala = {
   id: ID_SALA_SOTTERRANEA,
   nome: 'Sala sotterranea',
@@ -176,4 +179,137 @@ export const IMPOSTAZIONI_INIZIALI: Impostazioni = {
   sogliaGruppoGrande: SOGLIA_GRUPPO_GRANDE,
   seggioloni: SEGGIOLONI,
   tema: 'sistema',
+};
+
+// ---- Saletta (dalla foto dell'utente, 2026-12-03) ----
+// Sala piccola a sinistra dell'ingresso: pareti dritte e il fondo ad arco (schizzo dell'utente, versione 14).
+// Dall'ingresso (in basso): il 21 a sinistra contro il muro, girato; il 18 a destra con una colonna sotto;
+// il 19 a destra più in fondo; il 20 in fondo, sotto l'arco. Tavoli un po' più lunghi di
+// quelli della sala principale (90×70), da 2 persone, con le due sedie nere con i braccioli sui lati corti,
+// una di fronte all'altra (versione 10).
+// Si uniscono solo tra di loro e solo come ultima spiaggia: niente unioni automatiche, si uniscono a mano.
+// Gli sgabellini del 18, 19 e 20 non sono disegnati. Misure a occhio.
+
+export const ID_SALETTA = 'saletta';
+
+export const SALETTA: Sala = {
+  id: ID_SALETTA,
+  nome: 'Saletta',
+  ordine: 2,
+  larghezza: 460,
+  altezza: 540,
+  forma: 'arco',
+  elementi: [
+    { id: 'el-saletta-ingresso', tipo: 'ingresso', x: 60, y: 530, larghezza: 220, altezza: 20, etichetta: 'Ingresso' },
+    { id: 'el-saletta-colonna', tipo: 'colonna', x: 345, y: 505, larghezza: 115, altezza: 35 },
+  ],
+};
+
+export const LUNGHEZZA_TAVOLO_SALETTA = 90;
+
+/** [nome, x, y, rotazione] in ordine di conteggio: 18 → 21. Il 21 è girato (deciso dall'utente). */
+const righeSaletta: [string, number, number, Tavolo['rotazione']][] = [
+  ['18', 340, 400, 0],
+  ['19', 340, 190, 0],
+  ['20', 185, 20, 0],
+  ['21', 0, 400, 90],
+];
+
+export const TAVOLI_SALETTA: Tavolo[] = righeSaletta.map(([nome, x, y, rotazione], i) => ({
+  id: `t-saletta-${nome}`,
+  salaId: ID_SALETTA,
+  nome,
+  ordine: 100 + i,
+  x,
+  y,
+  larghezza: LUNGHEZZA_TAVOLO_SALETTA,
+  altezza: LATO_TAVOLO,
+  rotazione,
+  postiMax: 2,
+  postiIdeali: 2,
+  sedute: nere(sedute(['sedia', 'ovest', 1], ['sedia', 'est', 1])),
+  attivo: true,
+  unibile: false,
+}));
+
+// ---- Sala tavoloni (ex sala sotterranea; foto dell'utente, 2026-12-03) ----
+// Sala lunga con le volte, sotto la sala principale (si scende dalle scale). 4 tavoli grandi da 8 (41–44) e
+// 2 piccoli da 6, sedie verdi senza braccioli. Ogni sera le unioni cambiano: tutti i tavoli
+// si possono unire tra loro (`unioniLibere`), i posti sono la somma meno i capotavola persi a ogni giunzione.
+// In tutto il locale le sedie verdi senza braccioli sono 48: i capotavola qui sono "aggiuntivi" (si portano solo
+// se servono), così le sedie fisse non superano quelle che ci sono. Disposizione sistemata dall'utente nell'app
+// (versione 13): scale nell'angolo in basso a sinistra, due colonne sui muri all'altezza del tavolo 43 come nella
+// sala principale. Numeri dal 41 vicino alle scale, fila per fila dal basso, ogni fila da sinistra a destra.
+
+export const ID_SALA_TAVOLONI = ID_SALA_SOTTERRANEA;
+
+/** Scale e colonne della sala tavoloni (versione 13). */
+export function ELEMENTI_TAVOLONI(): ElementoPianta[] {
+  return [
+    { id: 'el-tavoloni-scale', tipo: 'passaggio', x: 0, y: 880, larghezza: 140, altezza: 120, etichetta: 'Scale' },
+    { id: 'el-tavoloni-col-s', tipo: 'colonna', x: 0, y: 455, larghezza: 75, altezza: 80 },
+    { id: 'el-tavoloni-col-d', tipo: 'colonna', x: 625, y: 455, larghezza: 75, altezza: 80 },
+  ];
+}
+
+export const SALA_TAVOLONI: Sala = {
+  id: ID_SALA_TAVOLONI,
+  nome: 'Sala tavoloni',
+  ordine: 3,
+  larghezza: 700,
+  altezza: 1000,
+  unioniLibere: true,
+  elementi: ELEMENTI_TAVOLONI(),
+};
+
+const tavolone = (nome: string, x: number, y: number, grande: boolean, rotazione: Tavolo['rotazione'], i: number): Tavolo => {
+  const perLato = grande ? 3 : 2;
+  return {
+    id: `t-tavoloni-${nome}`,
+    salaId: ID_SALA_TAVOLONI,
+    nome,
+    ordine: 200 + i,
+    x,
+    y,
+    larghezza: grande ? 200 : 130,
+    altezza: 90,
+    rotazione,
+    postiMax: grande ? 8 : 6,
+    postiIdeali: grande ? 8 : 6,
+    sedute: [
+      { tipo: 'sedia', lato: 'nord', quantita: perLato, colore: 'verde', senzaBraccioli: true },
+      { tipo: 'sedia', lato: 'sud', quantita: perLato, colore: 'verde', senzaBraccioli: true },
+      { tipo: 'sedia', lato: 'ovest', quantita: 1, colore: 'verde', senzaBraccioli: true, aggiuntiva: true },
+      { tipo: 'sedia', lato: 'est', quantita: 1, colore: 'verde', senzaBraccioli: true, aggiuntiva: true },
+    ],
+    attivo: true,
+    unibile: true,
+  };
+};
+
+export const TAVOLI_TAVOLONI: Tavolo[] = [
+  // In basso, vicino alle scale
+  tavolone('41', 225, 725, true, 270, 0),
+  tavolone('42', 460, 730, true, 90, 1),
+  // In mezzo, all'altezza delle colonne
+  tavolone('43', 415, 450, false, 180, 2),
+  // In alto
+  tavolone('44', 0, 155, true, 90, 3),
+  tavolone('45', 295, 110, false, 90, 4),
+  tavolone('46', 495, 155, true, 90, 5),
+];
+
+// ---- Piantine standard, per il pulsante "Ripristina la piantina standard" ----
+
+export interface PiantinaStandard {
+  sala: Sala;
+  tavoli: Tavolo[];
+  unioni: Unione[];
+}
+
+/** Disposizione standard di ogni sala che ne ha una (sala principale, saletta, sala tavoloni). */
+export const PIANTINE_STANDARD: Readonly<Record<string, PiantinaStandard>> = {
+  [ID_SALA_PRINCIPALE]: { sala: SALA_PRINCIPALE, tavoli: TAVOLI_INIZIALI, unioni: UNIONI_INIZIALI },
+  [ID_SALETTA]: { sala: SALETTA, tavoli: TAVOLI_SALETTA, unioni: [] },
+  [ID_SALA_TAVOLONI]: { sala: SALA_TAVOLONI, tavoli: TAVOLI_TAVOLONI, unioni: [] },
 };

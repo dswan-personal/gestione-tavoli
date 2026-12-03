@@ -3,6 +3,7 @@
 
 import {
   COLORI_SEDIA,
+  FORME_SALA,
   STATI_PRENOTAZIONE,
   type ColoreSedia,
   TIPI_ELEMENTI,
@@ -151,6 +152,8 @@ export function erroriSala(s: Sala): string[] {
   if (!idValido(s.id)) e.push('Identificativo non valido.');
   if (!testoValido(s.nome, LIMITI.nome, true)) e.push('Il nome della sala è obbligatorio.');
   if (![s.larghezza, s.altezza].every((v) => numeroFinito(v) && v > 0)) e.push('Dimensioni della sala non valide.');
+  if (s.forma !== undefined && !FORME_SALA.includes(s.forma)) e.push('Forma della sala non valida.');
+  if (s.unioniLibere !== undefined && typeof s.unioniLibere !== 'boolean') e.push('Impostazione delle unioni della sala non valida.');
   if (!Array.isArray(s.elementi) || s.elementi.length > 500 || !s.elementi.every(elementoValido)) {
     e.push('Elementi della piantina non validi.');
   }
@@ -171,7 +174,7 @@ export function erroriTurni(c: ConfigTurni): string[] {
 export function erroriSerata(s: Serata): string[] {
   const e = erroriTurni(s);
   if (!isData(s.data)) e.push('Data della serata non valida.');
-  if (typeof s.salaSottoAperta !== 'boolean') e.push('Impostazione della sala sotterranea non valida.');
+  if (typeof s.salaSottoAperta !== 'boolean') e.push('Impostazione della sala tavoloni non valida.');
   return e;
 }
 

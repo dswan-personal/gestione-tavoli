@@ -3,17 +3,21 @@
 // Regole concordate (fase 2):
 // - Un tavolo è occupato solo nel turno della sua prenotazione (in attesa o arrivata).
 // - Prima le soluzioni che bastano con i posti ideali; i posti massimi solo se non c'è altro.
-// - A parità: meno posti sprecati, poi niente tavoli doppi divisi, poi unione frequente → tavolo doppio →
-//   tavolo singolo → unione libera, poi i tavoli a muro (i centrali restano liberi per le unioni),
+// - A parità: meno posti sprecati, poi niente tavoli doppi divisi, poi tavolo doppio → tavolo singolo →
+//   unione frequente → unione libera (prima i tavoli da 6, poi il 10 + 9; cambiato il 2026-12-03), poi i tavoli a muro (i centrali restano liberi per le unioni),
 //   infine l'ordine dei camerieri.
 // - I tavoli a muro non si dividono e non si uniscono in automatico (solo a mano).
 // - I tavoli centrali ("unibili") si uniscono in automatico se sono vicini e in fila.
-// - Gruppi grandi: se la sala sotterranea è aperta vanno prima lì, altrimenti si uniscono i centrali.
+// - Gruppi grandi: se la sala tavoloni (ex sotterranea) è aperta vanno prima lì, altrimenti si uniscono i centrali.
+// - Sala tavoloni: unioni libere tra tutti i suoi tavoli, posti = somma − 2 per giunzione, prima i più vicini.
 // - Ogni seggiolone occupa un posto ("3+1" = 4 posti). Al massimo i seggioloni del locale per turno.
 // - Unendo tavoli, a parità di posti si preferiscono sedie dello stesso colore.
+// - "Assegna tavoli" (assegnaTutte): prima i gruppi più grandi, poi per orario; il cliente abituale
+//   riprende il tavolo dell'ultima volta se è libero, basta e non spreca più di 2 posti.
 
 import { ID_SALA_SOTTERRANEA } from '../data/datiIniziali';
 import type { ColoreSedia, Id, Prenotazione, Sala, Tavolo, Unione } from '../data/tipi';
+import { minutiSerata } from './date';
 import { inFila, vicini } from './piantina';
 
 export interface Posti {
@@ -86,8 +90,20 @@ function stessoInsieme(a: readonly Id[], b: readonly Id[]): boolean {
   return a.length === b.length && a.every((id) => b.includes(id));
 }
 
-/** Posti di una combinazione qualsiasi di tavoli (anche scelta a mano). */
-export function postiCombinazione(tavoliIds: Id[], tavoli: Tavolo[], unioni: Unione[]): Posti {
+/**
+ * Posti di tavoli uniti in una sala con le unioni libere (sala tavoloni): la somma dei posti meno i due
+ * capotavola che si perdono a ogni giunzione. Es. un grande da 8 e un piccolo da 6: 8 + 6 − 2 = 12.
+ */
+export function postiUnioneTavoloni(tavoli: Tavolo[]): Posti {
+  const giunzioni = 2 * Math.max(0, tavoli.length - 1);
+  return {
+    ideali: tavoli.reduce((n, t) => n + t.postiIdeali, 0) - giunzioni,
+    max: tavoli.reduce((n, t) => n + t.postiMax, 0) - giunzioni,
+  };
+}
+
+/** Posti di una combinazione qualsiasi di tavoli (anche scelta a mano). Con `sale` riconosce le unioni libere. */
+export function postiCombinazione(tavoliIds: Id[], tavoli: Tavolo[], unioni: Unione[], sale?: Sala[]): Posti {
   if (tavoliIds.length === 0) return { ideali: 0, max: 0 };
   if (tavoliIds.length === 1) {
     const t = tavoli.find((x) => x.id === tavoliIds[0]);
@@ -95,6 +111,9 @@ export function postiCombinazione(tavoliIds: Id[], tavoli: Tavolo[], unioni: Uni
   }
   const u = unioni.find((x) => stessoInsieme(x.tavoliIds, tavoliIds));
   if (u) return { ideali: u.postiIdeali, max: u.postiMax };
+  const scelti = tavoli.filter((t) => tavoliIds.includes(t.id));
+  const sala = sale?.find((x) => x.id === scelti[0]?.salaId);
+  if (sala?.unioniLibere && scelti.every((t) => t.salaId === sala.id)) return postiUnioneTavoloni(scelti);
   return postiUnioneLibera(tavoliIds.length);
 }
 
@@ -150,7 +169,7 @@ export interface RichiestaAssegnazione {
 }
 
 /**
- * Sale in cui cercare, in ordine di preferenza. La sala sotterranea conta solo se aperta:
+ * Sale in cui cercare, in ordine di preferenza. La sala tavoloni conta solo se aperta:
  * i gruppi grandi vanno prima lì, gli altri solo quando di sopra non c'è posto.
  */
 export function saleDaConsiderare(
@@ -164,7 +183,20 @@ export function saleDaConsiderare(
   return opzioni.persone >= opzioni.sogliaGruppoGrande ? [sotto, ...altre] : [...altre, sotto];
 }
 
-const RANGO_TIPO: Record<TipoProposta, number> = { frequente: 0, standard: 1, singolo: 2, libera: 3, sala: 4 };
+// Prima i tavoli che esistono già (doppi e singoli), poi le unioni: con 6 persone si riempiono prima il 6
+// e il 7, e solo dopo si uniscono il 10 e il 9 (decisione del titolare, 2026-12-03).
+const RANGO_TIPO: Record<TipoProposta, number> = { standard: 0, singolo: 1, frequente: 2, libera: 3, sala: 4 };
+
+/** Sale con le unioni libere: oltre questo numero di tavoli liberi non si provano tutte le combinazioni. */
+const MASSIMO_TAVOLI_UNIONI_LIBERE = 12;
+
+/** Quanto sono sparsi i tavoli: somma delle distanze dei loro centri dal centro del gruppo. */
+function distanzaTotale(tavoli: Tavolo[]): number {
+  const centri = tavoli.map((t) => ({ x: t.x + t.larghezza / 2, y: t.y + t.altezza / 2 }));
+  const mx = centri.reduce((n, c) => n + c.x, 0) / centri.length;
+  const my = centri.reduce((n, c) => n + c.y, 0) / centri.length;
+  return centri.reduce((n, c) => n + Math.hypot(c.x - mx, c.y - my), 0);
+}
 
 /** Limite di combinazioni esaminate, per sale molto grandi. */
 const LIMITE_COMBINAZIONI = 5000;
@@ -177,7 +209,7 @@ function candidateSala(sala: Sala, rangoSala: number, r: RichiestaAssegnazione, 
   const tavoliSala = r.tavoli.filter((t) => t.salaId === sala.id && t.attivo);
   const out: Candidata[] = [];
 
-  const aggiungi = (ids: Id[], tipo: TipoProposta, posti: Posti, divideDoppio: boolean) => {
+  const aggiungi = (ids: Id[], tipo: TipoProposta, posti: Posti, divideDoppio: boolean, distanza = 0) => {
     if (posti.max < r.persone) return;
     const usati = tavoliSala.filter((t) => ids.includes(t.id));
     const usaPostiMassimi = posti.ideali < r.persone;
@@ -199,6 +231,7 @@ function candidateSala(sala: Sala, rangoSala: number, r: RichiestaAssegnazione, 
         coloriSedie(usati).size > 1 ? 1 : 0,
         RANGO_TIPO[tipo],
         ids.length,
+        distanza,
         usati.filter((t) => t.unibile).length,
         Math.min(...usati.map((t) => t.ordine)),
       ],
@@ -215,7 +248,7 @@ function candidateSala(sala: Sala, rangoSala: number, r: RichiestaAssegnazione, 
       posti: { ideali: r.persone, max: r.persone },
       usaPostiMassimi: false,
       divideDoppio: false,
-      chiave: [rangoSala, 0, 0, 0, 0, 0, RANGO_TIPO.sala, 0, 0, 0],
+      chiave: [rangoSala, 0, 0, 0, 0, 0, RANGO_TIPO.sala, 0, 0, 0, 0],
     });
     return out;
   }
@@ -238,6 +271,26 @@ function candidateSala(sala: Sala, rangoSala: number, r: RichiestaAssegnazione, 
   // Unioni salvate (doppi e unioni frequenti) con tutti i tavoli liberi.
   for (const u of unioniSala) {
     if (intatta(u)) aggiungi(u.tavoliIds, u.tipo, { ideali: u.postiIdeali, max: u.postiMax }, false);
+  }
+
+  // Sala con le unioni libere (sala tavoloni): ogni sera si uniscono i tavoli che servono, qualunque siano.
+  // A parità di posti, i tavoli più vicini tra loro.
+  if (sala.unioniLibere) {
+    const n = liberi.length;
+    if (n <= MASSIMO_TAVOLI_UNIONI_LIBERE) {
+      for (let maschera = 1; maschera < 1 << n; maschera++) {
+        const gruppo = liberi.filter((_, i) => maschera & (1 << i));
+        if (gruppo.length < 2) continue;
+        aggiungi(
+          gruppo.map((t) => t.id),
+          'libera',
+          postiUnioneTavoloni(gruppo),
+          false,
+          Math.round(distanzaTotale(gruppo)),
+        );
+      }
+    }
+    return out;
   }
 
   // Unioni libere di tavoli centrali vicini e in fila, quanti ne servono con i posti ideali.
@@ -283,6 +336,116 @@ function confronta(a: number[], b: number[]): number {
     if (d !== 0) return d;
   }
   return 0;
+}
+
+/** La prenotazione è attiva ma non ha ancora né un tavolo né una sala. */
+export function daAssegnare(p: Prenotazione): boolean {
+  return occupaTavoli(p) && p.tavoliIds.length === 0 && !p.salaId;
+}
+
+export interface Assegnazione {
+  id: Id;
+  tavoliIds: Id[];
+  /** Solo per una sala senza tavoli disegnati (tavolo da decidere sul posto). */
+  salaId?: Id;
+  /** Sono i tavoli dell'ultima volta del cliente. */
+  comeUltimaVolta: boolean;
+}
+
+export interface RichiestaAssegnaTutte {
+  /** Prenotazioni della data: quelle già assegnate restano dove sono. */
+  prenotazioni: Prenotazione[];
+  sale: Sala[];
+  tavoli: Tavolo[];
+  unioni: Unione[];
+  salaSottoAperta: boolean;
+  sogliaGruppoGrande: number;
+  /** Tavoli dell'ultima volta di ogni cliente, per id della prenotazione. */
+  ultimaVolta?: ReadonlyMap<Id, Id[]>;
+  /** Assegna solo queste prenotazioni (predefinito: tutte quelle da assegnare). */
+  soloIds?: readonly Id[];
+}
+
+export interface EsitoAssegnaTutte {
+  assegnate: Assegnazione[];
+  /** Prenotazioni per cui nessuna combinazione automatica basta. */
+  senzaTavolo: Id[];
+}
+
+/** Il tavolo dell'ultima volta va bene se è libero, basta e non spreca più di 2 posti. */
+const SPRECO_MASSIMO_ULTIMA_VOLTA = 2;
+
+/**
+ * Assegna i tavoli a tutte le prenotazioni ancora senza. Prima i gruppi più grandi (hanno meno scelta),
+ * poi in ordine di orario. Ogni cliente abituale riprende il tavolo dell'ultima volta se è libero e adatto;
+ * altrimenti si usa la prima proposta di `suggerisciTavoli`, con le stesse regole del modulo.
+ */
+export function assegnaTutte(r: RichiestaAssegnaTutte): EsitoAssegnaTutte {
+  const lavoro = r.prenotazioni.map((p) => ({ ...p }));
+  const daFare = lavoro
+    .filter((p) => daAssegnare(p) && (!r.soloIds || r.soloIds.includes(p.id)))
+    .sort(
+      (a, b) =>
+        postiRichiesti(b) - postiRichiesti(a) ||
+        minutiSerata(a.ora) - minutiSerata(b.ora) ||
+        a.creataIl.localeCompare(b.creataIl),
+    );
+  const esito: EsitoAssegnaTutte = { assegnate: [], senzaTavolo: [] };
+
+  for (const p of daFare) {
+    const posti = postiRichiesti(p);
+    const sale = saleDaConsiderare(r.sale, {
+      persone: posti,
+      sogliaGruppoGrande: r.sogliaGruppoGrande,
+      salaSottoAperta: r.salaSottoAperta,
+    });
+
+    const prima = r.ultimaVolta?.get(p.id) ?? [];
+    const tavoliPrima = r.tavoli.filter((t) => prima.includes(t.id));
+    const ultimaVoltaVaBene =
+      prima.length > 0 &&
+      tavoliPrima.length === prima.length &&
+      tavoliPrima.every((t) => t.attivo && t.salaId === tavoliPrima[0]!.salaId) &&
+      sale.some((s) => s.id === tavoliPrima[0]!.salaId) &&
+      conflitti(prima, lavoro, p.turno, p.id).length === 0 &&
+      (() => {
+        const c = postiCombinazione(prima, r.tavoli, r.unioni, r.sale);
+        return c.max >= posti && c.ideali - posti <= SPRECO_MASSIMO_ULTIMA_VOLTA;
+      })();
+
+    let scelta: Assegnazione | undefined;
+    if (ultimaVoltaVaBene) {
+      scelta = { id: p.id, tavoliIds: prima, comeUltimaVolta: true };
+    } else {
+      const [migliore] = suggerisciTavoli({
+        persone: posti,
+        turno: p.turno,
+        sale,
+        tavoli: r.tavoli,
+        unioni: r.unioni,
+        prenotazioni: lavoro,
+        escludiPrenotazioneId: p.id,
+        massimoProposte: 1,
+      });
+      if (migliore) {
+        scelta = {
+          id: p.id,
+          tavoliIds: migliore.tavoliIds,
+          ...(migliore.tavoliIds.length === 0 ? { salaId: migliore.salaId } : {}),
+          comeUltimaVolta: false,
+        };
+      }
+    }
+
+    if (!scelta) {
+      esito.senzaTavolo.push(p.id);
+      continue;
+    }
+    p.tavoliIds = scelta.tavoliIds;
+    if (scelta.salaId) p.salaId = scelta.salaId;
+    esito.assegnate.push(scelta);
+  }
+  return esito;
 }
 
 /** Proposte di tavoli per la prenotazione, dalla migliore. Vuoto se nessuna combinazione automatica basta. */

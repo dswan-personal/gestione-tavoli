@@ -165,6 +165,6 @@ describe('esportazione e importazione', () => {
     const rotti = { ...(await d.esporta()), tavoli: [] };
     await expect(d.importa(rotti)).rejects.toBeInstanceOf(ErroreValidazione);
     expect(await d.getPrenotazioni('2026-12-05')).toHaveLength(1);
-    expect(await d.getTavoli()).toHaveLength(20);
+    expect(await d.getTavoli()).toHaveLength(30);
   });
 });

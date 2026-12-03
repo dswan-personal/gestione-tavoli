@@ -15,7 +15,18 @@ export interface Sala {
   altezza: Unita;
   /** Elementi fissi disegnati sulla piantina (muri, colonne, divanetti, banco…). */
   elementi: ElementoPianta[];
+  /** Forma del pavimento: rettangolare (predefinita) o ovale, come la saletta. */
+  forma?: FormaSala;
+  /**
+   * Tutti i tavoli della sala si possono unire tra loro, ogni sera in modo diverso (sala tavoloni):
+   * i posti sono la somma meno i capotavola persi a ogni giunzione.
+   */
+  unioniLibere?: boolean;
 }
+
+/** 'arco': pareti dritte e il lato in alto a semicerchio (come la saletta). */
+export type FormaSala = 'rettangolo' | 'ovale' | 'arco';
+export const FORME_SALA: readonly FormaSala[] = ['rettangolo', 'ovale', 'arco'];
 
 export type TipoElemento =
   | 'muro'
@@ -127,7 +138,7 @@ export interface Prenotazione {
   telefono?: string;
   note?: string;
   tavoliIds: Id[];
-  /** Sala scelta quando il tavolo non è ancora deciso (es. sala sotterranea senza piantina). Solo con `tavoliIds` vuoto. */
+  /** Sala scelta quando il tavolo non è ancora deciso (es. una sala senza piantina). Solo con `tavoliIds` vuoto. */
   salaId?: Id;
   /** 1 o 2. Nelle serate a turno unico è sempre 1. */
   turno: 1 | 2;
@@ -147,13 +158,13 @@ export interface ConfigTurni {
 /** Impostazioni di una singola serata (solo se diverse da quelle predefinite). */
 export interface Serata extends ConfigTurni {
   data: string;
-  /** La sala sotterranea è aperta: i gruppi grandi vanno prima lì. Di solito è chiusa in settimana. */
+  /** La sala tavoloni (ex sala sotterranea) è aperta: i gruppi grandi vanno prima lì. Di solito è chiusa in settimana. */
   salaSottoAperta: boolean;
 }
 
 export interface Impostazioni {
   turniPredefiniti: ConfigTurni;
-  /** Da quante persone un gruppo è "grande" (va nella sala sotterranea, se aperta). */
+  /** Da quante persone un gruppo è "grande" (va nella sala tavoloni, se aperta). */
   sogliaGruppoGrande: number;
   /** Seggioloni disponibili nel locale. */
   seggioloni: number;

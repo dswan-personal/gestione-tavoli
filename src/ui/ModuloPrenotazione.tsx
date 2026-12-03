@@ -1,26 +1,23 @@
-// Modulo per creare o modificare una prenotazione, con il suggerimento dei tavoli
-// e la scelta manuale sulla piantina.
+// Modulo per creare o modificare una prenotazione. Il tavolo non si sceglie qui: si assegna dalla piantina
+// delle prenotazioni (a mano o con "Assegna tavoli"). Scrivendo il nome compaiono i clienti già noti.
 
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { getDati, STATI_PRENOTAZIONE, type Id, type Prenotazione, type StatoPrenotazione } from '../data';
 import type { NuovaPrenotazione } from '../data/repository';
 import {
+  assegnaTutte,
   conflitti,
   nomeCombinazione,
   postiCombinazione,
   postiRichiesti,
-  saleDaConsiderare,
   seggioloniUsati,
-  suggerisciTavoli,
-  tavoliOccupati,
-  type Proposta,
 } from '../logic/assegnazioneTavoli';
+import { cercaClienti, clientiNoti, type ClienteNoto } from '../logic/clienti';
 import { isOra, turnoPerOra } from '../logic/date';
 import { LIMITI } from '../logic/validazione';
 import { messaggioErrore } from './errori';
-import { NOMI_STATO, type DatiGiorno } from './giorno';
-import { ContenitorePiantina, Legenda, Piantina, type StatoTavolo } from './Piantina';
-import { SchedeSale } from './SchedeSale';
+import { NOMI_STATO, testoPersone, titoloData, type DatiGiorno } from './giorno';
+import { PulsanteConferma } from './PulsanteConferma';
 
 interface Props {
   dati: DatiGiorno;
@@ -29,13 +26,6 @@ interface Props {
   predefiniti?: { ora?: string; stato?: StatoPrenotazione; tavoliIds?: Id[] };
   onChiudi: () => void;
   onSalvato: () => void;
-}
-
-/** Tavoli scelti: in automatico (la prima proposta, che segue persone e orario) o fissati dall'utente. */
-type Scelta = { modo: 'auto' } | { modo: 'fissa'; tavoliIds: Id[]; salaId?: Id };
-
-function stessiTavoli(a: Id[], b: Id[]): boolean {
-  return a.length === b.length && a.every((id) => b.includes(id));
 }
 
 function testoPosti(ideali: number, max: number): string {
@@ -51,17 +41,11 @@ export function ModuloPrenotazione({ dati, iniziale, predefiniti, onChiudi, onSa
   const [telefono, setTelefono] = useState(iniziale?.telefono ?? '');
   const [note, setNote] = useState(iniziale?.note ?? '');
   const [stato, setStato] = useState<StatoPrenotazione>(iniziale?.stato ?? predefiniti?.stato ?? 'in_attesa');
-  const [scelta, setScelta] = useState<Scelta>(
-    iniziale
-      ? { modo: 'fissa', tavoliIds: iniziale.tavoliIds, salaId: iniziale.salaId }
-      : predefiniti?.tavoliIds
-        ? { modo: 'fissa', tavoliIds: predefiniti.tavoliIds }
-        : { modo: 'auto' },
-  );
-  const [piantinaAperta, setPiantinaAperta] = useState(false);
-  const [salaPiantina, setSalaPiantina] = useState<Id>(
-    dati.tavoli.find((t) => (iniziale?.tavoliIds ?? predefiniti?.tavoliIds ?? []).includes(t.id))?.salaId ?? dati.sale[0]?.id ?? '',
-  );
+  const [tavoliIds, setTavoliIds] = useState<Id[]>(iniziale?.tavoliIds ?? predefiniti?.tavoliIds ?? []);
+  const [salaId, setSalaId] = useState<Id | undefined>(iniziale?.salaId);
+  const [clienti, setClienti] = useState<ClienteNoto[]>([]);
+  /** I suggerimenti si nascondono dopo aver scelto un cliente, finché non si cambia il nome. */
+  const [suggerimentiChiusi, setSuggerimentiChiusi] = useState(false);
   const [errore, setErrore] = useState<string | null>(null);
   const [salvataggio, setSalvataggio] = useState(false);
 
@@ -70,55 +54,62 @@ export function ModuloPrenotazione({ dati, iniziale, predefiniti, onChiudi, onSa
     if (d && !d.open) d.showModal();
   }, []);
 
+  useEffect(() => {
+    if (iniziale) return;
+    void (async () => {
+      try {
+        setClienti(clientiNoti(await (await getDati()).getTuttePrenotazioni()));
+      } catch {
+        // Senza storico il modulo funziona lo stesso, solo senza suggerimenti.
+      }
+    })();
+  }, [iniziale]);
+
   const personeValide = Number.isInteger(persone) && persone >= 1 && persone <= LIMITI.persone;
   const turno = isOra(ora) ? turnoPerOra(ora, dati.serata) : 1;
   // Ogni seggiolone occupa un posto al tavolo.
   const postiNecessari = postiRichiesti({ persone, seggioloni });
   const seggioloniLiberi = dati.impostazioni.seggioloni - seggioloniUsati(dati.prenotazioni, turno, iniziale?.id);
+  const posti = postiCombinazione(tavoliIds, dati.tavoli, dati.unioni, dati.sale);
 
-  const proposte = useMemo<Proposta[]>(() => {
-    if (!personeValide) return [];
-    const sale = saleDaConsiderare(dati.sale, {
+  const suggeriti = iniziale || suggerimentiChiusi ? [] : cercaClienti(clienti, nome);
+
+  function scegliCliente(c: ClienteNoto) {
+    setNome(c.nome);
+    setPersone(c.persone);
+    setSeggioloni(Math.min(c.seggioloni, dati.impostazioni.seggioloni));
+    if (!predefiniti?.ora) setOra(c.ora);
+    setTelefono(c.telefono ?? '');
+    setNote(c.note ?? '');
+    setSuggerimentiChiusi(true);
+  }
+
+  // Senza tavolo: si controlla se, con le prenotazioni del turno, "Assegna tavoli" troverebbe un posto.
+  const postoProbabile = useMemo(() => {
+    if (tavoliIds.length > 0 || salaId || !personeValide || !isOra(ora)) return true;
+    const finta: Prenotazione = {
+      id: '__nuova__',
+      data: dati.data,
+      ora,
+      nome: '',
       persone,
-      sogliaGruppoGrande: dati.impostazioni.sogliaGruppoGrande,
-      salaSottoAperta: dati.serata.salaSottoAperta,
-    });
-    return suggerisciTavoli({
-      persone: postiNecessari,
+      seggioloni,
+      tavoliIds: [],
       turno,
-      sale,
+      stato: 'in_attesa',
+      creataIl: '9999',
+      modificataIl: '9999',
+    };
+    const esito = assegnaTutte({
+      prenotazioni: [...dati.prenotazioni.filter((p) => p.id !== iniziale?.id), finta],
+      sale: dati.sale,
       tavoli: dati.tavoli,
       unioni: dati.unioni,
-      prenotazioni: dati.prenotazioni,
-      escludiPrenotazioneId: iniziale?.id,
+      salaSottoAperta: dati.serata.salaSottoAperta,
+      sogliaGruppoGrande: dati.impostazioni.sogliaGruppoGrande,
     });
-  }, [persone, postiNecessari, turno, personeValide, dati, iniziale?.id]);
-
-  const migliore = proposte[0];
-  const tavoliIds = scelta.modo === 'auto' ? (migliore?.tavoliIds ?? []) : scelta.tavoliIds;
-  const salaId = scelta.modo === 'auto' ? (migliore && migliore.tavoliIds.length === 0 ? migliore.salaId : undefined) : scelta.salaId;
-  const posti = postiCombinazione(tavoliIds, dati.tavoli, dati.unioni);
-  const occupati = tavoliOccupati(dati.prenotazioni, turno, iniziale?.id);
-
-  function scegliProposta(p: Proposta) {
-    setScelta({ modo: 'fissa', tavoliIds: p.tavoliIds, salaId: p.tavoliIds.length === 0 ? p.salaId : undefined });
-  }
-
-  function toccaTavolo(id: Id) {
-    const t = dati.tavoli.find((x) => x.id === id);
-    if (!t || occupati.has(id) || !t.attivo) return;
-    // Tavoli di un'altra sala: si ricomincia la scelta.
-    const attuali = tavoliIds.filter((x) => dati.tavoli.find((v) => v.id === x)?.salaId === t.salaId);
-    if (attuali.includes(id)) {
-      setScelta({ modo: 'fissa', tavoliIds: attuali.filter((x) => x !== id) });
-      return;
-    }
-    // Toccando un doppio libero si prende intero; ritoccando una metà la si toglie.
-    const doppio = dati.unioni.find((u) => u.tipo === 'standard' && u.tavoliIds.includes(id));
-    const aggiunta =
-      doppio && doppio.tavoliIds.every((x) => !occupati.has(x) && !attuali.includes(x)) ? doppio.tavoliIds : [id];
-    setScelta({ modo: 'fissa', tavoliIds: [...attuali, ...aggiunta] });
-  }
+    return !esito.senzaTavolo.includes(finta.id);
+  }, [tavoliIds.length, salaId, personeValide, ora, persone, seggioloni, turno, dati, iniziale?.id]);
 
   async function salva(e: Event) {
     e.preventDefault();
@@ -134,7 +125,9 @@ export function ModuloPrenotazione({ dati, iniziale, predefiniti, onChiudi, onSa
     }
     const occupanti = conflitti(tavoliIds, dati.prenotazioni, turno, iniziale?.id);
     if (occupanti.length > 0) {
-      return setErrore(`Tavolo già occupato in questo turno da: ${occupanti.map((p) => `${p.nome} (${p.ora})`).join(', ')}.`);
+      return setErrore(
+        `Nel nuovo turno il tavolo è già occupato da: ${occupanti.map((p) => `${p.nome} (${p.ora})`).join(', ')}. Togli il tavolo e riassegnalo dalla piantina.`,
+      );
     }
     const campi: NuovaPrenotazione = {
       data: dati.data,
@@ -170,7 +163,7 @@ export function ModuloPrenotazione({ dati, iniziale, predefiniti, onChiudi, onSa
   }
 
   async function elimina() {
-    if (!iniziale || !confirm(`Eliminare la prenotazione di ${iniziale.nome}? L'operazione non si può annullare.`)) return;
+    if (!iniziale) return;
     try {
       await (await getDati()).eliminaPrenotazione(iniziale.id);
       onSalvato();
@@ -179,29 +172,7 @@ export function ModuloPrenotazione({ dati, iniziale, predefiniti, onChiudi, onSa
     }
   }
 
-  // Piantina per la scelta manuale.
-  const sala = dati.sale.find((s) => s.id === salaPiantina) ?? dati.sale[0];
-  const tavoliSala = sala ? dati.tavoli.filter((t) => t.salaId === sala.id) : [];
-  const statiTavoli = new Map<Id, StatoTavolo>();
-  const noteTavoli = new Map<Id, string>();
-  const disabilitati = new Set<Id>();
-  for (const t of tavoliSala) {
-    const occ = occupati.get(t.id);
-    if (!t.attivo) {
-      statiTavoli.set(t.id, 'inattivo');
-      disabilitati.add(t.id);
-    } else if (occ) {
-      statiTavoli.set(t.id, 'occupato');
-      noteTavoli.set(t.id, occ.nome.slice(0, 10));
-      disabilitati.add(t.id);
-    } else if (tavoliIds.includes(t.id)) {
-      statiTavoli.set(t.id, 'selezionato');
-    } else if (migliore?.tavoliIds.includes(t.id)) {
-      statiTavoli.set(t.id, 'proposto');
-    }
-  }
-
-  const nomeScelta =
+  const nomeTavolo =
     tavoliIds.length > 0
       ? nomeCombinazione(tavoliIds, dati.tavoli, dati.unioni)
       : salaId
@@ -219,17 +190,40 @@ export function ModuloPrenotazione({ dati, iniziale, predefiniti, onChiudi, onSa
         </header>
 
         <div class="dialogo__corpo">
-          <label class="campo">
-            <span>Nome</span>
+          <div class="campo campo-nome">
+            <label for="nome-prenotazione">Nome</label>
             <input
+              id="nome-prenotazione"
               value={nome}
               required
               maxLength={LIMITI.nome}
               autoComplete="off"
               autoFocus={!iniziale}
-              onInput={(e) => setNome(e.currentTarget.value)}
+              aria-controls={suggeriti.length > 0 ? 'clienti-noti' : undefined}
+              onInput={(e) => {
+                setNome(e.currentTarget.value);
+                setSuggerimentiChiusi(false);
+              }}
             />
-          </label>
+            {suggeriti.length > 0 && (
+              <ul id="clienti-noti" class="clienti-noti" aria-label="Clienti già venuti">
+                {suggeriti.map((c) => (
+                  <li key={c.chiave}>
+                    <button type="button" class="cliente-noto" onClick={() => scegliCliente(c)}>
+                      <span class="cliente-noto__nome">{c.nome}</span>
+                      <span class="sottotitolo">
+                        {testoPersone(c)} · {c.ora}
+                        {c.telefono ? ` · ${c.telefono}` : ''}
+                      </span>
+                      <span class="sottotitolo">
+                        {c.volte === 1 ? '1 volta' : `${c.volte} volte`} · ultima {titoloData(c.ultimaData, true)}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
 
           <div class="riga-campi">
             <div class="campo">
@@ -294,93 +288,42 @@ export function ModuloPrenotazione({ dati, iniziale, predefiniti, onChiudi, onSa
             </div>
           )}
 
-          <fieldset class="scelta-tavolo">
-            <legend>Tavolo</legend>
-            {proposte.length === 0 && personeValide && (
-              <p class="sottotitolo">Nessuna combinazione automatica: scegli i tavoli sulla piantina.</p>
-            )}
-            <div class="proposte">
-              {proposte.map((p, i) => {
-                const attiva =
-                  p.tavoliIds.length > 0 ? stessiTavoli(p.tavoliIds, tavoliIds) : tavoliIds.length === 0 && salaId === p.salaId;
-                return (
-                  <button
-                    key={`${p.salaId}:${p.tavoliIds.join('|')}`}
-                    type="button"
-                    class="proposta"
-                    aria-pressed={attiva}
-                    onClick={() => scegliProposta(p)}
-                  >
-                    <span class="proposta__nome">{p.nome}</span>
-                    <span class="sottotitolo">
-                      {p.tipo === 'sala' ? 'tavolo da decidere' : testoPosti(p.posti.ideali, p.posti.max)}
-                    </span>
-                    <span class="proposta__note">
-                      {i === 0 && <span class="distintivo distintivo--consigliato">Consigliato</span>}
-                      {p.usaPostiMassimi && <span class="distintivo distintivo--attenzione">Stretti</span>}
-                      {p.divideDoppio && <span class="distintivo">Divide un doppio</span>}
-                      {p.salaId !== dati.sale[0]?.id && p.tipo !== 'sala' && (
-                        <span class="distintivo">{dati.sale.find((s) => s.id === p.salaId)?.nome}</span>
-                      )}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div class="azioni azioni--piccole">
-              <button type="button" aria-expanded={piantinaAperta} onClick={() => setPiantinaAperta(!piantinaAperta)}>
-                {piantinaAperta ? 'Nascondi piantina' : 'Scegli sulla piantina'}
-              </button>
-              <button
-                type="button"
-                aria-pressed={scelta.modo === 'fissa' && tavoliIds.length === 0 && !salaId}
-                onClick={() => setScelta({ modo: 'fissa', tavoliIds: [] })}
-              >
-                Assegna più tardi
-              </button>
-            </div>
-
-            {piantinaAperta && sala && (
-              <div class="piantina-modulo">
-                <SchedeSale sale={dati.sale} attiva={sala.id} onCambia={setSalaPiantina} />
-                {tavoliSala.length === 0 ? (
-                  <p class="segnaposto">La piantina di questa sala non è ancora disegnata.</p>
-                ) : (
-                  <ContenitorePiantina>
-                    <Piantina
-                      sala={sala}
-                      tavoli={tavoliSala}
-                      unioni={dati.unioni}
-                      stati={statiTavoli}
-                      note={noteTavoli}
-                      disabilitati={disabilitati}
-                      onTocca={toccaTavolo}
-                      etichetta={`Scegli i tavoli: ${sala.nome}`}
-                    />
-                  </ContenitorePiantina>
-                )}
-                <Legenda stati={['libero', 'occupato', 'proposto', 'selezionato']} />
-              </div>
-            )}
-
-            <p class="riepilogo-tavolo" aria-live="polite">
-              {nomeScelta ? (
-                <>
-                  <strong>{nomeScelta}</strong>
+          <div class="riepilogo-tavolo" aria-live="polite">
+            {nomeTavolo ? (
+              <>
+                <p>
+                  Tavolo <strong>{nomeTavolo}</strong>
                   {tavoliIds.length > 0 && ` · ${testoPosti(posti.ideali, posti.max)}`}
-                </>
-              ) : (
-                'Nessun tavolo assegnato'
-              )}
-              {tavoliIds.length > 0 && personeValide && posti.max < postiNecessari && (
-                <span class="avviso-errore"> · posti insufficienti</span>
-              )}
-              {tavoliIds.length > 0 && personeValide && posti.max >= postiNecessari && posti.ideali < postiNecessari && (
-                <span class="testo-attenzione"> · stretti</span>
-              )}
-            </p>
-          </fieldset>
+                  {tavoliIds.length > 0 && personeValide && posti.max < postiNecessari && (
+                    <span class="avviso-errore"> · posti insufficienti</span>
+                  )}
+                  {tavoliIds.length > 0 && personeValide && posti.max >= postiNecessari && posti.ideali < postiNecessari && (
+                    <span class="testo-attenzione"> · stretti</span>
+                  )}
+                </p>
+                <button
+                  type="button"
+                  class="azione-testo"
+                  onClick={() => {
+                    setTavoliIds([]);
+                    setSalaId(undefined);
+                  }}
+                >
+                  Togli il tavolo
+                </button>
+              </>
+            ) : (
+              <p class="sottotitolo">
+                Il tavolo si assegna dalla piantina, nella pagina Prenotazioni.
+                {!postoProbabile && (
+                  <span class="testo-attenzione">
+                    {' '}
+                    Attenzione: con le prenotazioni di questo turno potrebbe non esserci un tavolo adatto.
+                  </span>
+                )}
+              </p>
+            )}
+          </div>
 
           <div class="riga-campi">
             <label class="campo">
@@ -421,9 +364,12 @@ export function ModuloPrenotazione({ dati, iniziale, predefiniti, onChiudi, onSa
 
         <footer class="dialogo__piede azioni">
           {iniziale && (
-            <button type="button" class="pericolo" onClick={() => void elimina()}>
-              Elimina
-            </button>
+            <PulsanteConferma
+              etichetta="Elimina"
+              domanda={`Eliminare la prenotazione di ${iniziale.nome}? L'operazione non si può annullare.`}
+              conferma="Sì, elimina"
+              onConferma={() => void elimina()}
+            />
           )}
           <span class="spazio" />
           <button type="button" onClick={() => dialogo.current?.close()}>

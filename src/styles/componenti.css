@@ -232,10 +232,6 @@ legend {
   border-radius: var(--raggio);
 }
 
-.piantina-modulo .contenitore-piantina {
-  --altezza-piantina: min(60dvh, 560px);
-}
-
 .contenitore-piantina__zoom {
   position: absolute;
   top: var(--spazio-2);
@@ -401,7 +397,8 @@ legend {
 }
 
 .piantina__nota {
-  font-size: 13px;
+  font-size: 14px;
+  font-weight: 500;
   fill: var(--testo-primario);
 }
 
@@ -427,7 +424,7 @@ legend {
   stroke-dasharray: 6 4;
 }
 
-/* Selezione: solo il contorno terracotta più spesso, come in sala si "cerchia" il tavolo */
+/* Selezione: solo il contorno più spesso del colore d'accento, come in sala si "cerchia" il tavolo */
 .tavolo--selezionato .piantina__piano {
   fill: var(--accento-tenue);
   stroke: var(--accento);
@@ -714,41 +711,67 @@ legend {
   gap: var(--spazio-3);
 }
 
-.scelta-tavolo {
-  display: flex;
-  flex-direction: column;
-  gap: var(--spazio-3);
+/* Nome della prenotazione con i clienti già venuti */
+.campo-nome > label {
+  font-size: var(--testo-piccolo);
+  color: var(--testo-secondario);
 }
 
-.proposte {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: var(--spazio-2);
+.clienti-noti {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--bordo);
+  border-radius: var(--raggio-piccolo);
+  overflow: hidden;
 }
 
-.proposta {
+.clienti-noti li + li {
+  border-top: 1px solid var(--bordo);
+}
+
+.cliente-noto {
+  width: 100%;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
   text-align: left;
+  border: 0;
+  border-radius: 0;
+  background: var(--superficie);
   padding: var(--spazio-2) var(--spazio-3);
 }
 
-.proposta__nome {
-  font-family: var(--font-numeri);
-  font-weight: 500;
-  font-size: var(--testo-grande);
+.cliente-noto:hover,
+.cliente-noto:focus-visible {
+  background: var(--superficie-alta);
 }
 
-.proposta__note {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--spazio-1);
+.cliente-noto__nome {
+  font-weight: 500;
 }
 
 .riepilogo-tavolo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spazio-2);
+}
+
+.riepilogo-tavolo p {
   margin: 0;
+}
+
+/* Pulsante leggero, come un collegamento */
+button.azione-testo {
+  min-height: 40px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--testo-secondario);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 @media (max-width: 600px) {
@@ -773,11 +796,13 @@ legend {
 .tavolo--prenotato .piantina__piano {
   fill: var(--attenzione-tenue);
   stroke: var(--attenzione);
+  stroke-width: 3;
 }
 
 .tavolo--arrivato .piantina__piano {
   fill: var(--successo-tenue);
   stroke: var(--successo);
+  stroke-width: 3;
 }
 
 .legenda__colore.tavolo--prenotato {
@@ -975,4 +1000,171 @@ legend {
 .campo .avviso-errore {
   margin: 0;
   font-size: var(--testo-piccolo);
+}
+
+/* Conferma nella pagina (al posto di confirm()) */
+.conferma {
+  flex-basis: 100%;
+  display: grid;
+  gap: var(--spazio-2);
+  padding: var(--spazio-3);
+  border: 1px solid var(--pericolo);
+  border-radius: var(--raggio);
+  background: var(--pericolo-tenue);
+}
+
+.conferma p {
+  margin: 0;
+}
+
+/* ---- Assegnazione dei tavoli (pagina Prenotazioni, vista Tavoli) ---- */
+
+.lista-assegna {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-2);
+}
+
+.voce-assegna {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-3);
+  text-align: left;
+  background: var(--superficie);
+  padding: var(--spazio-2) var(--spazio-3);
+  cursor: grab;
+  /* Il dito trascina la prenotazione invece di scorrere la pagina. */
+  touch-action: none;
+  user-select: none;
+}
+
+.voce-assegna--scelta {
+  border-color: var(--accento);
+  box-shadow: inset 0 0 0 1px var(--accento);
+}
+
+.voce-assegna--trascinata {
+  opacity: 0.4;
+}
+
+.voce-assegna__ora {
+  font-family: var(--font-numeri);
+  font-variant-numeric: tabular-nums;
+  color: var(--testo-secondario);
+}
+
+.voce-assegna__corpo {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.voce-assegna__nome {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.voce-assegna__tavolo {
+  font-size: var(--testo-piccolo);
+  text-align: right;
+}
+
+.voce-assegna__tavolo--manca {
+  color: var(--testo-secondario);
+}
+
+.assegnazione .pannello section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-2);
+}
+
+.scheda-scelta h2,
+.scheda-scelta p {
+  margin: 0;
+}
+
+.scheda-scelta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-2);
+}
+
+.piantina__tavolo--trascinabile {
+  cursor: grab;
+  touch-action: none;
+}
+
+/* Etichetta che segue il dito durante il trascinamento */
+.fantasma-trascina {
+  position: fixed;
+  z-index: 50;
+  pointer-events: none;
+  transform: translate(-50%, -130%);
+  padding: var(--spazio-1) var(--spazio-3);
+  border-radius: var(--raggio-piccolo);
+  background: var(--accento);
+  color: var(--accento-testo);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* Tavoli uniti per una prenotazione: disegnati come un tavolo solo sopra quelli fisici */
+.piantina__unione {
+  pointer-events: none;
+}
+
+.piantina__unione .piantina__nome,
+.piantina__unione .piantina__nota {
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+/* Seggiolone: tondino neutro con il disegno della seggiola */
+.piantina__seggiolone {
+  pointer-events: none;
+}
+
+.piantina__seggiolone circle {
+  fill: var(--superficie-alta);
+  stroke: var(--testo-primario);
+  stroke-width: 1.5;
+}
+
+.piantina__seggiolone path {
+  fill: none;
+  stroke: var(--testo-primario);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.piantina__seggiolone text {
+  font-size: 16px;
+  font-weight: 500;
+  fill: var(--testo-primario);
+  dominant-baseline: central;
+}
+
+/* Nome di più tavoli uniti in colonna (es. "10+9+8"): deve stare nella larghezza di un tavolo */
+.piantina .piantina__nome--stretto {
+  font-size: 18px;
+}
+
+.scheda-ripristino {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-2);
+}
+
+.scheda-ripristino h2,
+.scheda-ripristino p {
+  margin: 0;
 }

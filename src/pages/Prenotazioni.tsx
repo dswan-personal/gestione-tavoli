@@ -1,18 +1,22 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { getDati, type Prenotazione, type Serata } from '../data';
 import { ID_SALA_SOTTERRANEA } from '../data/datiIniziali';
+import { daAssegnare } from '../logic/assegnazioneTavoli';
 import { dataDaIndirizzo, dataLocale, isData, isOra, spostaGiorno } from '../logic/date';
 import { messaggioErrore } from '../ui/errori';
 import { caricaGiorno, NOMI_STATO, postoPrenotazione, testoPersone, titoloData, type DatiGiorno } from '../ui/giorno';
+import { AssegnazioneTavoli } from '../ui/AssegnazioneTavoli';
 import { ModuloPrenotazione } from '../ui/ModuloPrenotazione';
 
 type Modulo = { tipo: 'nuova' } | { tipo: 'modifica'; prenotazione: Prenotazione } | null;
+type Vista = 'elenco' | 'tavoli';
 
 export function Prenotazioni() {
   const [data, setData] = useState(() => dataDaIndirizzo(location.hash) ?? dataLocale());
   const [dati, setDati] = useState<DatiGiorno | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
   const [modulo, setModulo] = useState<Modulo>(null);
+  const [vista, setVista] = useState<Vista>('elenco');
   /** Ultima data richiesta: le letture arrivate in ritardo per un altro giorno vengono ignorate. */
   const richiesta = useRef(data);
 
@@ -48,6 +52,7 @@ export function Prenotazioni() {
   const attive = dati.prenotazioni.filter((p) => p.stato !== 'cancellata');
   const persone = attive.filter((p) => p.stato !== 'non_presentato').reduce((s, p) => s + p.persone, 0);
   const turni: (1 | 2)[] = serata.doppioTurno ? [1, 2] : [1];
+  const daAssegnareTot = dati.prenotazioni.filter(daAssegnare).length;
   const haSalaSotto = dati.sale.some((s) => s.id === ID_SALA_SOTTERRANEA);
 
   return (
@@ -134,7 +139,7 @@ export function Prenotazioni() {
               onChange={(e) => void salvaSerata({ ...serata, salaSottoAperta: e.currentTarget.checked })}
             />
             <span>
-              Sala sotterranea aperta
+              Sala tavoloni aperta
               <small class="sottotitolo">
                 {' '}
                 · i gruppi da {dati.impostazioni.sogliaGruppoGrande} persone in su vanno prima lì
@@ -151,9 +156,29 @@ export function Prenotazioni() {
         </p>
       )}
 
-      {pronti && dati.prenotazioni.length === 0 && <p class="segnaposto">Nessuna prenotazione per questa data.</p>}
+      {pronti && (
+        <div class="schede-sale scelta-vista" role="tablist" aria-label="Vista">
+          <button type="button" role="tab" class="schede-sale__voce" aria-selected={vista === 'elenco'} onClick={() => setVista('elenco')}>
+            Elenco
+          </button>
+          <button type="button" role="tab" class="schede-sale__voce" aria-selected={vista === 'tavoli'} onClick={() => setVista('tavoli')}>
+            Tavoli{daAssegnareTot > 0 ? ` · ${daAssegnareTot} senza tavolo` : ''}
+          </button>
+        </div>
+      )}
 
-      {pronti && turni.map((turno) => {
+      {pronti && vista === 'tavoli' && (
+        <AssegnazioneTavoli
+          key={data}
+          dati={dati}
+          onCambiato={() => carica(data)}
+          onModifica={(p) => setModulo({ tipo: 'modifica', prenotazione: p })}
+        />
+      )}
+
+      {pronti && vista === 'elenco' && dati.prenotazioni.length === 0 && <p class="segnaposto">Nessuna prenotazione per questa data.</p>}
+
+      {pronti && vista === 'elenco' && turni.map((turno) => {
         const lista = dati.prenotazioni.filter((p) => (serata.doppioTurno ? p.turno === turno : true));
         if (lista.length === 0) return null;
         return (

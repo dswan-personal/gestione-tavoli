@@ -1,6 +1,6 @@
 import { openDB } from 'idb';
 import { describe, expect, it } from 'vitest';
-import { IMPOSTAZIONI_INIZIALI, SALA_PRINCIPALE, TAVOLI_INIZIALI } from './datiIniziali';
+import { IMPOSTAZIONI_INIZIALI, SALA_PRINCIPALE, SALETTA, SALA_TAVOLONI, TAVOLI_INIZIALI, TAVOLI_SALETTA, TAVOLI_TAVOLONI } from './datiIniziali';
 import { applicaMigrazioni, COLONNE_V6, ELEMENTI_V5_CAMBIATI, POSIZIONI_V4, POSIZIONI_V5, SALA_V4, X_TAVOLI_MURO_V6 } from './migrazioni';
 import { creaDati } from './repository';
 import { VERSIONE_SCHEMA, type SchemaDb } from './schema';
@@ -52,7 +52,7 @@ describe('migrazioni dalla versione 1', () => {
 
     const d = await creaDati(nome);
     expect(await d.getVersioneSchema()).toBe(VERSIONE_SCHEMA);
-    expect((await d.getSale()).map((s) => s.id)).toEqual(['sala-principale', 'sala-sotterranea']);
+    expect((await d.getSale()).map((s) => s.id)).toEqual(['sala-principale', 'saletta', 'sala-sotterranea']);
     const tavoli = await d.getTavoli();
     expect(tavoli.find((t) => t.id === 't-4')?.unibile).toBe(false);
     expect(tavoli.find((t) => t.id === 't-8')?.unibile).toBe(true);
@@ -212,6 +212,163 @@ describe('migrazione 7: sedie senza braccioli, colonne, niente piante', () => {
     for (const n of ['1', '5', '6', '13', '15']) expect(t(n).sedute, n).toEqual(iniziale(n).sedute);
     expect(t('11').x).toBe(iniziale('11').x);
     expect(t('16').x).toBe(120);
+    d.chiudi();
+  });
+});
+
+describe('migrazione 8: saletta', () => {
+  it('aggiunge la saletta con i tavoli 18–21 dopo la sala principale, senza toccare gli altri tavoli', async () => {
+    const nome = `test-migrazione8-${Date.now()}`;
+    const v7 = await openDB<SchemaDb>(nome, 7, {
+      upgrade(db, vecchia, _nuova, tx) {
+        applicaMigrazioni(db, tx, vecchia, 7);
+        // Un tavolo aggiunto a mano nella sala sotterranea, con lo stesso nome di uno della saletta.
+        void tx.objectStore('tavoli').put({ ...TAVOLI_INIZIALI[0]!, id: 'mio-18', nome: '18', salaId: 'sala-sotterranea' });
+      },
+    });
+    v7.close();
+    const d = await creaDati(nome);
+    const sale = await d.getSale();
+    expect(sale.map((s) => s.id)).toEqual(['sala-principale', 'saletta', 'sala-sotterranea']);
+    expect(sale.find((s) => s.id === 'saletta')).toEqual(SALETTA);
+    const tavoli = await d.getTavoli('saletta');
+    expect(tavoli.map((t) => t.nome)).toEqual(['18', '19', '20', '21']);
+    expect(tavoli).toEqual(TAVOLI_SALETTA);
+    expect((await d.getTavoli()).some((t) => t.id === 'mio-18')).toBe(true);
+    d.chiudi();
+  });
+});
+
+describe('migrazioni 9 e 10: tavoli della saletta', () => {
+  it('tengono il centro dei tavoli 90×70 (anche ruotati a mano) e lasciano le sedie sui lati corti', async () => {
+    const nome = `test-migrazione9-${Date.now()}`;
+    const v8 = await openDB<SchemaDb>(nome, 8, {
+      upgrade(db, vecchia, _nuova, tx) {
+        applicaMigrazioni(db, tx, vecchia, 8);
+        const nordSud: Seduta[] = [
+          { tipo: 'sedia', lato: 'nord', quantita: 1, colore: 'nera' },
+          { tipo: 'sedia', lato: 'sud', quantita: 1, colore: 'nera' },
+        ];
+        const v8Tavolo = (id: string, x: number, y: number, rotazione: 0 | 90) =>
+          void tx.objectStore('tavoli').put({ ...TAVOLI_SALETTA.find((t) => t.id === id)!, x, y, larghezza: 90, altezza: 70, rotazione, sedute: nordSud });
+        v8Tavolo('t-saletta-19', 345, 130, 90);
+        v8Tavolo('t-saletta-21', 35, 295, 0);
+      },
+    });
+    v8.close();
+    const d = await creaDati(nome);
+    const t = (n: string) => d.getTavoli('saletta').then((l) => l.find((x) => x.nome === n)!);
+    // Il 19 era ruotato a mano (sedie a sinistra e a destra): il centro resta, il tavolo diventa 90×70 senza rotazione.
+    // Poi la migrazione 14 lo porta dove dice lo schizzo della saletta.
+    expect(await t('19')).toMatchObject({ x: 340, y: 190, larghezza: 90, altezza: 70, rotazione: 0 });
+    expect((await t('19')).sedute.map((s) => s.lato)).toEqual(['ovest', 'est']);
+    // Rimasto com'era: la migrazione 11 lo gira come ha deciso il titolare.
+    expect(await t('21')).toMatchObject({ x: 0, y: 400, larghezza: 90, altezza: 70, rotazione: 90 });
+    expect((await t('21')).sedute.map((s) => s.lato)).toEqual(['ovest', 'est']);
+    d.chiudi();
+  });
+});
+
+describe('migrazione 10: tavoli della saletta girati', () => {
+  it('gira i tavoli 70×90 attorno al centro e non tocca quelli cambiati a mano', async () => {
+    const nome = `test-migrazione10-${Date.now()}`;
+    const v9 = await openDB<SchemaDb>(nome, 9, {
+      upgrade(db, vecchia, _nuova, tx) {
+        applicaMigrazioni(db, tx, vecchia, 9);
+        const v9Tavolo = (id: string, x: number, y: number, rotazione: 0 | 90) =>
+          void tx.objectStore('tavoli').put({ ...TAVOLI_SALETTA.find((t) => t.id === id)!, x, y, larghezza: 70, altezza: 90, rotazione });
+        v9Tavolo('t-saletta-18', 360, 320, 0);
+        v9Tavolo('t-saletta-20', 205, 15, 90);
+      },
+    });
+    v9.close();
+    const d = await creaDati(nome);
+    const t = (n: string) => d.getTavoli('saletta').then((l) => l.find((x) => x.nome === n)!);
+    expect(await t('18')).toMatchObject({ x: 340, y: 400, larghezza: 90, altezza: 70 });
+    expect(await t('20')).toMatchObject({ x: 205, y: 15, larghezza: 70, altezza: 90, rotazione: 90 });
+    d.chiudi();
+  });
+});
+
+describe('migrazione 12: sala tavoloni', () => {
+  it('rinomina la sala sotterranea, la disegna se era vuota, aggiunge i tavoli 41–46 e tiene quelli fatti a mano', async () => {
+    const nome = `test-migrazione12-${Date.now()}`;
+    const v11 = await openDB<SchemaDb>(nome, 11, {
+      upgrade(db, vecchia, _nuova, tx) {
+        applicaMigrazioni(db, tx, vecchia, 11);
+        void tx.objectStore('tavoli').put({ ...TAVOLI_INIZIALI[0]!, id: 'mio-17', nome: '17', salaId: 'sala-sotterranea' });
+        void tx.objectStore('sale').put({ ...SALA_PRINCIPALE, elementi: SALA_PRINCIPALE.elementi.map((e) => (e.id === 'el-scale' ? { ...e, etichetta: 'Scale – sala sotterranea' } : e)) });
+      },
+    });
+    v11.close();
+    const d = await creaDati(nome);
+    const sale = await d.getSale();
+    const tavoloni = sale.find((s) => s.id === 'sala-sotterranea')!;
+    expect(tavoloni).toMatchObject({ nome: 'Sala tavoloni', unioniLibere: true, larghezza: SALA_TAVOLONI.larghezza, elementi: SALA_TAVOLONI.elementi });
+    expect(sale.find((s) => s.id === 'sala-principale')!.elementi.find((e) => e.id === 'el-scale')?.etichetta).toBe('Scale – sala tavoloni');
+    const tavoli = await d.getTavoli('sala-sotterranea');
+    expect(tavoli.filter((t) => t.id.startsWith('t-tavoloni-'))).toEqual(TAVOLI_TAVOLONI);
+    expect(tavoli.some((t) => t.id === 'mio-17')).toBe(true);
+    d.chiudi();
+  });
+});
+
+describe('migrazione 13: sala tavoloni sistemata', () => {
+  it('sposta le scale, aggiunge le colonne e rinumera i tavoli dalle scale, fila per fila da sinistra a destra', async () => {
+    const nome = `test-migrazione13-${Date.now()}`;
+    // Disposizione della versione 12 spostata a mano dall'utente, con i vecchi numeri.
+    const spostati: Record<string, [number, number, 0 | 90 | 180 | 270]> = {
+      '41': [0, 155, 90], '42': [495, 155, 90], '43': [225, 725, 270], '44': [460, 730, 90], '45': [415, 450, 180], '46': [295, 110, 90],
+    };
+    const v12 = await openDB<SchemaDb>(nome, 12, {
+      upgrade(db, vecchia, _nuova, tx) {
+        applicaMigrazioni(db, tx, vecchia, 12);
+        const piccoli = ['45', '46'];
+        for (const [n, [x, y, rotazione]] of Object.entries(spostati)) {
+          const base = TAVOLI_TAVOLONI.find((t) => (piccoli.includes(n) ? t.postiMax === 6 : t.postiMax === 8))!;
+          void tx.objectStore('tavoli').put({ ...base, id: `t-tavoloni-${n}`, nome: n, x, y, rotazione, ordine: 200 + Number(n) - 41 });
+        }
+        void tx.objectStore('sale').put({ ...SALA_TAVOLONI, elementi: [{ id: 'el-tavoloni-scale', tipo: 'passaggio', x: 560, y: 990, larghezza: 120, altezza: 20, etichetta: 'Scale' }] });
+      },
+    });
+    v12.close();
+    const d = await creaDati(nome);
+    const sala = (await d.getSale()).find((s) => s.id === 'sala-sotterranea')!;
+    expect(sala.elementi.find((e) => e.id === 'el-tavoloni-scale')).toMatchObject({ x: 0, y: 880 });
+    expect(sala.elementi.filter((e) => e.tipo === 'colonna')).toHaveLength(2);
+    const nomi = Object.fromEntries((await d.getTavoli('sala-sotterranea')).map((t) => [t.id, t.nome]));
+    // Vecchio 43 (in basso a sinistra) → 41, vecchio 44 → 42, piccolo in mezzo → 43, fila in alto → 44, 45, 46.
+    expect(nomi).toEqual({
+      't-tavoloni-43': '41', 't-tavoloni-44': '42', 't-tavoloni-45': '43',
+      't-tavoloni-41': '44', 't-tavoloni-46': '45', 't-tavoloni-42': '46',
+    });
+    d.chiudi();
+  });
+});
+
+describe('migrazione 14: saletta ad arco', () => {
+  it('cambia la forma e sposta solo i tavoli rimasti come nella versione 11', async () => {
+    const nome = `test-migrazione14-${Date.now()}`;
+    const v13 = await openDB<SchemaDb>(nome, 13, {
+      upgrade(db, vecchia, _nuova, tx) {
+        applicaMigrazioni(db, tx, vecchia, 13);
+        void tx.objectStore('sale').put({ ...SALETTA, forma: 'ovale', larghezza: 480, altezza: 520, elementi: [] });
+        const posti: Record<string, [number, number, 0 | 90]> = { '18': [350, 330, 0], '19': [345, 130, 0], '20': [100, 100, 0], '21': [25, 290, 90] };
+        for (const t of TAVOLI_SALETTA) {
+          const [x, y, rotazione] = posti[t.nome]!;
+          void tx.objectStore('tavoli').put({ ...t, x, y, rotazione });
+        }
+      },
+    });
+    v13.close();
+    const d = await creaDati(nome);
+    expect((await d.getSale()).find((s) => s.id === 'saletta')).toMatchObject({ forma: 'arco', larghezza: SALETTA.larghezza, elementi: SALETTA.elementi });
+    const tavoli = await d.getTavoli('saletta');
+    const t = (n: string) => tavoli.find((x) => x.nome === n)!;
+    const standard = (n: string) => TAVOLI_SALETTA.find((x) => x.nome === n)!;
+    for (const n of ['18', '19', '21']) expect(t(n), n).toEqual(standard(n));
+    // Il 20 era stato spostato a mano: resta dov'è.
+    expect(t('20')).toMatchObject({ x: 100, y: 100 });
     d.chiudi();
   });
 });

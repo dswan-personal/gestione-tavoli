@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { ingombro } from '../logic/piantina';
 import { erroriImpostazioni, erroriSala, erroriTavolo, erroriUnione } from '../logic/validazione';
-import { IMPOSTAZIONI_INIZIALI, SALA_PRINCIPALE, TAVOLI_INIZIALI, UNIONI_INIZIALI } from './datiIniziali';
+import { IMPOSTAZIONI_INIZIALI, SALA_PRINCIPALE, SALETTA, SALA_TAVOLONI, TAVOLI_INIZIALI, TAVOLI_SALETTA, TAVOLI_TAVOLONI, UNIONI_INIZIALI } from './datiIniziali';
 
 describe('dati iniziali della sala principale', () => {
   it('sono tutti validi', () => {
@@ -88,5 +89,64 @@ describe('dati iniziali della sala principale', () => {
       expect(t.x + t.larghezza).toBeLessThanOrEqual(SALA_PRINCIPALE.larghezza);
       expect(t.y + t.altezza).toBeLessThanOrEqual(SALA_PRINCIPALE.altezza);
     }
+  });
+});
+
+describe('saletta', () => {
+  it('è valida: sala ad arco con i tavoli 18–21 da 2, più lunghi di quelli della sala principale, sedie sui lati corti, non unibili in automatico', () => {
+    expect(erroriSala(SALETTA)).toEqual([]);
+    expect(SALETTA.forma).toBe('arco');
+    for (const t of TAVOLI_SALETTA) expect(erroriTavolo(t), t.nome).toEqual([]);
+    expect(TAVOLI_SALETTA.map((t) => t.nome)).toEqual(['18', '19', '20', '21']);
+    for (const t of TAVOLI_SALETTA) {
+      expect(t).toMatchObject({ salaId: SALETTA.id, postiMax: 2, postiIdeali: 2, unibile: false });
+      expect(t.larghezza).toBeGreaterThan(TAVOLI_INIZIALI[0]!.larghezza);
+      expect(t.altezza).toBe(TAVOLI_INIZIALI[0]!.altezza);
+      // Le sedie stanno sui lati corti (sinistra e destra), una di fronte all'altra.
+      expect(t.sedute.map((s) => s.lato)).toEqual(['ovest', 'est']);
+      // Dentro la sala: pareti dritte e arco in alto (angoli del tavolo, tenendo conto della rotazione).
+      const g = ingombro(t);
+      const r = SALETTA.larghezza / 2;
+      for (const [x, y] of [[g.x, g.y], [g.x + g.larghezza, g.y], [g.x, g.y + g.altezza], [g.x + g.larghezza, g.y + g.altezza]] as const) {
+        expect(x >= 0 && x <= SALETTA.larghezza && y <= SALETTA.altezza, t.nome).toBe(true);
+        if (y < r) expect(Math.hypot(x - r, y - r), t.nome).toBeLessThan(r);
+      }
+    }
+  });
+
+  it('in tutto ci sono 21 sedie nere con i braccioli (sala principale + saletta)', () => {
+    const nere = [...TAVOLI_INIZIALI, ...TAVOLI_SALETTA]
+      .flatMap((t) => t.sedute)
+      .filter((s) => s.tipo === 'sedia' && s.colore === 'nera' && !s.aggiuntiva && !s.senzaBraccioli)
+      .reduce((n, s) => n + s.quantita, 0);
+    expect(nere).toBe(21);
+  });
+});
+
+describe('sala tavoloni', () => {
+  it('è valida: tavoli 41–46, i grandi da 8 e i piccoli da 6, dentro la sala, con le unioni libere', () => {
+    expect(erroriSala(SALA_TAVOLONI)).toEqual([]);
+    expect(SALA_TAVOLONI).toMatchObject({ nome: 'Sala tavoloni', unioniLibere: true });
+    expect(TAVOLI_TAVOLONI.map((t) => t.nome)).toEqual(['41', '42', '43', '44', '45', '46']);
+    // I piccoli sono il 43 (in mezzo) e il 45 (in alto al centro).
+    expect(TAVOLI_TAVOLONI.map((t) => t.postiMax)).toEqual([8, 8, 6, 8, 6, 8]);
+    for (const t of TAVOLI_TAVOLONI) {
+      expect(erroriTavolo(t), t.nome).toEqual([]);
+      expect(t.postiIdeali, t.nome).toBe(t.postiMax);
+      const sedie = t.sedute.filter((x) => x.tipo === 'sedia').reduce((n, x) => n + x.quantita, 0);
+      expect(sedie, t.nome).toBe(t.postiMax);
+      const r = ingombro(t);
+      expect(r.x, t.nome).toBeGreaterThanOrEqual(0);
+      expect(r.x + r.larghezza, t.nome).toBeLessThanOrEqual(SALA_TAVOLONI.larghezza);
+      expect(r.y + r.altezza, t.nome).toBeLessThanOrEqual(SALA_TAVOLONI.altezza);
+    }
+  });
+
+  it('le sedie verdi senza braccioli fisse non superano le 48 del locale', () => {
+    const fisse = [...TAVOLI_INIZIALI, ...TAVOLI_SALETTA, ...TAVOLI_TAVOLONI]
+      .flatMap((t) => t.sedute)
+      .filter((x) => x.tipo === 'sedia' && x.colore === 'verde' && x.senzaBraccioli && !x.aggiuntiva)
+      .reduce((n, x) => n + x.quantita, 0);
+    expect(fisse).toBeLessThanOrEqual(48);
   });
 });

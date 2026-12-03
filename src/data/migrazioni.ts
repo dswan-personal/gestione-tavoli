@@ -4,11 +4,16 @@ import {
   IMPOSTAZIONI_INIZIALI,
   SALA_PRINCIPALE,
   SALA_SOTTERRANEA,
+  SALETTA,
+  SALA_TAVOLONI,
   SEDUTE_ANGOLI,
   SEGGIOLONI,
   SOGLIA_GRUPPO_GRANDE,
   idTavolo,
   TAVOLI_INIZIALI,
+  TAVOLI_SALETTA,
+  TAVOLI_TAVOLONI,
+  ELEMENTI_TAVOLONI,
   TAVOLI_UNIBILI_INIZIALI,
   UNIONI_DIVISIBILI_INIZIALI,
   UNIONI_INIZIALI,
@@ -306,7 +311,192 @@ export const MIGRAZIONI: Migrazione[] = [
       })();
     },
   },
+  {
+    versione: 8,
+    descrizione: 'Saletta: sala tonda con i tavoli 18, 19, 20 e 21',
+    applica(_db, tx) {
+      return (async () => {
+        const sale = tx.objectStore('sale');
+        if (await sale.get(SALETTA.id)) return;
+        await sale.put(SALETTA);
+        // La saletta va subito dopo la sala principale: la sala sotterranea passa dopo (se non è stata spostata).
+        const sotto = await sale.get(SALA_SOTTERRANEA.id);
+        if (sotto && sotto.ordine === SALA_SOTTERRANEA.ordine) await sale.put({ ...sotto, ordine: 3 });
+        const tavoli = tx.objectStore('tavoli');
+        for (const t of TAVOLI_SALETTA) if (!(await tavoli.get(t.id))) await tavoli.put(t);
+      })();
+    },
+  },
+  {
+    versione: 9,
+    descrizione: 'Saletta: tavoli per lungo (70×90) con le sedie sui lati lunghi',
+    applica(_db, tx) {
+      return (async () => {
+        const tavoli = tx.objectStore('tavoli');
+        for (const nuovo of TAVOLI_SALETTA) {
+          const t = await tavoli.get(nuovo.id);
+          // Solo i tavoli ancora 90×70 (versione 8): stesso centro, messi per lungo e senza rotazione.
+          if (!t || t.larghezza !== 90 || t.altezza !== 70) continue;
+          const cx = t.x + t.larghezza / 2;
+          const cy = t.y + t.altezza / 2;
+          // Sedie della versione 8 (nord e sud sui lati lunghi): passano sui nuovi lati lunghi.
+          const sedieV8 = t.sedute.length === 2 && t.sedute.every((s) => s.tipo === 'sedia' && (s.lato === 'nord' || s.lato === 'sud'));
+          await tavoli.put({
+            ...t,
+            x: Math.round(cx - nuovo.larghezza / 2),
+            y: Math.round(cy - nuovo.altezza / 2),
+            larghezza: nuovo.larghezza,
+            altezza: nuovo.altezza,
+            rotazione: 0,
+            sedute: sedieV8 ? nuovo.sedute : t.sedute,
+          });
+        }
+      })();
+    },
+  },
+  {
+    versione: 10,
+    descrizione: 'Saletta: tavoli girati (90×70), con le sedie sui lati corti',
+    applica(_db, tx) {
+      return (async () => {
+        const tavoli = tx.objectStore('tavoli');
+        for (const nuovo of TAVOLI_SALETTA) {
+          const t = await tavoli.get(nuovo.id);
+          // Solo i tavoli ancora 70×90 senza rotazione (versione 9): si gira il piano attorno al centro,
+          // le sedie restano a sinistra e a destra, che ora sono i lati corti.
+          if (!t || t.larghezza !== 70 || t.altezza !== 90 || t.rotazione !== 0) continue;
+          const cx = t.x + t.larghezza / 2;
+          const cy = t.y + t.altezza / 2;
+          await tavoli.put({
+            ...t,
+            x: Math.round(cx - nuovo.larghezza / 2),
+            y: Math.round(cy - nuovo.altezza / 2),
+            larghezza: nuovo.larghezza,
+            altezza: nuovo.altezza,
+          });
+        }
+      })();
+    },
+  },
+  {
+    versione: 11,
+    descrizione: 'Saletta: il 21 è girato (deciso dal titolare)',
+    applica(_db, tx) {
+      return (async () => {
+        const tavoli = tx.objectStore('tavoli');
+        const nuovo = TAVOLI_SALETTA.find((t) => t.nome === '21');
+        const t = nuovo && (await tavoli.get(nuovo.id));
+        // Solo se è ancora dove l'hanno lasciato le migrazioni 8–10 (database nuovo o versione 10 non toccata).
+        const posizioniV10 = [[35, 295], [25, 290]];
+        if (
+          !nuovo || !t || t.rotazione !== 0 || t.larghezza !== nuovo.larghezza || t.altezza !== nuovo.altezza ||
+          !posizioniV10.some(([x, y]) => t.x === x && t.y === y)
+        ) return;
+        await tavoli.put({ ...t, x: nuovo.x, y: nuovo.y, rotazione: nuovo.rotazione });
+      })();
+    },
+  },
+  {
+    versione: 12,
+    descrizione: 'La sala sotterranea diventa "Sala tavoloni": unioni libere e tavoli 41–46',
+    applica(_db, tx) {
+      return (async () => {
+        const sale = tx.objectStore('sale');
+        const sala = await sale.get(SALA_TAVOLONI.id);
+        if (sala) {
+          const vuota = sala.elementi.length === 0 && sala.larghezza === SALA_SOTTERRANEA.larghezza && sala.altezza === SALA_SOTTERRANEA.altezza;
+          await sale.put({
+            ...sala,
+            nome: sala.nome === SALA_SOTTERRANEA.nome ? SALA_TAVOLONI.nome : sala.nome,
+            unioniLibere: true,
+            ...(vuota ? { larghezza: SALA_TAVOLONI.larghezza, altezza: SALA_TAVOLONI.altezza, elementi: SALA_TAVOLONI.elementi } : {}),
+          });
+        } else {
+          await sale.put(SALA_TAVOLONI);
+        }
+        // Le scale della sala principale portano alla sala tavoloni.
+        const principale = await sale.get(ID_SALA_PRINCIPALE);
+        if (principale) {
+          const elementi = principale.elementi.map((e) =>
+            e.id === 'el-scale' && e.etichetta === 'Scale – sala sotterranea' ? { ...e, etichetta: 'Scale – sala tavoloni' } : e,
+          );
+          await sale.put({ ...principale, elementi });
+        }
+        const tavoli = tx.objectStore('tavoli');
+        for (const t of TAVOLI_TAVOLONI) if (!(await tavoli.get(t.id))) await tavoli.put(t);
+      })();
+    },
+  },
+  {
+    versione: 13,
+    descrizione: 'Sala tavoloni: scale in basso a sinistra, due colonne, tavoli numerati dalle scale',
+    applica(_db, tx) {
+      return (async () => {
+        const sale = tx.objectStore('sale');
+        const sala = await sale.get(SALA_TAVOLONI.id);
+        if (!sala) return;
+        // Scale: si spostano solo se sono ancora dove le aveva messe la versione 12. Colonne: si aggiungono.
+        const nuovi = ELEMENTI_TAVOLONI();
+        const elementi = sala.elementi.map((e) =>
+          e.id === 'el-tavoloni-scale' && e.x === 560 && e.y === 990 ? nuovi.find((n) => n.id === e.id)! : e,
+        );
+        for (const n of nuovi) if (!elementi.some((e) => e.id === n.id)) elementi.push(n);
+        await sale.put({ ...sala, elementi });
+
+        // Numeri: dal 41 vicino alle scale, fila per fila dal basso, ogni fila da sinistra a destra.
+        // Solo se i tavoli 41–46 della versione 12 hanno ancora i loro numeri (non rinominati a mano).
+        const tavoli = tx.objectStore('tavoli');
+        const nostri = (await tavoli.getAll()).filter((t) => t.id.startsWith('t-tavoloni-'));
+        if (nostri.length === 0 || !nostri.every((t) => t.id === `t-tavoloni-${t.nome}`)) return;
+        const centro = (t: Tavolo) => ({ x: t.x + t.larghezza / 2, y: t.y + t.altezza / 2 });
+        const perAltezza = [...nostri].sort((a, b) => centro(b).y - centro(a).y);
+        const file: Tavolo[][] = [];
+        for (const t of perAltezza) {
+          const fila = file[file.length - 1];
+          if (fila && Math.abs(centro(fila[0]!).y - centro(t).y) < DISTANZA_FILE_TAVOLONI) fila.push(t);
+          else file.push([t]);
+        }
+        const ordinati = file.flatMap((f) => f.sort((a, b) => centro(a).x - centro(b).x));
+        for (const [i, t] of ordinati.entries()) await tavoli.put({ ...t, nome: String(41 + i), ordine: 200 + i });
+      })();
+    },
+  },
+  {
+    versione: 14,
+    descrizione: 'Saletta: forma ad arco e tavoli come nello schizzo del titolare',
+    applica(_db, tx) {
+      return (async () => {
+        const sale = tx.objectStore('sale');
+        const sala = await sale.get(SALETTA.id);
+        if (sala?.forma === 'ovale') {
+          await sale.put({ ...sala, forma: SALETTA.forma, larghezza: SALETTA.larghezza, altezza: SALETTA.altezza, elementi: SALETTA.elementi });
+        }
+        // Tavoli ancora dove li avevano lasciati le versioni 8–11 (oppure già al posto giusto ma non girati,
+        // in un database nuovo): vanno dove dice lo schizzo.
+        const tavoli = tx.objectStore('tavoli');
+        for (const nuovo of TAVOLI_SALETTA) {
+          const t = await tavoli.get(nuovo.id);
+          if (!t || t.larghezza !== nuovo.larghezza || t.altezza !== nuovo.altezza) continue;
+          const v11 = POSIZIONI_SALETTA_V11[nuovo.nome];
+          const comeV11 = v11 && t.x === v11[0] && t.y === v11[1] && t.rotazione === v11[2];
+          const alPostoNonGirato = t.x === nuovo.x && t.y === nuovo.y && t.rotazione === 0;
+          if (comeV11 || alPostoNonGirato) await tavoli.put({ ...t, x: nuovo.x, y: nuovo.y, rotazione: nuovo.rotazione });
+        }
+      })();
+    },
+  },
 ];
+
+/** Posizioni [x, y, rotazione] dei tavoli della saletta nella versione 11 (sala ovale). */
+export const POSIZIONI_SALETTA_V11: Readonly<Record<string, [number, number, number]>> = {
+  '18': [350, 330, 0],
+  '19': [345, 130, 0],
+  '20': [195, 25, 0],
+  '21': [25, 290, 90],
+};
+
+/** Tavoli della sala tavoloni nella stessa fila: centri a meno di questa distanza in altezza (cm). */
+const DISTANZA_FILE_TAVOLONI = 150;
 
 /** Applica, in ordine, le migrazioni successive a `daVersione` fino a `aVersione`. */
 export function applicaMigrazioni(

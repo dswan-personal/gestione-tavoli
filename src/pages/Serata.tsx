@@ -6,7 +6,7 @@ import { dataDaIndirizzo, dataLocale, spostaGiorno, turnoPerOra } from '../logic
 import { serveBackup } from '../logic/backup';
 import { minutiRitardo, oraArrotondata, oraAttuale, riepilogoSerata } from '../logic/serata';
 import { messaggioErrore } from '../ui/errori';
-import { caricaGiorno, NOMI_STATO, postoPrenotazione, testoPersone, titoloData, type DatiGiorno } from '../ui/giorno';
+import { caricaGiorno, decorazioniPiantina, NOMI_STATO, postoPrenotazione, testoPersone, titoloData, type DatiGiorno } from '../ui/giorno';
 import { ModuloPrenotazione } from '../ui/ModuloPrenotazione';
 import { ContenitorePiantina, Legenda, Piantina, type StatoTavolo } from '../ui/Piantina';
 import { SchedeSale } from '../ui/SchedeSale';
@@ -70,6 +70,7 @@ export function Serata() {
   const r = riepilogoSerata(dati.prenotazioni, turno, tavoliAperti, dati.unioni);
   const seggioloniInUso = seggioloniUsati(dati.prenotazioni, turno);
   const occupati = tavoliOccupati(dati.prenotazioni, turno);
+  const decorazioni = decorazioniPiantina([...new Set(occupati.values())], dati);
 
   const delTurno = dati.prenotazioni.filter((p) => p.turno === turno);
   const daArrivare = delTurno.filter((p) => p.stato === 'in_attesa');
@@ -219,6 +220,8 @@ export function Serata() {
                 unioni={dati.unioni}
                 stati={stati}
                 note={note}
+                gruppi={decorazioni.gruppi}
+                seggioloni={decorazioni.seggioloni}
                 onTocca={(id) => setTavoloScelto(id === tavoloScelto ? null : id)}
                 etichetta={`Sala: ${sala.nome}`}
               />

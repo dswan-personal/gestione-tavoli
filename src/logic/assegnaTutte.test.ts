@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest';
+import { SALA_PRINCIPALE, TAVOLI_INIZIALI, UNIONI_INIZIALI } from '../data/datiIniziali';
+import type { Prenotazione } from '../data/tipi';
+import { assegnaTutte, daAssegnare, nomeCombinazione, type RichiestaAssegnaTutte } from './assegnazioneTavoli';
+
+const T = (nome: string) => `t-${nome}`;
+
+let n = 0;
+function pren(over: Partial<Prenotazione> = {}): Prenotazione {
+  return {
+    id: `p${n++}`,
+    data: '2026-12-05',
+    ora: '20:00',
+    nome: 'X',
+    persone: 2,
+    tavoliIds: [],
+    turno: 1,
+    stato: 'in_attesa',
+    creataIl: '2026-12-01T10:00:00Z',
+    modificataIl: '2026-12-01T10:00:00Z',
+    ...over,
+  };
+}
+
+function richiesta(prenotazioni: Prenotazione[], over: Partial<RichiestaAssegnaTutte> = {}): RichiestaAssegnaTutte {
+  return {
+    prenotazioni,
+    sale: [SALA_PRINCIPALE],
+    tavoli: TAVOLI_INIZIALI,
+    unioni: UNIONI_INIZIALI,
+    salaSottoAperta: false,
+    sogliaGruppoGrande: 10,
+    ...over,
+  };
+}
+
+const nome = (ids: string[]) => nomeCombinazione(ids, TAVOLI_INIZIALI, UNIONI_INIZIALI);
+
+describe('assegnaTutte', () => {
+  it('assegna solo le prenotazioni attive senza tavolo, lasciando le altre dove sono', () => {
+    const giaAssegnata = pren({ tavoliIds: [T('2')] });
+    const cancellata = pren({ stato: 'cancellata' });
+    const nuova = pren();
+    const esito = assegnaTutte(richiesta([giaAssegnata, cancellata, nuova]));
+    expect(esito.assegnate.map((a) => a.id)).toEqual([nuova.id]);
+    expect(esito.assegnate[0]!.tavoliIds).not.toContain(T('2'));
+    expect(daAssegnare(giaAssegnata)).toBe(false);
+    expect(daAssegnare(cancellata)).toBe(false);
+  });
+
+  it('non dà lo stesso tavolo a due prenotazioni dello stesso turno', () => {
+    const lista = Array.from({ length: 6 }, () => pren());
+    const esito = assegnaTutte(richiesta(lista));
+    const usati = esito.assegnate.flatMap((a) => a.tavoliIds);
+    expect(new Set(usati).size).toBe(usati.length);
+    expect(esito.senzaTavolo).toEqual([]);
+  });
+
+  it('nel secondo turno si riusano i tavoli del primo', () => {
+    const a = pren({ persone: 6 });
+    const b = pren({ persone: 6, turno: 2, ora: '21:30' });
+    const esito = assegnaTutte(richiesta([a, b]));
+    const [ea, eb] = [a, b].map((p) => esito.assegnate.find((x) => x.id === p.id)!.tavoliIds);
+    expect(nome(ea!)).toBe(nome(eb!));
+  });
+
+  it('prima i gruppi più grandi, anche se prenotati più tardi', () => {
+    // Quattro coppie e un gruppo da 6: il gruppo deve avere il suo tavolo da 6 anche se arriva dopo.
+    const coppie = Array.from({ length: 4 }, (_, i) => pren({ ora: `20:0${i}` }));
+    const gruppo = pren({ persone: 6, ora: '21:00' });
+    const esito = assegnaTutte(richiesta([...coppie, gruppo]));
+    expect(esito.assegnate[0]!.id).toBe(gruppo.id);
+    expect(esito.senzaTavolo).toEqual([]);
+  });
+
+  it("il cliente abituale riprende il tavolo dell'ultima volta se è libero e adatto", () => {
+    const marco = pren({ nome: 'Marco' });
+    const esito = assegnaTutte(richiesta([marco], { ultimaVolta: new Map([[marco.id, [T('12')]]]) }));
+    expect(esito.assegnate[0]).toMatchObject({ tavoliIds: [T('12')], comeUltimaVolta: true });
+  });
+
+  it("non usa il tavolo dell'ultima volta se è occupato, troppo piccolo o troppo grande", () => {
+    const occupante = pren({ tavoliIds: [T('12')] });
+    const marco = pren({ nome: 'Marco' });
+    const occupato = assegnaTutte(richiesta([occupante, marco], { ultimaVolta: new Map([[marco.id, [T('12')]]]) }));
+    expect(occupato.assegnate[0]).toMatchObject({ comeUltimaVolta: false });
+    expect(occupato.assegnate[0]!.tavoliIds).not.toContain(T('12'));
+
+    const gruppo = pren({ persone: 6 });
+    const piccolo = assegnaTutte(richiesta([gruppo], { ultimaVolta: new Map([[gruppo.id, [T('12')]]]) }));
+    expect(piccolo.assegnate[0]!.comeUltimaVolta).toBe(false);
+
+    const coppia = pren();
+    const grande = assegnaTutte(richiesta([coppia], { ultimaVolta: new Map([[coppia.id, [T('7'), T('7b')]]]) }));
+    expect(grande.assegnate[0]!.comeUltimaVolta).toBe(false);
+  });
+
+  it('segnala chi resta senza tavolo', () => {
+    const tanti = pren({ persone: 40 });
+    const esito = assegnaTutte(richiesta([tanti]));
+    expect(esito.senzaTavolo).toEqual([tanti.id]);
+    expect(esito.assegnate).toEqual([]);
+  });
+
+  it('con soloIds assegna solo quelle indicate', () => {
+    const a = pren();
+    const b = pren();
+    const esito = assegnaTutte(richiesta([a, b], { soloIds: [b.id] }));
+    expect(esito.assegnate.map((x) => x.id)).toEqual([b.id]);
+  });
+});

@@ -13,6 +13,7 @@ import {
 import { isOra } from '../logic/date';
 import { LIMITI } from '../logic/validazione';
 import { messaggioErrore } from '../ui/errori';
+import { PulsanteConferma } from '../ui/PulsanteConferma';
 
 const TEMI: { valore: Imp['tema']; etichetta: string }[] = [
   { valore: 'sistema', etichetta: 'Come il dispositivo' },
@@ -116,7 +117,6 @@ export function Impostazioni() {
   }
 
   async function ripristina(dati: DatiBackup) {
-    if (!confirm('Tutti i dati attuali di questo dispositivo verranno sostituiti da quelli del backup. Continuare?')) return;
     setOccupato(true);
     try {
       await (await getDati()).importa(dati);
@@ -185,9 +185,13 @@ export function Impostazioni() {
             </p>
             <p>Ripristinandolo, i dati attuali verranno sostituiti. Se non sei sicuro, scarica prima un backup di quelli attuali.</p>
             <div class="azioni">
-              <button type="button" class="pericolo" disabled={occupato} onClick={() => void ripristina(importazione.dati)}>
-                Sostituisci i dati con il backup
-              </button>
+              <PulsanteConferma
+                etichetta="Sostituisci i dati con il backup"
+                domanda="Tutti i dati attuali di questo dispositivo verranno sostituiti da quelli del backup. Continuare?"
+                conferma="Sì, sostituisci"
+                disabled={occupato}
+                onConferma={() => void ripristina(importazione.dati)}
+              />
               <button type="button" onClick={() => setImportazione(null)}>
                 Annulla
               </button>
@@ -256,7 +260,7 @@ export function Impostazioni() {
             />
           </label>
         </div>
-        <p class="sottotitolo">I gruppi grandi vanno prima nella sala sotterranea, quando è aperta.</p>
+        <p class="sottotitolo">I gruppi grandi vanno prima nella sala tavoloni, quando è aperta.</p>
         <div class="azioni">
           <button type="submit" class="primario">
             Salva

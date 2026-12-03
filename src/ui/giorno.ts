@@ -1,6 +1,7 @@
 import { getDati } from '../data';
 import type { Impostazioni, Prenotazione, Sala, Serata, StatoPrenotazione, Tavolo, Unione } from '../data/tipi';
 import { nomeCombinazione } from '../logic/assegnazioneTavoli';
+import type { GruppoTavoli } from './Piantina';
 
 /** Tutto ciò che serve per lavorare sulle prenotazioni di un giorno. */
 export interface DatiGiorno {
@@ -57,4 +58,28 @@ export function testoPersone(p: Pick<Prenotazione, 'persone' | 'seggioloni'>): s
   const persone = `${p.persone} ${p.persone === 1 ? 'persona' : 'persone'}`;
   const s = p.seggioloni ?? 0;
   return s > 0 ? `${persone} + ${s} ${s === 1 ? 'seggiolone' : 'seggioloni'}` : persone;
+}
+
+/**
+ * Cosa disegnare sulla piantina per le prenotazioni di un turno: i tavoli uniti (come un tavolo solo, con il
+ * nome della prenotazione) e i seggioloni (sul primo tavolo della prenotazione). I doppi interi (es. 6 + 6b)
+ * li disegna già la piantina.
+ */
+export function decorazioniPiantina(
+  prenotazioni: Prenotazione[],
+  d: Pick<DatiGiorno, 'tavoli' | 'unioni'>,
+): { gruppi: GruppoTavoli[]; seggioloni: Map<string, number> } {
+  const gruppi: GruppoTavoli[] = [];
+  const seggioloni = new Map<string, number>();
+  for (const p of prenotazioni) {
+    if (p.tavoliIds.length === 0) continue;
+    if ((p.seggioloni ?? 0) > 0) seggioloni.set(p.tavoliIds[0]!, p.seggioloni!);
+    if (p.tavoliIds.length < 2) continue;
+    const doppio = d.unioni.some(
+      (u) => u.tipo === 'standard' && u.tavoliIds.length === p.tavoliIds.length && u.tavoliIds.every((id) => p.tavoliIds.includes(id)),
+    );
+    if (doppio) continue;
+    gruppi.push({ ids: p.tavoliIds, nome: nomeCombinazione(p.tavoliIds, d.tavoli, d.unioni), nota: p.nome.slice(0, 12) });
+  }
+  return { gruppi, seggioloni };
 }

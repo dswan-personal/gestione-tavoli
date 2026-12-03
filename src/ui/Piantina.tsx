@@ -4,9 +4,17 @@
 import type { ComponentChildren } from 'preact';
 import { useRef, useState } from 'preact/hooks';
 import type { ColoreSedia, ElementoPianta, Id, Lato, Sala, Tavolo, Unione } from '../data/tipi';
-import { aggancia, contorno, ingombro } from '../logic/piantina';
+import { aggancia, contorno, ingombro, type Rettangolo } from '../logic/piantina';
 
 export type StatoTavolo = 'libero' | 'occupato' | 'prenotato' | 'arrivato' | 'proposto' | 'selezionato' | 'inattivo';
+
+/** Tavoli uniti per una prenotazione (es. 10 + 9 + 8): si disegnano come un tavolo solo. */
+export interface GruppoTavoli {
+  ids: Id[];
+  nome: string;
+  /** Testo breve sotto il nome (es. il nome della prenotazione). */
+  nota?: string;
+}
 
 export interface Spostamento {
   id: Id;
@@ -24,12 +32,20 @@ interface Props {
   note?: ReadonlyMap<Id, string>;
   /** Mostra i nomi dei singoli tavoli fisici anche nei doppi (es. 6 e 6b). */
   nomiFisici?: boolean;
+  /** Tavoli uniti da mostrare come un tavolo solo. */
+  gruppi?: ReadonlyArray<GruppoTavoli>;
+  /** Seggioloni (bambini) per tavolo: si mostra un'icona sul tavolo o sul gruppo che lo contiene. */
+  seggioloni?: ReadonlyMap<Id, number>;
   /** Abilita il trascinamento. */
   modifica?: boolean;
   /** Tavoli che non si possono toccare (es. occupati). */
   disabilitati?: ReadonlySet<Id>;
   onTocca?: (id: Id) => void;
   onSposta?: (spostamenti: Spostamento[]) => void;
+  /** Fuori dalla modifica: il dito o il mouse si appoggia su un tavolo (per trascinare una prenotazione). */
+  onPremi?: (id: Id, e: PointerEvent) => void;
+  /** Tavoli che si possono trascinare con onPremi. */
+  trascinabili?: ReadonlySet<Id>;
   etichetta: string;
 }
 
@@ -177,15 +193,45 @@ export function Piantina(p: Props) {
   const pos = (t: Tavolo) =>
     trascina?.ids.includes(t.id) ? { ...t, x: t.x + trascina.dx, y: t.y + trascina.dy } : t;
 
-  // Un doppio si mostra come un tavolo solo, finché le due metà hanno lo stesso stato.
+  // Tavoli uniti per una prenotazione: un rettangolo unico che copre i tavoli e lo spazio tra loro,
+  // solo se in mezzo non c'è un altro tavolo (altrimenti restano tavoli separati con il loro nome).
+  const gruppi = (p.gruppi ?? []).filter((g) => {
+    const membri = p.tavoli.filter((t) => g.ids.includes(t.id));
+    if (membri.length < 2) return false;
+    const r = contorno(membri.map((t) => ingombro(t)));
+    return !p.tavoli.some((t) => !g.ids.includes(t.id) && siToccano(ingombro(t), r));
+  });
+  const inGruppo = new Set(gruppi.flatMap((g) => g.ids));
+
+  // Un doppio si mostra come un tavolo solo, finché le due metà hanno lo stesso stato e la stessa
+  // prenotazione (due prenotazioni sulle due metà restano due tavoli).
   const doppiInteri = p.nomiFisici
     ? []
     : p.unioni.filter((u) => {
-        if (u.tipo !== 'standard') return false;
+        if (u.tipo !== 'standard' || u.tavoliIds.some((id) => inGruppo.has(id))) return false;
         const membri = p.tavoli.filter((t) => u.tavoliIds.includes(t.id));
-        return membri.length === u.tavoliIds.length && new Set(membri.map(stato)).size === 1;
+        return (
+          membri.length === u.tavoliIds.length &&
+          new Set(membri.map(stato)).size === 1 &&
+          new Set(membri.map((t) => p.note?.get(t.id) ?? '')).size === 1
+        );
       });
   const inDoppioIntero = new Set(doppiInteri.flatMap((u) => u.tavoliIds));
+
+  // Icone dei seggioloni: sul gruppo, sul doppio intero o sul tavolo che contiene il tavolo indicato.
+  const icone = new Map<string, { r: Rettangolo; n: number }>();
+  for (const [id, n] of p.seggioloni ?? []) {
+    if (n <= 0) continue;
+    const g = gruppi.find((x) => x.ids.includes(id));
+    const u = doppiInteri.find((x) => x.tavoliIds.includes(id));
+    const ids = g?.ids ?? u?.tavoliIds ?? [id];
+    const membri = p.tavoli.filter((t) => ids.includes(t.id));
+    if (membri.length === 0) continue;
+    const chiave = ids.join('|');
+    const prima = icone.get(chiave);
+    icone.set(chiave, { r: contorno(membri.map((t) => ingombro(pos(t)))), n: (prima?.n ?? 0) + n });
+  }
+  const conSeggiolone = new Set([...icone.keys()].flatMap((k) => k.split('|')));
 
   // Lo stato del trascinamento sta anche in un ref: gli eventi del puntatore possono arrivare
   // più velocemente dei render.
@@ -260,7 +306,19 @@ export function Piantina(p: Props) {
       onPointerUp={termina}
       onPointerCancel={() => aggiorna(null)}
     >
-      <rect class="piantina__pavimento" x={0} y={0} width={p.sala.larghezza} height={p.sala.altezza} rx={6} />
+      {p.sala.forma === 'arco' ? (
+        <path class="piantina__pavimento" d={pavimentoArco(p.sala.larghezza, p.sala.altezza)} />
+      ) : p.sala.forma === 'ovale' ? (
+        <ellipse
+          class="piantina__pavimento"
+          cx={p.sala.larghezza / 2}
+          cy={p.sala.altezza / 2}
+          rx={p.sala.larghezza / 2}
+          ry={p.sala.altezza / 2}
+        />
+      ) : (
+        <rect class="piantina__pavimento" x={0} y={0} width={p.sala.larghezza} height={p.sala.altezza} rx={6} />
+      )}
 
       {p.sala.elementi.map((el) => (
         <g key={el.id} class={`piantina__elemento piantina__elemento--${el.tipo}`}>
@@ -309,20 +367,20 @@ export function Piantina(p: Props) {
         const cx = t.x + t.larghezza / 2;
         const cy = t.y + t.altezza / 2;
         const disab = p.disabilitati?.has(t.id) ?? false;
-        const nascondiNome = inDoppioIntero.has(t.id);
+        const nascondiNome = inDoppioIntero.has(t.id) || inGruppo.has(t.id);
         const u = standardDi.get(t.id);
         const nomeLeggibile = u && nascondiNome ? `${u.nome} (${t.nome})` : t.nome;
         return (
           <g
             key={t.id}
             data-tavolo={t.id}
-            class={`piantina__tavolo tavolo--${st}${disab ? ' tavolo--disabilitato' : ''}`}
+            class={`piantina__tavolo tavolo--${st}${disab ? ' tavolo--disabilitato' : ''}${p.trascinabili?.has(t.id) ? ' piantina__tavolo--trascinabile' : ''}`}
             role="button"
             tabIndex={disab ? -1 : 0}
             aria-disabled={disab || undefined}
             aria-pressed={st === 'selezionato'}
-            aria-label={`Tavolo ${nomeLeggibile}, ${t.postiIdeali === t.postiMax ? t.postiMax : `${t.postiIdeali}–${t.postiMax}`} posti, ${NOMI_STATO[st]}${p.note?.get(t.id) ? `, ${p.note.get(t.id)}` : ''}`}
-            onPointerDown={(e) => inizia(e, t0)}
+            aria-label={`Tavolo ${nomeLeggibile}, ${t.postiIdeali === t.postiMax ? t.postiMax : `${t.postiIdeali}–${t.postiMax}`} posti, ${NOMI_STATO[st]}${p.note?.get(t.id) ? `, ${p.note.get(t.id)}` : ''}${conSeggiolone.has(t.id) ? ', con seggiolone' : ''}`}
+            onPointerDown={(e) => (p.modifica ? inizia(e, t0) : p.onPremi?.(t.id, e))}
             onClick={() => tocca(t.id)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
@@ -381,7 +439,66 @@ export function Piantina(p: Props) {
           </g>
         );
       })}
+
+      {/* Tavoli uniti: un tavolo solo, con il nome della combinazione e della prenotazione */}
+      {gruppi.map((g) => {
+        const membri = p.tavoli.filter((t) => g.ids.includes(t.id));
+        const r = contorno(membri.map((t) => ingombro(pos(t))));
+        const cx = r.x + r.larghezza / 2;
+        const cy = r.y + r.altezza / 2;
+        return (
+          <g key={`g-${g.ids.join('|')}`} class={`piantina__unione tavolo--${stato(membri[0]!)}`} aria-hidden="true">
+            <rect class="piantina__piano" x={r.x} y={r.y} width={r.larghezza} height={r.altezza} rx={8} />
+            <text
+              class={`piantina__nome${r.larghezza < 120 ? ' piantina__nome--stretto' : ''}`}
+              x={cx}
+              y={g.nota ? cy - 10 : cy}
+            >
+              {r.larghezza < 120 ? g.nome.replace(/ /g, '') : g.nome}
+            </text>
+            {g.nota && (
+              <text class="piantina__nota" x={cx} y={cy + 16}>
+                {g.nota}
+              </text>
+            )}
+          </g>
+        );
+      })}
+
+      {/* Seggioloni: icona nell'angolo in alto a destra del tavolo */}
+      {[...icone].map(([chiave, { r, n }]) => (
+        <IconaSeggiolone key={`s-${chiave}`} x={r.x + r.larghezza - LATO_ICONA + 6} y={r.y - 6} n={n} />
+      ))}
     </svg>
+  );
+}
+
+const LATO_ICONA = 34;
+
+/** Pavimento con le pareti dritte e il lato in alto a semicerchio. */
+function pavimentoArco(l: number, h: number): string {
+  const r = l / 2;
+  return `M 0 ${h} L 0 ${r} A ${r} ${r} 0 0 1 ${l} ${r} L ${l} ${h} Z`;
+}
+
+/** Due rettangoli si sovrappongono (anche di poco). */
+function siToccano(a: Rettangolo, b: Rettangolo): boolean {
+  return a.x < b.x + b.larghezza && b.x < a.x + a.larghezza && a.y < b.y + b.altezza && b.y < a.y + a.altezza;
+}
+
+/** Seggiolone visto di lato, dentro un tondino: indica che al tavolo c'è un bambino. */
+function IconaSeggiolone({ x, y, n }: { x: number; y: number; n: number }) {
+  const m = LATO_ICONA / 2;
+  return (
+    <g class="piantina__seggiolone" transform={`translate(${x} ${y})`} aria-hidden="true">
+      <circle cx={m} cy={m} r={m} />
+      <path transform="scale(1.31)" d="M9 6 V14 H18 M14 10.5 H20 M10 14 L7.5 21 M17 14 L19.5 21 M8.6 18 H18.4" />
+      {n > 1 && (
+        <text x={LATO_ICONA + 3} y={m}>
+          {n}
+        </text>
+      )}
+    </g>
   );
 }
 

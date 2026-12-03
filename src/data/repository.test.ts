@@ -30,7 +30,7 @@ describe('database nuovo', () => {
   it('salva la versione dello schema e i dati della sala principale', async () => {
     const d = await dbNuovo();
     expect(await d.getVersioneSchema()).toBe(VERSIONE_SCHEMA);
-    expect((await d.getSale()).map((s) => s.nome)).toEqual(['Sala principale', 'Sala sotterranea']);
+    expect((await d.getSale()).map((s) => s.nome)).toEqual(['Sala principale', 'Saletta', 'Sala tavoloni']);
     const tavoli = await d.getTavoli('sala-principale');
     expect(tavoli).toHaveLength(20);
     expect(tavoli[0]?.nome).toBe('1');
@@ -133,5 +133,47 @@ describe('tavoli e unioni', () => {
     await d.salvaTavolo({ ...t!, x: 100, postiIdeali: 3 });
     const agg = (await d.getTavoli()).find((x) => x.id === t!.id);
     expect(agg).toMatchObject({ x: 100, postiIdeali: 3 });
+  });
+
+  it('ripristina la piantina standard di una sala, senza perdere i tavoli già usati', async () => {
+    const d = await dbNuovo();
+    const [t1] = await d.getTavoli('sala-principale');
+    // Modifiche a mano: un tavolo spostato, un'unione divisa, due tavoli aggiunti (uno usato in una prenotazione).
+    await d.salvaTavolo({ ...t1!, x: 500, y: 500, rotazione: 90 });
+    await d.eliminaUnione('u-6');
+    for (const id of ['t-nuovo-1', 't-nuovo-2']) await d.salvaTavolo({ ...t1!, id, nome: id });
+    await d.creaPrenotazione(nuova({ tavoliIds: ['t-nuovo-2'] }));
+    await d.salvaUnione({ id: 'u-mia', nome: 'mia', tipo: 'frequente', tavoliIds: ['t-1', 't-2'], postiMax: 5, postiIdeali: 4, divisibile: true });
+
+    expect(await d.ripristinaPiantina('sala-principale')).toEqual({ disattivati: 1 });
+    const tavoli = await d.getTavoli('sala-principale');
+    expect(tavoli.find((t) => t.id === t1!.id)).toEqual(t1);
+    expect(tavoli.some((t) => t.id === 't-nuovo-1')).toBe(false);
+    expect(tavoli.find((t) => t.id === 't-nuovo-2')?.attivo).toBe(false);
+    const unioni = await d.getUnioni();
+    expect(unioni.some((u) => u.id === 'u-6')).toBe(true);
+    expect(unioni.some((u) => u.id === 'u-mia')).toBe(false);
+    // Le altre sale non cambiano.
+    expect(await d.getTavoli('saletta')).toHaveLength(4);
+  });
+
+  it('elimina un tavolo nuovo insieme alle sue unioni frequenti', async () => {
+    const d = await dbNuovo();
+    const [t] = await d.getTavoli();
+    for (const id of ['t-x1', 't-x2']) await d.salvaTavolo({ ...t!, id, nome: id, salaId: 'sala-sotterranea' });
+    await d.salvaUnione({ id: 'u-x', nome: 'X', tipo: 'frequente', tavoliIds: ['t-x1', 't-x2'], postiMax: 6, postiIdeali: 4, divisibile: true });
+    await d.eliminaTavolo('t-x1');
+    expect((await d.getTavoli()).some((x) => x.id === 't-x1')).toBe(false);
+    expect((await d.getUnioni()).some((u) => u.id === 'u-x')).toBe(false);
+    expect((await d.getTavoli()).some((x) => x.id === 't-x2')).toBe(true);
+  });
+
+  it('non elimina un tavolo di un tavolo doppio o già usato in una prenotazione', async () => {
+    const d = await dbNuovo();
+    await expect(d.eliminaTavolo('t-6')).rejects.toThrow(/tavolo doppio 6/);
+    await d.creaPrenotazione(nuova({ tavoliIds: ['t-2'] }));
+    await expect(d.eliminaTavolo('t-2')).rejects.toBeInstanceOf(ErroreValidazione);
+    expect((await d.getTavoli()).some((x) => x.id === 't-6')).toBe(true);
+    expect((await d.getTavoli()).some((x) => x.id === 't-2')).toBe(true);
   });
 });

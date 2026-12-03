@@ -13,7 +13,7 @@ import {
   erroriTavolo,
   erroriUnione,
 } from '../logic/validazione';
-import { IMPOSTAZIONI_INIZIALI } from './datiIniziali';
+import { IMPOSTAZIONI_INIZIALI, PIANTINE_STANDARD } from './datiIniziali';
 import { applicaMigrazioni } from './migrazioni';
 import { NOME_DATABASE, VERSIONE_SCHEMA, type SchemaDb } from './schema';
 import type { Id, Impostazioni, Prenotazione, Sala, Serata, Tavolo, Unione } from './tipi';
@@ -36,8 +36,18 @@ export interface Dati {
   getTavoli(salaId?: Id): Promise<Tavolo[]>;
   salvaTavolo(t: Tavolo): Promise<void>;
   impostaTavoloAttivo(id: Id, attivo: boolean): Promise<void>;
-  /** Elimina un tavolo mai usato in una prenotazione e non in un'unione (altrimenti va disattivato). */
+  /**
+   * Elimina un tavolo mai usato in una prenotazione e non in un tavolo doppio (altrimenti va disattivato
+   * o diviso). Le unioni frequenti che lo contengono vengono eliminate con lui.
+   */
   eliminaTavolo(id: Id): Promise<void>;
+
+  /**
+   * Riporta una sala alla piantina standard: sala, tavoli e unioni come all'inizio. I tavoli aggiunti a mano
+   * si eliminano, o si disattivano se sono già stati usati in una prenotazione. Restituisce quanti tavoli
+   * aggiunti sono stati solo disattivati.
+   */
+  ripristinaPiantina(salaId: Id): Promise<{ disattivati: number }>;
 
   getUnioni(): Promise<Unione[]>;
   salvaUnione(u: Unione): Promise<void>;
@@ -47,6 +57,8 @@ export interface Dati {
   getPrenotazioni(data: string): Promise<Prenotazione[]>;
   /** Prenotazioni tra due date incluse (per le statistiche). */
   getPrenotazioniTra(da: string, a: string): Promise<Prenotazione[]>;
+  /** Tutte le prenotazioni salvate (per riconoscere i clienti già noti). */
+  getTuttePrenotazioni(): Promise<Prenotazione[]>;
   creaPrenotazione(campi: NuovaPrenotazione): Promise<Prenotazione>;
   salvaPrenotazione(p: Prenotazione): Promise<Prenotazione>;
   eliminaPrenotazione(id: Id): Promise<void>;
@@ -146,19 +158,56 @@ export async function creaDati(nome?: string): Promise<Dati> {
     },
 
     async eliminaTavolo(id) {
-      const tx = db.transaction(['tavoli', 'unioni', 'prenotazioni'], 'readonly');
+      const tx = db.transaction(['tavoli', 'unioni', 'prenotazioni'], 'readwrite');
       const [unioni, prenotazioni] = await Promise.all([
         tx.objectStore('unioni').getAll(),
         tx.objectStore('prenotazioni').getAll(),
       ]);
-      await tx.done;
-      if (unioni.some((u) => u.tavoliIds.includes(id))) {
-        throw new ErroreValidazione(["Il tavolo fa parte di un'unione: prima dividila."]);
+      const sue = unioni.filter((u) => u.tavoliIds.includes(id));
+      const doppio = sue.find((u) => u.tipo === 'standard');
+      if (doppio) {
+        throw new ErroreValidazione([`Il tavolo fa parte del tavolo doppio ${doppio.nome}: prima dividilo.`]);
       }
       if (prenotazioni.some((p) => p.tavoliIds.includes(id))) {
         throw new ErroreValidazione(['Il tavolo è già stato usato in una prenotazione: puoi solo disattivarlo.']);
       }
-      await db.delete('tavoli', id);
+      // Le unioni frequenti sono solo suggerimenti: spariscono insieme al tavolo.
+      for (const u of sue) await tx.objectStore('unioni').delete(u.id);
+      await tx.objectStore('tavoli').delete(id);
+      await tx.done;
+    },
+
+    async ripristinaPiantina(salaId) {
+      const standard = PIANTINE_STANDARD[salaId];
+      if (!standard) throw new ErroreValidazione(['Questa sala non ha una piantina standard.']);
+      const tx = db.transaction(['sale', 'tavoli', 'unioni', 'prenotazioni'], 'readwrite');
+      const [tavoliSala, unioni, prenotazioni] = await Promise.all([
+        tx.objectStore('tavoli').index('salaId').getAll(salaId),
+        tx.objectStore('unioni').getAll(),
+        tx.objectStore('prenotazioni').getAll(),
+      ]);
+      const usati = new Set(prenotazioni.flatMap((p) => p.tavoliIds));
+      const standardIds = new Set(standard.tavoli.map((t) => t.id));
+      const idsSala = new Set(tavoliSala.map((t) => t.id));
+      // Unioni della sala: tutte via, poi quelle standard.
+      for (const u of unioni) if (u.tavoliIds.some((id) => idsSala.has(id))) await tx.objectStore('unioni').delete(u.id);
+      let disattivati = 0;
+      for (const t of tavoliSala) {
+        if (standardIds.has(t.id)) continue;
+        if (usati.has(t.id)) {
+          await tx.objectStore('tavoli').put({ ...t, attivo: false });
+          disattivati++;
+        } else {
+          await tx.objectStore('tavoli').delete(t.id);
+        }
+      }
+      // Un tavolo standard spostato in un'altra sala torna qui.
+      const sala = (await tx.objectStore('sale').get(salaId)) ?? standard.sala;
+      await tx.objectStore('sale').put({ ...standard.sala, ordine: sala.ordine });
+      for (const t of standard.tavoli) await tx.objectStore('tavoli').put(t);
+      for (const u of standard.unioni) await tx.objectStore('unioni').put(u);
+      await tx.done;
+      return { disattivati };
     },
 
     async getUnioni() {
@@ -194,6 +243,9 @@ export async function creaDati(nome?: string): Promise<Dati> {
     },
     async getPrenotazioniTra(da, a) {
       return db.getAllFromIndex('prenotazioni', 'data', IDBKeyRange.bound(da, a));
+    },
+    async getTuttePrenotazioni() {
+      return db.getAll('prenotazioni');
     },
     async creaPrenotazione(campi) {
       const ora = new Date().toISOString();

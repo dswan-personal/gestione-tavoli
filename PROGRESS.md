@@ -160,9 +160,47 @@ src/
 - Il tavolo 8 arriva a 3 persone al massimo (come 9 e 10).
 
 ### Saletta (dati dell'utente, 2026-12-03)
-- Sala piccola, di forma circolare, subito a sinistra dell'ingresso. L'utente manderà una foto.
-- 4 tavoli da 2, un po' più lunghi di quelli della sala principale, tutti con sedie nere.
-- Si possono unire solo tra di loro, ma non succede quasi mai.
+- Sala piccola subito a sinistra dell'ingresso. Forma (schizzo dell'utente): pareti dritte e il fondo ad arco,
+  ingresso in basso, una colonna in basso a destra sotto il 18. Tavoli: 20 in fondo sotto l'arco, 19 a destra in
+  alto, 18 a destra in basso, 21 a sinistra in basso girato. Schema v14: `forma: 'arco'`, tavoli spostati come
+  nello schizzo solo se erano ancora nelle posizioni della v11.
+- Tavoli 18, 19, 20, 21 (dalla foto: il 21 davanti a sinistra contro il muro, il 20 in fondo a sinistra, il 19 in
+  mezzo, il 18 a destra davanti al camino), da 2, un po' più lunghi di quelli della sala principale (90×70 cm). Le due sedie nere con braccioli stanno
+  sui **lati corti**, una di fronte all'altra (a sinistra e a destra del tavolo): correzione dell'utente.
+  Posizioni sistemate dall'utente nell'app e copiate nei dati iniziali. In tutto 21 sedie nere con braccioli (test).
+- Si possono unire solo tra di loro e solo come ultima spiaggia: nessuna unione automatica (`unibile: false`,
+  nessuna unione salvata); si uniscono a mano con "Unisci altri tavoli". Gli sgabellini di 18, 19, 20 non sono
+  disegnati (l'utente ha detto che si può).
+- Schema v8: `Sala.forma` ('rettangolo' | 'ovale'); la migrazione 8 aggiunge la saletta (ordine 2, la sala
+  sotterranea passa a 3) e i suoi tavoli (id `t-saletta-18`…). Schema v9 (sbagliato, corretto dalla v10): tavoli
+  70×90 con le sedie sui lati lunghi. Schema v10: piano girato a 90×70 attorno al centro, sedie sui lati corti. Schema v11: il 21 è girato di 90°
+  (sedie sopra e sotto), deciso dall'utente: va bene così. Ordine delle sale nelle proposte: sala principale,
+  poi saletta, poi sala sotterranea (se aperta; i gruppi grandi lì per primi).
+- L'utente aveva creato a mano i tavoli 17 e 18 nella sala sotterranea (prove): ora c'è un doppione del nome 18.
+
+### Sala tavoloni (ex sala sotterranea; dati e foto dell'utente, 2026-12-03)
+- Da ora si chiama **Sala tavoloni** (id interno sempre `sala-sotterranea`, campo `salaSottoAperta` invariato).
+- 6 tavoli, numerati **41–46** dal 41 vicino alle scale, fila per fila dal basso, ogni fila da sinistra a destra
+  (deciso dall'utente): in basso 41, 42; in mezzo il piccolo 43; in alto 44, il piccolo 45, 46. Grandi da 8
+  (200×90), piccoli da 6 (130×90). Posti ideali = massimi (scelta dell'utente).
+- Scale nell'angolo in basso a sinistra; due colonne sui muri all'altezza del 43, come nella sala principale.
+  Posizioni e rotazioni dei tavoli sistemate dall'utente nell'app e copiate nei dati iniziali.
+- Sedie verdi senza braccioli. **In tutto il locale le verdi senza braccioli sono 48**: qui i capotavola sono
+  "aggiuntivi" (tratteggiati), così le sedie fisse sono 43 e non superano quelle vere (test).
+- **Unioni libere** (`Sala.unioniLibere`, scelta dell'utente: "le decide l'app ogni sera"): tutti i tavoli della
+  sala si uniscono tra loro, anche se non sono vicini o in fila. Posti = somma − 2 per ogni giunzione
+  (8 + 6 = 12, 8 + 8 = 14). A parità di posti, i tavoli più vicini. Si corregge a mano con "Unisci altri tavoli".
+- Schema v12: la migrazione rinomina la sala (solo se si chiamava ancora "Sala sotterranea"), attiva le unioni
+  libere, la disegna se era vuota, aggiunge i tavoli 41–46 e rinomina le scale della sala principale.
+  Schema v13: scale spostate, colonne aggiunte, tavoli rinumerati in base alla posizione (solo se avevano ancora
+  i numeri della v12). Nel database dell'utente gli id interni non corrispondono più ai numeri (es. `t-tavoloni-43`
+  è il 41): non importa, si usa il nome.
+
+### Piantina standard (richiesta dell'utente, 2026-12-03)
+- Pagina Tavoli, in "Modifica piantina" senza tavoli selezionati: "Ripristina la piantina standard" (con conferma
+  nella pagina) per ogni sala che ne ha una (`PIANTINE_STANDARD`: principale, saletta, tavoloni). Rimette sala,
+  tavoli e unioni come nei dati iniziali; i tavoli aggiunti si eliminano, o si disattivano se già usati in una
+  prenotazione (`Dati.ripristinaPiantina`).
 
 ### Stile del locale (dalle foto, per la fase 5)
 - Volte in mattoni a vista color terracotta, pareti crema/grigio chiaro, carta da parati con foglie di palma
@@ -186,7 +224,7 @@ src/
 - Fatto: palette presa dal locale (vedi "Stile del locale"), Poppins salvato nel progetto
   (`src/assets/fonts`, licenza OFL, solo il sottoinsieme latino, 4 pesi), pesi più leggeri, etichette in maiuscolo
   spaziato, contatori con l'etichetta sopra e numeri sottili, tavoli con stato indicato soprattutto dal contorno,
-  selezione con contorno terracotta. Verificato nel browser in tema chiaro e scuro.
+  selezione con contorno spesso (accento neutro: crema sul tema scuro, quasi nero sul chiaro; il terracotta è stato bocciato perché simile al rosso degli errori). Conferme nella pagina con PulsanteConferma invece di confirm(). Verificato nel browser in tema chiaro e scuro.
 - Schema v4 (fatto, 2026-12-03):
   - `Seduta.colore` ('nera' | 'verde') e `Seduta.aggiuntiva` (sedia che si aggiunge solo se serve: la terza
     dell'8 e del 9). La migrazione 4 colora solo i tavoli con le sedute iniziali.
@@ -213,9 +251,42 @@ src/
   (dalle foto sembrano rettangolari), sedie verdi senza braccioli (numero da sapere, ma ora si sa dove stanno), rifinitura delle
   altre pagine (statistiche, barra di navigazione sul telefono).
 
+## Clienti noti e assegnazione dei tavoli dalla piantina (fatto, 2026-12-03)
+
+Decisioni dell'utente:
+- **Clienti già noti:** scrivendo il nome (da 2 lettere) il modulo propone i clienti delle prenotazioni passate
+  (stesso nome + stesso telefono = stesso cliente). Scegliendone uno si ricopiano persone, seggioloni, orario,
+  telefono e note dell'ultima volta, tutti modificabili. Nessun archivio clienti: si legge dalle prenotazioni
+  (`src/logic/clienti.ts`, `Dati.getTuttePrenotazioni`).
+- **Il modulo non sceglie più il tavolo.** La prenotazione nasce "senza tavolo"; il modulo avvisa se con le
+  prenotazioni del turno potrebbe non esserci un tavolo adatto. Se la prenotazione ha già un tavolo (es. clienti
+  senza prenotazione dalla Serata) lo mostra, con "Togli il tavolo".
+- **Pagina Prenotazioni, vista "Tavoli":** piantina + lista del turno (senza tavolo / con il tavolo).
+  - "Assegna tavoli" (`assegnaTutte`): solo le prenotazioni senza tavolo, prima i gruppi più grandi poi per
+    orario, con le stesse regole del suggerimento. Il cliente abituale riprende il tavolo dell'ultima volta se è
+    libero, basta e non spreca più di 2 posti.
+  - Trascinare una prenotazione su un tavolo, oppure toccarla e poi toccare il tavolo. Un doppio libero si
+    prende intero. Trascinare un tavolo assegnato su un altro: lo sposta (su uno occupato le due prenotazioni si
+    scambiano). Trascinarlo sulla lista "Senza tavolo" lo toglie. "Unisci altri tavoli" aggiunge tavoli a mano.
+- Conferme e finestre del browser (`confirm()`) tolte ovunque: `PulsanteConferma` (il browser dell'app le
+  bloccava, e il 18 non si poteva eliminare). Eliminando un tavolo si eliminano anche le sue unioni frequenti.
+- Colore principale neutro (crema / quasi nero) al posto del terracotta.
+- Correzioni dell'utente (2026-12-03):
+  - **Prima i tavoli da 6, poi le unioni:** l'ordine a parità di posti ora è tavolo doppio → singolo → unione
+    frequente → unione libera (prima era l'unione frequente 10 + 9 per prima).
+  - **Tavoli uniti** per una prenotazione disegnati come un tavolo solo, con nome e prenotazione.
+  - **Icona del seggiolone** sul tavolo. Tutto anche nella pagina Serata.
+  - Due prenotazioni sulle due metà di un doppio restano due tavoli distinti sulla piantina.
+  - **"Togli tutti i tavoli"** con conferma nella pagina: toglie il tavolo a tutte le prenotazioni "in attesa"
+    della serata (chi è già arrivato resta seduto).
+- Dati di prova: 14 prenotazioni sabato 2026-12-05 (riempiono la sala principale), da cancellare quando
+  l'utente ha finito di provare.
+- Da verificare con l'utente su tablet: il trascinamento col dito.
+
 ## Prossima sessione: da fare per primo
 
-- Le fasi 2–4 non sono ancora committate: chiedere all'utente se fare il commit.
+- Le modifiche dopo il commit 588f2a0 (eliminazione tavoli, conferme, colore, clienti noti, assegnazione dalla
+  piantina) non sono ancora committate.
 - Chiedere all'utente:
   1. Come sono disposte le sedute dei doppi 4 e 5. Anche il 4 è accanto a una colonna.
   2. Se vanno bene le scelte fatte in autonomia: ritardo dopo 15 minuti, promemoria del backup dopo 7 giorni,
@@ -225,8 +296,8 @@ src/
 - Cose che l'utente deve ricontrollare nell'app:
   - Le sedie dei tavoli d'angolo 1, 3, 11, 13, 14 e 16 (per l'11 il bar fa da colonna).
   - Le posizioni dei tavoli nella pagina Tavoli. Si spostano trascinandoli.
-  - Il suggerimento dei tavoli con qualche prenotazione di prova: coppie, gruppi da 8 o più, sala sotterranea
-    aperta e chiusa.
+  - "Assegna tavoli" con qualche prenotazione di prova: coppie, gruppi da 8 o più, sala sotterranea
+    aperta e chiusa, clienti abituali.
   - La pagina Serata durante una serata vera.
 
 ## Cosa manca / in sospeso
