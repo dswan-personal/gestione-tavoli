@@ -1,0 +1,978 @@
+/* Componenti della fase 2: pulsanti, moduli, piantina, prenotazioni.
+   La rifinitura grafica completa è prevista nella fase 5. */
+
+/* ---- Pulsanti e azioni ---- */
+
+button.primario {
+  background: var(--accento);
+  border-color: var(--accento);
+  color: var(--accento-testo);
+  font-weight: 500;
+}
+
+button.pericolo {
+  color: var(--pericolo);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+  transform: none;
+}
+
+button[aria-pressed='true'] {
+  border-color: var(--accento);
+  background: var(--accento-tenue);
+}
+
+button.primario[aria-pressed='true'] {
+  background: var(--accento);
+}
+
+.azioni {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spazio-2);
+  align-items: center;
+}
+
+.azioni--piccole button {
+  min-height: 40px;
+  font-size: var(--testo-piccolo);
+}
+
+.spazio {
+  flex: 1;
+}
+
+.suggerimento {
+  color: var(--testo-secondario);
+  font-size: var(--testo-piccolo);
+  margin: 0 0 var(--spazio-3);
+}
+
+.testo-attenzione {
+  color: var(--attenzione);
+}
+
+/* ---- Moduli ---- */
+
+.modulo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-3);
+}
+
+.modulo h2 {
+  font-size: var(--testo-grande);
+}
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-1);
+  flex: 1;
+  min-width: 0;
+}
+
+.campo > span:first-child {
+  font-size: var(--testo-piccolo);
+  color: var(--testo-secondario);
+}
+
+input:not([type='checkbox'], [type='radio']),
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  background: var(--superficie-alta);
+  border: 1px solid var(--bordo);
+  border-radius: var(--raggio-piccolo);
+  min-height: var(--tocco-minimo);
+  padding: var(--spazio-2) var(--spazio-3);
+  width: 100%;
+}
+
+textarea {
+  resize: vertical;
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid var(--accento);
+  outline-offset: 0;
+}
+
+.riga-campi {
+  display: flex;
+  gap: var(--spazio-3);
+  flex-wrap: wrap;
+}
+
+.campo-spunta {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-3);
+  min-height: var(--tocco-minimo);
+  cursor: pointer;
+}
+
+.campo-spunta input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--accento);
+  flex: none;
+}
+
+fieldset {
+  border: 1px solid var(--bordo);
+  border-radius: var(--raggio);
+  padding: var(--spazio-3) var(--spazio-4) var(--spazio-4);
+  margin: 0;
+  min-width: 0;
+}
+
+legend {
+  padding: 0 var(--spazio-1);
+  color: var(--testo-secondario);
+  font-size: var(--testo-piccolo);
+}
+
+.contatore {
+  display: flex;
+  gap: var(--spazio-1);
+}
+
+.contatore input {
+  text-align: center;
+  font-family: var(--font-numeri);
+  font-size: var(--testo-grande);
+  font-weight: 500;
+  min-width: 64px;
+}
+
+.contatore button {
+  font-size: var(--testo-grande);
+  padding: 0;
+}
+
+.dettagli {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--spazio-1) var(--spazio-4);
+  margin: var(--spazio-3) 0 0;
+}
+
+.dettagli dt {
+  color: var(--testo-secondario);
+}
+
+.dettagli dd {
+  margin: 0;
+}
+
+/* ---- Schede delle sale ---- */
+
+.schede-sale {
+  display: flex;
+  gap: var(--spazio-1);
+  margin-bottom: var(--spazio-4);
+  overflow-x: auto;
+}
+
+.schede-sale__voce {
+  border: none;
+  background: transparent;
+  color: var(--testo-secondario);
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  white-space: nowrap;
+}
+
+.schede-sale__voce[aria-selected='true'] {
+  color: var(--testo-primario);
+  border-bottom-color: var(--accento);
+  font-weight: 500;
+}
+
+/* ---- Pagina tavoli ---- */
+
+.layout-piantina {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: var(--spazio-5);
+  align-items: start;
+}
+
+.pannello {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-4);
+  position: sticky;
+  top: var(--spazio-4);
+}
+
+@media (max-width: 1000px) {
+  .layout-piantina {
+    grid-template-columns: 1fr;
+  }
+  .pannello {
+    position: static;
+  }
+}
+
+/* ---- Piantina ---- */
+
+.contenitore-piantina {
+  --altezza-piantina: calc(100dvh - 230px);
+  position: relative;
+  background: var(--superficie);
+  border: 1px solid var(--bordo);
+  border-radius: var(--raggio);
+}
+
+.piantina-modulo .contenitore-piantina {
+  --altezza-piantina: min(60dvh, 560px);
+}
+
+.contenitore-piantina__zoom {
+  position: absolute;
+  top: var(--spazio-2);
+  right: var(--spazio-2);
+  z-index: 1;
+  display: flex;
+  gap: var(--spazio-1);
+}
+
+.contenitore-piantina__zoom button {
+  font-size: var(--testo-grande);
+  padding: 0;
+}
+
+.contenitore-piantina__area {
+  overflow: auto;
+  border-radius: var(--raggio);
+}
+
+.piantina {
+  display: block;
+  width: 100%;
+  height: max(var(--altezza-piantina), 320px);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.contenitore-piantina__area[data-zoom='si'] .piantina {
+  width: calc(100% * var(--zoom));
+  height: calc(max(var(--altezza-piantina), 320px) * var(--zoom));
+}
+
+.contenitore-piantina__area[data-zoom='si'] {
+  max-height: max(var(--altezza-piantina), 320px);
+}
+
+.piantina text {
+  text-anchor: middle;
+  dominant-baseline: central;
+  pointer-events: none;
+  font-family: var(--font);
+}
+
+.piantina__pavimento {
+  fill: var(--sfondo);
+  stroke: var(--bordo);
+  stroke-width: 3;
+}
+
+.piantina__elemento rect {
+  fill: var(--superficie-alta);
+  stroke: var(--bordo);
+  stroke-width: 2;
+}
+
+.piantina__elemento text {
+  fill: var(--testo-secondario);
+  font-size: 18px;
+}
+
+/* Divanetti: seduta beige e schienale contro il muro */
+.piantina .piantina__divano-seduta {
+  fill: var(--divanetto);
+  stroke: var(--divanetto-bordo);
+  stroke-width: 1.5;
+}
+
+.piantina .piantina__divano-schienale {
+  fill: var(--divanetto-bordo);
+  stroke: none;
+}
+
+/* Piante in vaso accanto alle colonne */
+.piantina .piantina__vaso {
+  fill: var(--vaso);
+}
+
+.piantina .piantina__foglia {
+  fill: var(--foglia);
+  opacity: 0.85;
+}
+
+.piantina__elemento--colonna rect {
+  fill: var(--bordo);
+}
+
+.piantina__elemento--ingresso rect,
+.piantina__elemento--passaggio rect {
+  fill: none;
+  stroke-dasharray: 6 5;
+}
+
+.piantina__doppio {
+  fill: none;
+  stroke: var(--testo-secondario);
+  stroke-width: 2;
+  stroke-dasharray: 4 4;
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.piantina__tavolo {
+  cursor: pointer;
+  outline: none;
+}
+
+.piantina--modifica .piantina__tavolo {
+  cursor: grab;
+  touch-action: none;
+}
+
+.piantina__piano {
+  stroke-width: 1.5;
+  transition: fill var(--durata);
+}
+
+/* Sedie bistrot: seduta tonda e schienale ad arco, del colore vero (nere o verdi). */
+.piantina__sedia {
+  --colore-sedia: var(--superficie-alta);
+  --bordo-sedia: var(--bordo-forte);
+}
+
+.piantina__sedia--nera {
+  --colore-sedia: var(--sedia-nera);
+  --bordo-sedia: var(--sedia-nera-bordo);
+}
+
+.piantina__sedia--verde {
+  --colore-sedia: var(--sedia-verde);
+  --bordo-sedia: var(--sedia-verde-bordo);
+}
+
+.piantina__seduta {
+  fill: var(--colore-sedia);
+  stroke: var(--bordo-sedia);
+  stroke-width: 1.5;
+}
+
+.piantina__schienale {
+  fill: none;
+  stroke: var(--bordo-sedia);
+  stroke-width: 3.5;
+  stroke-linecap: round;
+}
+
+/* Sedia che si aggiunge solo quando serve: solo il contorno tratteggiato */
+.piantina__sedia--aggiuntiva .piantina__seduta {
+  fill: none;
+  stroke-dasharray: 3 3;
+}
+
+.piantina__sedia--aggiuntiva .piantina__schienale {
+  stroke: var(--bordo-sedia);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+}
+
+.piantina .piantina__nome {
+  font-family: var(--font-numeri);
+  font-size: 24px;
+  font-weight: 400;
+  fill: var(--testo-primario);
+}
+
+.piantina__nota {
+  font-size: 13px;
+  fill: var(--testo-primario);
+}
+
+.piantina__tavolo:focus-visible .piantina__piano {
+  stroke: var(--accento);
+  stroke-width: 5;
+}
+
+/* Colori per stato (usati anche dalla legenda) */
+.tavolo--libero .piantina__piano {
+  fill: var(--tavolo);
+  stroke: var(--bordo-forte);
+}
+
+.tavolo--occupato .piantina__piano {
+  fill: var(--pericolo-tenue);
+  stroke: var(--pericolo);
+}
+
+.tavolo--proposto .piantina__piano {
+  fill: var(--attenzione-tenue);
+  stroke: var(--attenzione);
+  stroke-dasharray: 6 4;
+}
+
+/* Selezione: solo il contorno terracotta più spesso, come in sala si "cerchia" il tavolo */
+.tavolo--selezionato .piantina__piano {
+  fill: var(--accento-tenue);
+  stroke: var(--accento);
+  stroke-width: 5;
+}
+
+.tavolo--inattivo .piantina__piano {
+  fill: transparent;
+  stroke: var(--testo-secondario);
+  stroke-dasharray: 4 4;
+}
+
+.piantina .tavolo--inattivo .piantina__nome {
+  fill: var(--testo-secondario);
+}
+
+.tavolo--disabilitato {
+  cursor: not-allowed;
+}
+
+.legenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spazio-2) var(--spazio-4);
+  list-style: none;
+  padding: 0;
+  margin: var(--spazio-3) 0 0;
+  font-size: var(--testo-piccolo);
+  color: var(--testo-secondario);
+}
+
+.legenda li {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-2);
+}
+
+.legenda__colore {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border: 2px solid var(--bordo);
+}
+
+.legenda__colore.tavolo--libero {
+  background: var(--tavolo);
+}
+
+.legenda__colore.tavolo--occupato {
+  background: var(--pericolo-tenue);
+  border-color: var(--pericolo);
+}
+
+.legenda__colore.tavolo--proposto {
+  background: var(--attenzione-tenue);
+  border: 2px dashed var(--attenzione);
+}
+
+.legenda__colore.tavolo--selezionato {
+  background: var(--accento-tenue);
+  border: 3px solid var(--accento);
+}
+
+.legenda__colore.tavolo--inattivo {
+  border: 2px dashed var(--testo-secondario);
+}
+
+/* ---- Prenotazioni ---- */
+
+.barra-data {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-2);
+  margin-bottom: var(--spazio-4);
+  flex-wrap: wrap;
+}
+
+.barra-data > button {
+  font-size: var(--testo-grande);
+}
+
+.barra-data__campo {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-3);
+  flex-wrap: wrap;
+}
+
+.barra-data__titolo {
+  font-weight: 500;
+  font-size: var(--testo-grande);
+}
+
+.barra-data__titolo::first-letter {
+  text-transform: uppercase;
+}
+
+.barra-data__campo input {
+  width: auto;
+}
+
+.impostazioni-serata {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spazio-2) var(--spazio-5);
+  align-items: center;
+  margin-bottom: var(--spazio-5);
+  padding-block: var(--spazio-2);
+}
+
+.impostazioni-serata .campo {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--spazio-2);
+}
+
+.impostazioni-serata .campo > span:first-child {
+  white-space: nowrap;
+}
+
+.gruppo-prenotazioni {
+  margin-bottom: var(--spazio-5);
+}
+
+.gruppo-prenotazioni__titolo {
+  font-size: var(--testo);
+  color: var(--testo-secondario);
+  margin-bottom: var(--spazio-2);
+}
+
+.lista-prenotazioni {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-2);
+}
+
+.voce-prenotazione {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-4);
+  text-align: left;
+  background: var(--superficie);
+  border-radius: var(--raggio);
+  padding: var(--spazio-3) var(--spazio-4);
+  min-height: 64px;
+}
+
+.voce-prenotazione--cancellata,
+.voce-prenotazione--non_presentato {
+  opacity: 0.55;
+}
+
+.voce-prenotazione--cancellata .voce-prenotazione__nome {
+  text-decoration: line-through;
+}
+
+.voce-prenotazione__ora {
+  font-family: var(--font-numeri);
+  font-weight: 500;
+  font-size: var(--testo-grande);
+  min-width: 3.2em;
+}
+
+.voce-prenotazione__corpo {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.voce-prenotazione__corpo .sottotitolo {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.voce-prenotazione__nome {
+  font-weight: 500;
+}
+
+.voce-prenotazione__tavolo {
+  font-family: var(--font-numeri);
+  font-weight: 500;
+  font-size: var(--testo-grande);
+  text-align: right;
+}
+
+.voce-prenotazione__tavolo--manca {
+  font-family: var(--font);
+  font-size: var(--testo-piccolo);
+  font-weight: 500;
+  color: var(--attenzione);
+}
+
+.distintivo {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--superficie-alta);
+  border: 1px solid var(--bordo);
+  color: var(--testo-secondario);
+  white-space: nowrap;
+}
+
+.distintivo--arrivato {
+  color: var(--successo);
+  border-color: var(--successo);
+  background: var(--successo-tenue);
+}
+
+.distintivo--non_presentato,
+.distintivo--cancellata {
+  color: var(--pericolo);
+  border-color: var(--pericolo);
+}
+
+.distintivo--consigliato {
+  color: var(--accento);
+  border-color: var(--accento);
+  background: var(--accento-tenue);
+}
+
+.distintivo--attenzione {
+  color: var(--attenzione);
+  border-color: var(--attenzione);
+}
+
+/* ---- Finestra del modulo ---- */
+
+.dialogo {
+  width: min(760px, 100vw - 32px);
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  border: 1px solid var(--bordo);
+  border-radius: var(--raggio);
+  background: var(--superficie);
+  color: var(--testo-primario);
+}
+
+.dialogo::backdrop {
+  background: rgb(0 0 0 / 0.55);
+}
+
+.modulo-prenotazione {
+  gap: 0;
+  max-height: calc(100dvh - 34px);
+}
+
+.dialogo__testa,
+.dialogo__piede {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-2);
+  padding: var(--spazio-3) var(--spazio-4);
+}
+
+.dialogo__testa {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--bordo);
+}
+
+.dialogo__piede {
+  border-top: 1px solid var(--bordo);
+}
+
+.dialogo__chiudi {
+  font-size: 1.6rem;
+  border: none;
+  background: transparent;
+}
+
+.dialogo__corpo {
+  overflow-y: auto;
+  padding: var(--spazio-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-3);
+}
+
+.scelta-tavolo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-3);
+}
+
+.proposte {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: var(--spazio-2);
+}
+
+.proposta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  text-align: left;
+  padding: var(--spazio-2) var(--spazio-3);
+}
+
+.proposta__nome {
+  font-family: var(--font-numeri);
+  font-weight: 500;
+  font-size: var(--testo-grande);
+}
+
+.proposta__note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spazio-1);
+}
+
+.riepilogo-tavolo {
+  margin: 0;
+}
+
+@media (max-width: 600px) {
+  .dialogo {
+    width: 100vw;
+    max-height: 100dvh;
+    height: 100dvh;
+    border-radius: 0;
+    margin: 0;
+  }
+  .modulo-prenotazione {
+    max-height: 100dvh;
+    height: 100%;
+  }
+  .dialogo__corpo {
+    flex: 1;
+  }
+}
+
+/* ---- Stati della serata ---- */
+
+.tavolo--prenotato .piantina__piano {
+  fill: var(--attenzione-tenue);
+  stroke: var(--attenzione);
+}
+
+.tavolo--arrivato .piantina__piano {
+  fill: var(--successo-tenue);
+  stroke: var(--successo);
+}
+
+.legenda__colore.tavolo--prenotato {
+  background: var(--attenzione-tenue);
+  border-color: var(--attenzione);
+}
+
+.legenda__colore.tavolo--arrivato {
+  background: var(--successo-tenue);
+  border-color: var(--successo);
+}
+
+/* ---- Pagina serata ---- */
+
+.scelta-turno {
+  display: flex;
+  gap: var(--spazio-2);
+  margin-bottom: var(--spazio-4);
+}
+
+.contatori {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--spazio-3);
+  margin-bottom: var(--spazio-4);
+}
+
+@media (max-width: 700px) {
+  .contatori {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.contatore-serata {
+  display: flex;
+  flex-direction: column;
+  background: var(--superficie);
+  border: 1px solid var(--bordo);
+  border-radius: var(--raggio);
+  padding: var(--spazio-3) var(--spazio-4);
+}
+
+.contatore-serata__valore {
+  font-family: var(--font-numeri);
+  font-size: 2.125rem;
+  font-weight: 300;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.contatore-serata__di {
+  font-size: var(--testo-grande);
+  color: var(--testo-secondario);
+  font-weight: 300;
+}
+
+/* L'etichetta va sopra il numero */
+.contatore-serata__etichetta {
+  order: -1;
+  margin-bottom: var(--spazio-1);
+  font-size: var(--testo-mini);
+  font-weight: 500;
+  letter-spacing: var(--spaziatura-etichette);
+  text-transform: uppercase;
+  color: var(--testo-secondario);
+}
+
+.avviso {
+  color: var(--attenzione);
+  border: 1px solid var(--attenzione);
+  border-radius: var(--raggio-piccolo);
+  padding: var(--spazio-2) var(--spazio-3);
+}
+
+.layout-serata {
+  display: grid;
+  grid-template-columns: minmax(300px, 420px) minmax(0, 1fr);
+  gap: var(--spazio-5);
+  align-items: start;
+}
+
+@media (max-width: 1000px) {
+  .layout-serata {
+    grid-template-columns: 1fr;
+  }
+}
+
+.colonna-liste {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-5);
+}
+
+.titolo-sezione {
+  font-size: var(--testo-piccolo);
+  font-weight: 500;
+  letter-spacing: var(--spaziatura-etichette);
+  text-transform: uppercase;
+  color: var(--testo-secondario);
+  margin-bottom: var(--spazio-3);
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-2);
+}
+
+.conteggio {
+  font-family: var(--font-numeri);
+  font-size: var(--testo-piccolo);
+  background: var(--superficie-alta);
+  border-radius: 999px;
+  padding: 0 var(--spazio-2);
+  color: var(--testo-secondario);
+}
+
+.lista-schede {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-2);
+}
+
+.scheda-prenotazione {
+  background: var(--superficie);
+  border: 1px solid var(--bordo);
+  border-left: 4px solid var(--attenzione);
+  border-radius: var(--raggio);
+  padding: var(--spazio-3) var(--spazio-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-2);
+}
+
+.scheda-prenotazione--arrivato {
+  border-left-color: var(--successo);
+}
+
+.scheda-prenotazione--non_presentato,
+.scheda-prenotazione--cancellata {
+  border-left-color: var(--pericolo);
+  opacity: 0.7;
+}
+
+.scheda-prenotazione--ritardo {
+  border-color: var(--attenzione);
+  border-left-width: 6px;
+}
+
+.scheda-prenotazione__testa {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-3);
+}
+
+.scheda-prenotazione__note {
+  margin: 0;
+  color: var(--testo-secondario);
+  font-size: var(--testo-piccolo);
+}
+
+.scheda-prenotazione__note a {
+  color: var(--accento);
+}
+
+.dettaglio-tavolo {
+  margin-top: var(--spazio-4);
+}
+
+.dettaglio-tavolo h2 {
+  font-size: var(--testo-grande);
+  margin-bottom: var(--spazio-3);
+}
+
+/* ---- Seggioloni ---- */
+
+.contatore__valore {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  min-height: var(--tocco-minimo);
+  font-family: var(--font-numeri);
+  font-size: var(--testo-grande);
+  border: 1px solid var(--bordo);
+  border-radius: var(--raggio-piccolo);
+  background: var(--superficie-alta);
+}
+
+.campo--stretto {
+  flex: 0 0 auto;
+}
+
+.campo .suggerimento,
+.campo .avviso-errore {
+  margin: 0;
+  font-size: var(--testo-piccolo);
+}

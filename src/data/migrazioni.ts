@@ -1,19 +1,94 @@
 import type { IDBPDatabase, IDBPTransaction } from 'idb';
 import {
+  ID_SALA_PRINCIPALE,
   IMPOSTAZIONI_INIZIALI,
   SALA_PRINCIPALE,
+  SALA_SOTTERRANEA,
+  SEDUTE_ANGOLI,
+  SEGGIOLONI,
+  SOGLIA_GRUPPO_GRANDE,
+  idTavolo,
   TAVOLI_INIZIALI,
+  TAVOLI_UNIBILI_INIZIALI,
+  UNIONI_DIVISIBILI_INIZIALI,
   UNIONI_INIZIALI,
 } from './datiIniziali';
 import type { NomeStore, SchemaDb } from './schema';
+import type { Seduta, Serata, Tavolo, Unione } from './tipi';
 
 type Tx = IDBPTransaction<SchemaDb, NomeStore[], 'versionchange'>;
 
 export interface Migrazione {
   versione: number;
   descrizione: string;
-  applica: (db: IDBPDatabase<SchemaDb>, tx: Tx) => void;
+  /**
+   * Le migrazioni che leggono dati restituiscono una promessa: la successiva parte solo quando è finita,
+   * così due migrazioni non leggono e riscrivono lo stesso record in parallelo.
+   */
+  applica: (db: IDBPDatabase<SchemaDb>, tx: Tx) => void | Promise<void>;
 }
+
+// ---- Fotografia della disposizione fino alla versione 4 (serve alla migrazione 5: non modificare) ----
+
+export const SALA_V4 = {
+  larghezza: 784,
+  altezza: 1092,
+  elementi: [
+    { id: 'el-ingresso', tipo: 'ingresso', x: 294, y: -10, larghezza: 112, altezza: 20, etichetta: 'Ingresso' },
+    { id: 'el-bar', tipo: 'bancone', x: 0, y: 0, larghezza: 185, altezza: 155, etichetta: 'Bar' },
+    { id: 'el-sala-festa', tipo: 'passaggio', x: 774, y: 70, larghezza: 20, altezza: 112, etichetta: 'Sala festa' },
+    { id: 'el-banco-pizza', tipo: 'bancone', x: 238, y: 980, larghezza: 308, altezza: 106, etichetta: 'Banco pizza' },
+    { id: 'el-bagni', tipo: 'passaggio', x: -10, y: 952, larghezza: 20, altezza: 84, etichetta: 'Bagni' },
+    { id: 'el-scale', tipo: 'passaggio', x: 640, y: 1000, larghezza: 130, altezza: 80, etichetta: 'Scale – sala sotterranea' },
+    { id: 'el-div-s1', tipo: 'divanetto', x: 0, y: 168, larghezza: 25, altezza: 350 },
+    { id: 'el-div-s2', tipo: 'divanetto', x: 0, y: 574, larghezza: 25, altezza: 322 },
+    { id: 'el-div-d1', tipo: 'divanetto', x: 759, y: 238, larghezza: 25, altezza: 280 },
+    { id: 'el-div-d2', tipo: 'divanetto', x: 759, y: 574, larghezza: 25, altezza: 378 },
+    { id: 'el-col-s1', tipo: 'colonna', x: 0, y: 518, larghezza: 42, altezza: 56 },
+    { id: 'el-col-s2', tipo: 'colonna', x: 0, y: 896, larghezza: 42, altezza: 48 },
+    { id: 'el-col-d1', tipo: 'colonna', x: 742, y: 182, larghezza: 42, altezza: 56 },
+    { id: 'el-col-d2', tipo: 'colonna', x: 742, y: 518, larghezza: 42, altezza: 56 },
+  ],
+};
+
+/** Posizione [x, y] di ogni tavolo fino alla versione 4. */
+export const POSIZIONI_V4: Record<string, [number, number]> = {
+  '1': [658, 259], '2': [658, 343], '3': [658, 427], '4': [658, 588], '4b': [658, 658], '5': [658, 756], '5b': [658, 826],
+  '10': [357, 196], '9': [357, 301], '8': [357, 399], '7': [357, 518], '7b': [357, 588], '6': [357, 728], '6b': [357, 798],
+  '11': [56, 196], '12': [56, 287], '13': [56, 392], '14': [56, 602], '15': [56, 700], '16': [56, 798],
+};
+
+// ---- Fotografia della disposizione della versione 5 (serve alla migrazione 6: non modificare) ----
+
+export const ELEMENTI_V5_CAMBIATI: Record<string, { y: number; altezza: number }> = {
+  'el-div-d1': { y: 260, altezza: 440 },
+  'el-div-d2': { y: 780, altezza: 520 },
+  'el-col-d2': { y: 700, altezza: 80 },
+  'el-pianta-d2': { y: 715, altezza: 50 },
+};
+
+/** Posizione [x, y] dei tavoli spostati dalla versione 6, com'era nella versione 5. */
+export const POSIZIONI_V5: Record<string, [number, number]> = {
+  '2': [875, 445], '3': [875, 620], '4': [875, 795], '4b': [875, 865], '5': [875, 1030], '5b': [875, 1100],
+  '9': [465, 390], '8': [465, 530], '7': [465, 670], '7b': [465, 740], '6': [465, 880], '6b': [465, 950],
+};
+
+// ---- Valori della versione 6 cambiati dalla versione 7 (servono alla migrazione 7: non modificare) ----
+
+/** Colonne: x e larghezza nella versione 6. */
+export const COLONNE_V6: Record<string, { x: number; larghezza: number }> = {
+  'el-col-s1': { x: 0, larghezza: 60 },
+  'el-col-s2': { x: 0, larghezza: 60 },
+  'el-col-d1': { x: 940, larghezza: 60 },
+  'el-col-d2': { x: 940, larghezza: 60 },
+  'el-col-d3': { x: 940, larghezza: 60 },
+};
+export const PIANTE_V6 = ['el-pianta-s1', 'el-pianta-s2', 'el-pianta-d1', 'el-pianta-d2', 'el-pianta-d3'];
+/** x dei tavoli a muro nella versione 6. */
+export const X_TAVOLI_MURO_V6: Record<string, number> = {
+  '1': 875, '2': 875, '3': 875, '4': 875, '4b': 875, '5': 875, '5b': 875,
+  '11': 55, '12': 55, '13': 55, '14': 55, '15': 55, '16': 55,
+};
 
 /**
  * Elenco delle migrazioni, in ordine. Ognuna porta il database dalla versione precedente alla sua.
@@ -38,6 +113,199 @@ export const MIGRAZIONI: Migrazione[] = [
       void tx.objectStore('meta').put({ chiave: 'impostazioni', valore: IMPOSTAZIONI_INIZIALI });
     },
   },
+  {
+    versione: 2,
+    descrizione: 'Sala sotterranea, tavoli unibili, unioni divisibili, soglia dei gruppi grandi',
+    applica(_db, tx) {
+      // Solo richieste IndexedDB dentro l'aggiornamento: la transazione resta aperta finché ce ne sono.
+      // I campi vengono aggiunti solo se mancano, così la migrazione è sicura anche su un database nuovo.
+      return (async () => {
+        const sale = tx.objectStore('sale');
+        if (!(await sale.get(SALA_SOTTERRANEA.id))) await sale.put(SALA_SOTTERRANEA);
+
+        let ct = await tx.objectStore('tavoli').openCursor();
+        while (ct) {
+          const t: Partial<Tavolo> & Tavolo = ct.value;
+          if (typeof t.unibile !== 'boolean') await ct.update({ ...t, unibile: TAVOLI_UNIBILI_INIZIALI.includes(t.id) });
+          ct = await ct.continue();
+        }
+
+        let cu = await tx.objectStore('unioni').openCursor();
+        while (cu) {
+          const u: Partial<Unione> & Unione = cu.value;
+          if (typeof u.divisibile !== 'boolean') {
+            await cu.update({ ...u, divisibile: u.tipo === 'frequente' || UNIONI_DIVISIBILI_INIZIALI.includes(u.id) });
+          }
+          cu = await cu.continue();
+        }
+
+        let cs = await tx.objectStore('serate').openCursor();
+        while (cs) {
+          const s: Partial<Serata> & Serata = cs.value;
+          if (typeof s.salaSottoAperta !== 'boolean') await cs.update({ ...s, salaSottoAperta: false });
+          cs = await cs.continue();
+        }
+
+        const meta = tx.objectStore('meta');
+        const imp = await meta.get('impostazioni');
+        if (imp?.chiave === 'impostazioni' && typeof imp.valore.sogliaGruppoGrande !== 'number') {
+          await meta.put({ chiave: 'impostazioni', valore: { ...imp.valore, sogliaGruppoGrande: SOGLIA_GRUPPO_GRANDE } });
+        }
+      })();
+    },
+  },
+  {
+    versione: 3,
+    descrizione: "Sedie dei tavoli d'angolo: una per lato, non due affiancate",
+    applica(_db, tx) {
+      // Aggiorna solo i tavoli che hanno ancora le sedute provvisorie della versione 1.
+      const provvisorie = (muro: 'est' | 'ovest') =>
+        JSON.stringify([
+          { tipo: 'divanetto', lato: muro, quantita: 1 },
+          { tipo: 'sedia', lato: muro === 'est' ? 'ovest' : 'est', quantita: 2 },
+        ]);
+      return (async () => {
+        const store = tx.objectStore('tavoli');
+        for (const [nome, sedute] of Object.entries(SEDUTE_ANGOLI)) {
+          const t = await store.get(idTavolo(nome));
+          const muro = sedute[0]?.lato;
+          if (!t || (muro !== 'est' && muro !== 'ovest')) continue;
+          if (JSON.stringify(t.sedute) === provvisorie(muro)) await store.put({ ...t, sedute });
+        }
+      })();
+    },
+  },
+  {
+    versione: 4,
+    descrizione: 'Colore delle sedie e seggioloni',
+    applica(_db, tx) {
+      // Colora le sedie solo dei tavoli che hanno ancora le sedute iniziali (stessi lati e quantità):
+      // quelli modificati a mano restano come sono.
+      const forma = (s: Seduta[]) => JSON.stringify(s.map(({ tipo, lato, quantita }) => ({ tipo, lato, quantita })));
+      return (async () => {
+        const store = tx.objectStore('tavoli');
+        for (const iniziale of TAVOLI_INIZIALI) {
+          const t = await store.get(iniziale.id);
+          if (t && forma(t.sedute) === forma(iniziale.sedute)) await store.put({ ...t, sedute: iniziale.sedute });
+        }
+        const meta = tx.objectStore('meta');
+        const imp = await meta.get('impostazioni');
+        if (imp?.chiave === 'impostazioni' && typeof imp.valore.seggioloni !== 'number') {
+          await meta.put({ chiave: 'impostazioni', valore: { ...imp.valore, seggioloni: SEGGIOLONI } });
+        }
+      })();
+    },
+  },
+  {
+    versione: 5,
+    descrizione: 'Sala principale più ampia, divanetti tra le colonne, piante; una sedia ai tavoli 4 e 5',
+    applica(_db, tx) {
+      return (async () => {
+        const sale = tx.objectStore('sale');
+        const sala = await sale.get(ID_SALA_PRINCIPALE);
+        // La sala si ridisegna solo se è ancora quella iniziale; i tavoli si spostano solo in quel caso
+        // e solo se sono ancora nella posizione iniziale.
+        const salaIniziale =
+          sala !== undefined &&
+          sala.larghezza === SALA_V4.larghezza &&
+          sala.altezza === SALA_V4.altezza &&
+          JSON.stringify(sala.elementi) === JSON.stringify(SALA_V4.elementi);
+        if (sala && salaIniziale) {
+          await sale.put({
+            ...sala,
+            larghezza: SALA_PRINCIPALE.larghezza,
+            altezza: SALA_PRINCIPALE.altezza,
+            elementi: SALA_PRINCIPALE.elementi,
+          });
+        }
+        const forma = (x: Seduta[]) => JSON.stringify(x.map(({ tipo, lato, quantita }) => ({ tipo, lato, quantita })));
+        const doppioV4 = forma([
+          { tipo: 'divanetto', lato: 'est', quantita: 1 },
+          { tipo: 'sedia', lato: 'ovest', quantita: 2 },
+        ]);
+        const tavoli = tx.objectStore('tavoli');
+        for (const nuovo of TAVOLI_INIZIALI) {
+          const t = await tavoli.get(nuovo.id);
+          if (!t) continue;
+          let agg = t;
+          const vecchia = POSIZIONI_V4[nuovo.nome];
+          if (salaIniziale && vecchia && t.x === vecchia[0] && t.y === vecchia[1]) agg = { ...agg, x: nuovo.x, y: nuovo.y };
+          if (['4', '4b', '5', '5b'].includes(nuovo.nome) && forma(t.sedute) === doppioV4) agg = { ...agg, sedute: nuovo.sedute };
+          if (agg !== t) await tavoli.put(agg);
+        }
+      })();
+    },
+  },
+  {
+    versione: 6,
+    descrizione: 'Colonne allineate sui due lati (colonna accanto al 5) e più spazio tra i tavoli centrali',
+    applica(_db, tx) {
+      return (async () => {
+        const sale = tx.objectStore('sale');
+        const sala = await sale.get(ID_SALA_PRINCIPALE);
+        if (!sala) return;
+        // Si aggiorna solo la disposizione della versione 5 rimasta com'era.
+        const comeV5 =
+          sala.larghezza === 1000 &&
+          sala.altezza === 1450 &&
+          Object.entries(ELEMENTI_V5_CAMBIATI).every(([id, v]) => {
+            const el = sala.elementi.find((e) => e.id === id);
+            return el !== undefined && el.y === v.y && el.altezza === v.altezza;
+          }) &&
+          !sala.elementi.some((e) => e.id === 'el-col-d3');
+        if (!comeV5) return;
+        await sale.put({ ...sala, elementi: SALA_PRINCIPALE.elementi });
+        const tavoli = tx.objectStore('tavoli');
+        for (const nuovo of TAVOLI_INIZIALI) {
+          const vecchia = POSIZIONI_V5[nuovo.nome];
+          if (!vecchia) continue;
+          const t = await tavoli.get(nuovo.id);
+          if (t && t.x === vecchia[0] && t.y === vecchia[1]) await tavoli.put({ ...t, x: nuovo.x, y: nuovo.y });
+        }
+      })();
+    },
+  },
+  {
+    versione: 7,
+    descrizione: 'Sedie verdi senza braccioli, sedia sul lato corto del 5, colonne fino a metà tavolo, niente piante',
+    applica(_db, tx) {
+      return (async () => {
+        const sale = tx.objectStore('sale');
+        const sala = await sale.get(ID_SALA_PRINCIPALE);
+        if (sala) {
+          // Toglie le piante aggiunte dall'app e allarga le colonne rimaste come nella versione 6.
+          const nuoveColonne = new Map(SALA_PRINCIPALE.elementi.map((e) => [e.id, e]));
+          const elementi = sala.elementi
+            .filter((e) => !PIANTE_V6.includes(e.id))
+            .map((e) => {
+              const v6 = COLONNE_V6[e.id];
+              const nuova = nuoveColonne.get(e.id);
+              return v6 && nuova && e.x === v6.x && e.larghezza === v6.larghezza
+                ? { ...e, x: nuova.x, larghezza: nuova.larghezza }
+                : e;
+            });
+          await sale.put({ ...sala, elementi });
+        }
+        // Sedie: solo i tavoli con le sedute ancora come all'inizio (stessi lati e quantità).
+        const forma = (x: Seduta[]) => JSON.stringify(x.map(({ tipo, lato, quantita }) => ({ tipo, lato, quantita })));
+        const doppioV6 = forma([
+          { tipo: 'divanetto', lato: 'est', quantita: 1 },
+          { tipo: 'sedia', lato: 'ovest', quantita: 1 },
+        ]);
+        const tavoli = tx.objectStore('tavoli');
+        for (const nuovo of TAVOLI_INIZIALI) {
+          const t = await tavoli.get(nuovo.id);
+          if (!t) continue;
+          let agg = t;
+          const formaV6 = nuovo.nome === '5' ? doppioV6 : forma(nuovo.sedute);
+          if (forma(t.sedute) === formaV6) agg = { ...agg, sedute: nuovo.sedute };
+          // Tavoli a muro un po' sopra il divanetto, se non sono stati spostati a mano.
+          if (X_TAVOLI_MURO_V6[nuovo.nome] === t.x) agg = { ...agg, x: nuovo.x };
+          if (agg !== t) await tavoli.put(agg);
+        }
+      })();
+    },
+  },
 ];
 
 /** Applica, in ordine, le migrazioni successive a `daVersione` fino a `aVersione`. */
@@ -47,12 +315,28 @@ export function applicaMigrazioni(
   daVersione: number,
   aVersione: number,
 ): void {
+  // Le migrazioni sincrone (come la creazione degli archivi) girano subito; dalla prima asincrona in poi
+  // ognuna aspetta la precedente.
+  let catena: Promise<void> | undefined;
   for (const m of MIGRAZIONI) {
-    if (m.versione > daVersione && m.versione <= aVersione) m.applica(db, tx);
+    if (m.versione <= daVersione || m.versione > aVersione) continue;
+    if (catena) catena = catena.then(() => m.applica(db, tx));
+    else catena = m.applica(db, tx) || undefined;
   }
-  void tx.objectStore('meta').put({
-    chiave: 'schema',
-    versione: aVersione,
-    aggiornatoIl: new Date().toISOString(),
-  });
+  const segnaVersione = () => {
+    void tx.objectStore('meta').put({
+      chiave: 'schema',
+      versione: aVersione,
+      aggiornatoIl: new Date().toISOString(),
+    });
+  };
+  if (catena) {
+    catena.then(segnaVersione, (errore: unknown) => {
+      // Una migrazione fallita annulla tutto l'aggiornamento: il database resta alla versione precedente.
+      console.error('Migrazione non riuscita', errore);
+      tx.abort();
+    });
+  } else {
+    segnaVersione();
+  }
 }

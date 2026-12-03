@@ -41,6 +41,46 @@ describe('dati iniziali della sala principale', () => {
     for (const n of ['8', '9', '10']) expect(t(n).postiMax).toBe(3);
   });
 
+  it("i tavoli d'angolo hanno divanetto sul muro e una sedia su ciascuno dei due lati liberi", () => {
+    const t = (nome: string) => TAVOLI_INIZIALI.find((x) => x.nome === nome)!;
+    expect(t('16').sedute).toEqual([
+      { tipo: 'divanetto', lato: 'ovest', quantita: 1 },
+      { tipo: 'sedia', lato: 'est', quantita: 1, colore: 'verde' },
+      { tipo: 'sedia', lato: 'nord', quantita: 1, colore: 'verde' },
+    ]);
+    for (const n of ['1', '3', '11', '13', '14', '16']) {
+      const sedie = t(n).sedute.filter((s) => s.tipo === 'sedia');
+      expect(sedie, n).toHaveLength(2);
+      expect(new Set(sedie.map((s) => s.lato)).size, n).toBe(2);
+      expect(sedie.every((s) => s.quantita === 1), n).toBe(true);
+    }
+  });
+
+  it('sedie nere: 6 al 7, 3 al 10, 2 fisse all\'8 e al 9; verdi ai tavoli a muro', () => {
+    const fisse = (nome: string, colore: string) =>
+      TAVOLI_INIZIALI.filter((t) => t.nome === nome || t.nome === `${nome}b`)
+        .flatMap((t) => t.sedute)
+        .filter((s) => s.tipo === 'sedia' && s.colore === colore && !s.aggiuntiva)
+        .reduce((n, s) => n + s.quantita, 0);
+    expect(fisse('7', 'nera')).toBe(6);
+    expect(fisse('10', 'nera')).toBe(3);
+    expect(fisse('8', 'nera')).toBe(2);
+    expect(fisse('9', 'nera')).toBe(2);
+    for (const n of ['1', '2', '3', '4', '5', '6', '11', '12', '13', '14', '15', '16']) expect(fisse(n, 'nera'), n).toBe(0);
+    for (const n of ['1', '2', '3', '11', '12', '13', '14', '15', '16']) expect(fisse(n, 'verde'), n).toBeGreaterThan(0);
+  });
+
+  it('15 sedie verdi con braccioli nella sala principale, le altre senza', () => {
+    const sedie = TAVOLI_INIZIALI.flatMap((t) => t.sedute.map((s) => ({ ...s, tavolo: t.nome })))
+      .filter((s) => s.tipo === 'sedia' && s.colore === 'verde' && !s.aggiuntiva);
+    const conta = (l: typeof sedie) => l.reduce((n, s) => n + s.quantita, 0);
+    expect(conta(sedie.filter((s) => !s.senzaBraccioli))).toBe(15);
+    const senza = sedie.filter((s) => s.senzaBraccioli);
+    expect([...new Set(senza.map((s) => s.tavolo))].sort()).toEqual(['1', '11', '13', '14', '15', '3', '5', '6', '6b']);
+    // Al 6 i capotavola hanno i braccioli, i lati lunghi no.
+    expect(sedie.filter((s) => s.tavolo.startsWith('6') && !s.senzaBraccioli).map((s) => s.lato).sort()).toEqual(['nord', 'sud']);
+  });
+
   it('i tavoli stanno dentro la sala', () => {
     for (const t of TAVOLI_INIZIALI) {
       expect(t.x).toBeGreaterThanOrEqual(0);

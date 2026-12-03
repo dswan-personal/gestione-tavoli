@@ -30,7 +30,7 @@ describe('database nuovo', () => {
   it('salva la versione dello schema e i dati della sala principale', async () => {
     const d = await dbNuovo();
     expect(await d.getVersioneSchema()).toBe(VERSIONE_SCHEMA);
-    expect((await d.getSale()).map((s) => s.nome)).toEqual(['Sala principale']);
+    expect((await d.getSale()).map((s) => s.nome)).toEqual(['Sala principale', 'Sala sotterranea']);
     const tavoli = await d.getTavoli('sala-principale');
     expect(tavoli).toHaveLength(20);
     expect(tavoli[0]?.nome).toBe('1');
@@ -102,8 +102,9 @@ describe('serate e turni', () => {
       doppioTurno: false,
       inizioTurno1: '20:00',
       inizioTurno2: '21:30',
+      salaSottoAperta: false,
     });
-    await d.salvaSerata({ data: '2026-12-05', doppioTurno: true, inizioTurno1: '19:30', inizioTurno2: '21:15' });
+    await d.salvaSerata({ data: '2026-12-05', doppioTurno: true, inizioTurno1: '19:30', inizioTurno2: '21:15', salaSottoAperta: true });
     expect((await d.getSerata('2026-12-05')).doppioTurno).toBe(true);
     expect((await d.getSerata('2026-12-06')).doppioTurno).toBe(false);
     await d.ripristinaSerata('2026-12-05');
@@ -122,7 +123,7 @@ describe('tavoli e unioni', () => {
   it('rifiuta un\'unione con un tavolo inesistente', async () => {
     const d = await dbNuovo();
     await expect(
-      d.salvaUnione({ id: 'u-x', nome: 'X', tipo: 'frequente', tavoliIds: ['t-1', 't-999'], postiMax: 5, postiIdeali: 4 }),
+      d.salvaUnione({ id: 'u-x', nome: 'X', tipo: 'frequente', tavoliIds: ['t-1', 't-999'], postiMax: 5, postiIdeali: 4, divisibile: false }),
     ).rejects.toBeInstanceOf(ErroreValidazione);
   });
 

@@ -1,0 +1,238 @@
+/* Pagine della fase 4: calendario, statistiche, impostazioni. Rifinitura grafica nella fase 5. */
+
+.maiuscola::first-letter {
+  text-transform: uppercase;
+}
+
+.avviso-ok {
+  color: var(--successo);
+  border: 1px solid var(--successo);
+  background: var(--successo-tenue);
+  border-radius: var(--raggio-piccolo);
+  padding: var(--spazio-2) var(--spazio-3);
+}
+
+.avviso p,
+.avviso-errore p {
+  margin: 0 0 var(--spazio-2);
+}
+
+.avviso-errore ul {
+  margin: 0;
+  padding-left: var(--spazio-5);
+}
+
+.avviso--azione {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--spazio-2);
+}
+
+.avviso--azione a {
+  color: var(--accento);
+  font-weight: 500;
+  min-height: var(--tocco-minimo);
+  display: inline-flex;
+  align-items: center;
+}
+
+/* ---- Calendario ---- */
+
+.calendario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-1);
+}
+
+.calendario__riga {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--spazio-1);
+}
+
+.calendario__intestazione {
+  text-align: center;
+  font-size: var(--testo-piccolo);
+  color: var(--testo-secondario);
+  padding: var(--spazio-1) 0;
+}
+
+.calendario__giorno {
+  width: 100%;
+  min-height: 88px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 2px;
+  padding: var(--spazio-2);
+  background: var(--superficie);
+  text-align: left;
+  font-size: var(--testo-piccolo);
+}
+
+.calendario__giorno--fuori {
+  opacity: 0.4;
+}
+
+.calendario__giorno--passato .calendario__numero {
+  color: var(--testo-secondario);
+}
+
+.calendario__giorno--oggi {
+  border: 2px solid var(--accento);
+}
+
+.calendario__numero {
+  font-family: var(--font-numeri);
+  font-weight: 500;
+  font-size: var(--testo-grande);
+  line-height: 1;
+}
+
+.calendario__dati {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.calendario__dati strong {
+  font-family: var(--font-numeri);
+  font-size: var(--testo);
+  color: var(--accento);
+}
+
+.calendario__prenotazioni {
+  color: var(--testo-secondario);
+}
+
+.calendario__segni {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-top: auto;
+}
+
+.calendario__segni .distintivo {
+  font-size: 0.65rem;
+  padding: 0 5px;
+}
+
+@media (max-width: 600px) {
+  .calendario__giorno {
+    min-height: 64px;
+    padding: var(--spazio-1);
+  }
+  .calendario__prenotazioni,
+  .calendario__segni {
+    display: none;
+  }
+}
+
+/* ---- Statistiche ---- */
+
+.griglia-statistiche {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: var(--spazio-4);
+  margin-top: var(--spazio-4);
+}
+
+.grafico {
+  margin: 0;
+}
+
+.grafico__titolo {
+  font-weight: 500;
+  margin-bottom: var(--spazio-3);
+}
+
+.grafico__voci {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-2);
+}
+
+.grafico__voce {
+  display: grid;
+  grid-template-columns: minmax(80px, 11em) 1fr 3em;
+  align-items: center;
+  gap: var(--spazio-2);
+  font-size: var(--testo-piccolo);
+}
+
+.grafico__etichetta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.grafico__etichetta::first-letter {
+  text-transform: uppercase;
+}
+
+.grafico__barra {
+  height: 14px;
+  background: var(--superficie-alta);
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.grafico__barra span {
+  display: block;
+  height: 100%;
+  background: var(--accento);
+  border-radius: 4px;
+}
+
+.grafico__valore {
+  font-family: var(--font-numeri);
+  font-weight: 500;
+  text-align: right;
+}
+
+/* ---- Impostazioni ---- */
+
+.pagina-impostazioni {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-4);
+  max-width: 760px;
+}
+
+.pagina-impostazioni .intestazione {
+  margin-bottom: 0;
+}
+
+.pagina-impostazioni p {
+  margin: 0;
+}
+
+.pulsante-file {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tocco-minimo);
+  padding: 0 var(--spazio-4);
+  border: 1px solid var(--bordo);
+  border-radius: var(--raggio-piccolo);
+  background: var(--superficie-alta);
+  cursor: pointer;
+}
+
+.pulsante-file input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.pulsante-file:focus-within {
+  outline: 3px solid var(--accento);
+  outline-offset: 2px;
+}

@@ -2,11 +2,15 @@
 // Ogni funzione restituisce l'elenco degli errori in italiano: vuoto = dati validi.
 
 import {
+  COLORI_SEDIA,
   STATI_PRENOTAZIONE,
+  type ColoreSedia,
+  TIPI_ELEMENTI,
   type ConfigTurni,
   type Impostazioni,
   type Prenotazione,
   type Sala,
+  type Serata,
   type Tavolo,
   type Unione,
 } from '../data/tipi';
@@ -18,6 +22,7 @@ export const LIMITI = {
   telefono: 25,
   nomeTavolo: 20,
   persone: 200,
+  seggioloni: 20,
   posti: 100,
 } as const;
 
@@ -51,6 +56,39 @@ function elencoId(v: unknown): v is string[] {
   return Array.isArray(v) && v.every(idValido) && new Set(v).size === v.length;
 }
 
+/** Oggetto semplice (non null, non array). */
+export function isOggetto(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+const LATI: readonly string[] = ['nord', 'sud', 'est', 'ovest'];
+const TIPI_ELEMENTO: readonly string[] = TIPI_ELEMENTI;
+
+function sedutaValida(s: unknown): boolean {
+  return (
+    isOggetto(s) &&
+    (s.tipo === 'sedia' || s.tipo === 'divanetto') &&
+    typeof s.lato === 'string' &&
+    LATI.includes(s.lato) &&
+    interoTra(s.quantita, 1, 20) &&
+    (s.colore === undefined || (s.tipo === 'sedia' && COLORI_SEDIA.includes(s.colore as ColoreSedia))) &&
+    (s.aggiuntiva === undefined || typeof s.aggiuntiva === 'boolean') &&
+    (s.senzaBraccioli === undefined || (s.tipo === 'sedia' && typeof s.senzaBraccioli === 'boolean'))
+  );
+}
+
+function elementoValido(el: unknown): boolean {
+  return (
+    isOggetto(el) &&
+    idValido(el.id) &&
+    typeof el.tipo === 'string' &&
+    TIPI_ELEMENTO.includes(el.tipo) &&
+    [el.x, el.y].every(numeroFinito) &&
+    [el.larghezza, el.altezza].every((v) => numeroFinito(v) && (v as number) > 0) &&
+    testoValido(el.etichetta, LIMITI.nome, false)
+  );
+}
+
 export function erroriPrenotazione(p: Prenotazione): string[] {
   const e: string[] = [];
   if (!idValido(p.id)) e.push('Identificativo non valido.');
@@ -58,6 +96,9 @@ export function erroriPrenotazione(p: Prenotazione): string[] {
   if (!isOra(p.ora)) e.push('Orario non valido.');
   if (!testoValido(p.nome, LIMITI.nome, true)) e.push(`Il nome è obbligatorio (massimo ${LIMITI.nome} caratteri).`);
   if (!interoTra(p.persone, 1, LIMITI.persone)) e.push('Il numero di persone deve essere almeno 1.');
+  if (p.seggioloni !== undefined && !interoTra(p.seggioloni, 0, LIMITI.seggioloni)) {
+    e.push(`I seggioloni devono essere tra 0 e ${LIMITI.seggioloni}.`);
+  }
   if (p.telefono !== undefined) {
     if (!testoValido(p.telefono, LIMITI.telefono, false) || !RE_TELEFONO.test(p.telefono.trim())) {
       e.push('Numero di telefono non valido.');
@@ -65,6 +106,7 @@ export function erroriPrenotazione(p: Prenotazione): string[] {
   }
   if (!testoValido(p.note, LIMITI.note, false)) e.push(`Le note possono avere al massimo ${LIMITI.note} caratteri.`);
   if (!elencoId(p.tavoliIds)) e.push('Elenco tavoli non valido.');
+  if (p.salaId !== undefined && !idValido(p.salaId)) e.push('Sala non valida.');
   if (p.turno !== 1 && p.turno !== 2) e.push('Turno non valido.');
   if (!STATI_PRENOTAZIONE.includes(p.stato)) e.push('Stato non valido.');
   if (p.arrivatoAlle !== undefined && !isoValido(p.arrivatoAlle)) e.push('Orario di arrivo non valido.');
@@ -84,8 +126,9 @@ export function erroriTavolo(t: Tavolo): string[] {
   if (!interoTra(t.postiIdeali, 1, LIMITI.posti) || t.postiIdeali > t.postiMax) {
     e.push('I posti ideali devono essere tra 1 e i posti massimi.');
   }
-  if (!Array.isArray(t.sedute)) e.push('Sedute non valide.');
+  if (!Array.isArray(t.sedute) || t.sedute.length > 20 || !t.sedute.every(sedutaValida)) e.push('Sedute non valide.');
   if (typeof t.attivo !== 'boolean') e.push('Stato attivo non valido.');
+  if (typeof t.unibile !== 'boolean') e.push('Impostazione "unibile" non valida.');
   return e;
 }
 
@@ -99,6 +142,7 @@ export function erroriUnione(u: Unione): string[] {
   if (!interoTra(u.postiIdeali, 1, LIMITI.posti) || u.postiIdeali > u.postiMax) {
     e.push('I posti ideali devono essere tra 1 e i posti massimi.');
   }
+  if (typeof u.divisibile !== 'boolean') e.push('Impostazione "divisibile" non valida.');
   return e;
 }
 
@@ -107,7 +151,9 @@ export function erroriSala(s: Sala): string[] {
   if (!idValido(s.id)) e.push('Identificativo non valido.');
   if (!testoValido(s.nome, LIMITI.nome, true)) e.push('Il nome della sala è obbligatorio.');
   if (![s.larghezza, s.altezza].every((v) => numeroFinito(v) && v > 0)) e.push('Dimensioni della sala non valide.');
-  if (!Array.isArray(s.elementi)) e.push('Elementi della piantina non validi.');
+  if (!Array.isArray(s.elementi) || s.elementi.length > 500 || !s.elementi.every(elementoValido)) {
+    e.push('Elementi della piantina non validi.');
+  }
   return e;
 }
 
@@ -122,8 +168,17 @@ export function erroriTurni(c: ConfigTurni): string[] {
   return e;
 }
 
+export function erroriSerata(s: Serata): string[] {
+  const e = erroriTurni(s);
+  if (!isData(s.data)) e.push('Data della serata non valida.');
+  if (typeof s.salaSottoAperta !== 'boolean') e.push('Impostazione della sala sotterranea non valida.');
+  return e;
+}
+
 export function erroriImpostazioni(i: Impostazioni): string[] {
   const e = erroriTurni(i.turniPredefiniti);
+  if (!interoTra(i.sogliaGruppoGrande, 2, LIMITI.persone)) e.push('La soglia dei gruppi grandi deve essere almeno 2.');
+  if (!interoTra(i.seggioloni, 0, LIMITI.seggioloni)) e.push(`I seggioloni devono essere tra 0 e ${LIMITI.seggioloni}.`);
   if (!['scuro', 'chiaro', 'sistema'].includes(i.tema)) e.push('Tema non valido.');
   if (i.ultimoBackup !== undefined && !isoValido(i.ultimoBackup)) e.push('Data dell\'ultimo backup non valida.');
   return e;

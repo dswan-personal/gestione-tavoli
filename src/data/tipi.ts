@@ -24,7 +24,19 @@ export type TipoElemento =
   | 'bancone'
   | 'ingresso'
   | 'passaggio'
+  | 'pianta'
   | 'etichetta';
+
+export const TIPI_ELEMENTI: readonly TipoElemento[] = [
+  'muro',
+  'colonna',
+  'divanetto',
+  'bancone',
+  'ingresso',
+  'passaggio',
+  'pianta',
+  'etichetta',
+];
 
 export interface ElementoPianta {
   id: Id;
@@ -38,11 +50,20 @@ export interface ElementoPianta {
 
 export type Lato = 'nord' | 'sud' | 'est' | 'ovest';
 export type TipoSeduta = 'sedia' | 'divanetto';
+/** Colore delle sedie: nere (con braccioli) ai tavoli centrali e in saletta, verdi ai tavoli a muro. */
+export type ColoreSedia = 'nera' | 'verde';
+export const COLORI_SEDIA: readonly ColoreSedia[] = ['nera', 'verde'];
 
 export interface Seduta {
   tipo: TipoSeduta;
   lato: Lato;
   quantita: number;
+  /** Solo per le sedie. */
+  colore?: ColoreSedia;
+  /** Sedia che non sta sempre al tavolo: si aggiunge quando serve (es. la terza sedia dell'8). */
+  aggiuntiva?: boolean;
+  /** Sedia senza braccioli (solo verdi). Le altre hanno i braccioli. */
+  senzaBraccioli?: boolean;
 }
 
 /** Un tavolo fisico. I tavoli "doppi" (es. il 6) sono due tavoli fisici uniti da un'Unione. */
@@ -61,6 +82,11 @@ export interface Tavolo {
   postiIdeali: number;
   sedute: Seduta[];
   attivo: boolean;
+  /**
+   * Il suggerimento può unirlo da solo ai tavoli vicini (i tavoli centrali).
+   * I tavoli a muro hanno `false`: si uniscono solo a mano.
+   */
+  unibile: boolean;
 }
 
 /**
@@ -77,6 +103,8 @@ export interface Unione {
   tavoliIds: Id[];
   postiMax: number;
   postiIdeali: number;
+  /** Il suggerimento può usarne anche solo una parte. I doppi a muro (4, 5) non si dividono. */
+  divisibile: boolean;
 }
 
 export type StatoPrenotazione = 'in_attesa' | 'arrivato' | 'non_presentato' | 'cancellata';
@@ -94,9 +122,13 @@ export interface Prenotazione {
   ora: string;
   nome: string;
   persone: number;
+  /** Seggioloni richiesti (il "+1" di "3+1"). Ognuno occupa un posto al tavolo. */
+  seggioloni?: number;
   telefono?: string;
   note?: string;
   tavoliIds: Id[];
+  /** Sala scelta quando il tavolo non è ancora deciso (es. sala sotterranea senza piantina). Solo con `tavoliIds` vuoto. */
+  salaId?: Id;
   /** 1 o 2. Nelle serate a turno unico è sempre 1. */
   turno: 1 | 2;
   stato: StatoPrenotazione;
@@ -115,10 +147,16 @@ export interface ConfigTurni {
 /** Impostazioni di una singola serata (solo se diverse da quelle predefinite). */
 export interface Serata extends ConfigTurni {
   data: string;
+  /** La sala sotterranea è aperta: i gruppi grandi vanno prima lì. Di solito è chiusa in settimana. */
+  salaSottoAperta: boolean;
 }
 
 export interface Impostazioni {
   turniPredefiniti: ConfigTurni;
+  /** Da quante persone un gruppo è "grande" (va nella sala sotterranea, se aperta). */
+  sogliaGruppoGrande: number;
+  /** Seggioloni disponibili nel locale. */
+  seggioloni: number;
   tema: 'scuro' | 'chiaro' | 'sistema';
   ultimoBackup?: string;
 }

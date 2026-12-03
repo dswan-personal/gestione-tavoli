@@ -1,0 +1,278 @@
+import { useEffect, useState } from 'preact/hooks';
+import { getDati, type Impostazioni as Imp } from '../data';
+import {
+  contenutoBackup,
+  creaFileBackup,
+  DIMENSIONE_MASSIMA,
+  giorniDa,
+  leggiBackup,
+  nomeFileBackup,
+  serveBackup,
+  type DatiBackup,
+} from '../logic/backup';
+import { isOra } from '../logic/date';
+import { LIMITI } from '../logic/validazione';
+import { messaggioErrore } from '../ui/errori';
+
+const TEMI: { valore: Imp['tema']; etichetta: string }[] = [
+  { valore: 'sistema', etichetta: 'Come il dispositivo' },
+  { valore: 'scuro', etichetta: 'Scuro' },
+  { valore: 'chiaro', etichetta: 'Chiaro' },
+];
+
+function testoUltimoBackup(iso: string | undefined): string {
+  const g = giorniDa(iso);
+  if (g === null) return 'Nessun backup fatto finora.';
+  const quando = new Date(iso!).toLocaleString('it-IT', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  return `Ultimo backup: ${quando}${g >= 1 ? ` (${g} ${g === 1 ? 'giorno' : 'giorni'} fa)` : ''}.`;
+}
+
+type Importazione = { stato: 'pronto'; dati: DatiBackup; riepilogo: string; esportatoIl: string } | { stato: 'errore'; errori: string[] };
+
+export function Impostazioni() {
+  const [imp, setImp] = useState<Imp | null>(null);
+  const [doppio, setDoppio] = useState(false);
+  const [turno1, setTurno1] = useState('20:00');
+  const [turno2, setTurno2] = useState('21:30');
+  const [soglia, setSoglia] = useState('8');
+  const [seggioloni, setSeggioloni] = useState('3');
+  const [messaggio, setMessaggio] = useState<{ tipo: 'ok' | 'errore'; testo: string } | null>(null);
+  const [importazione, setImportazione] = useState<Importazione | null>(null);
+  const [occupato, setOccupato] = useState(false);
+
+  async function carica() {
+    const i = await (await getDati()).getImpostazioni();
+    setImp(i);
+    setDoppio(i.turniPredefiniti.doppioTurno);
+    setTurno1(i.turniPredefiniti.inizioTurno1);
+    setTurno2(i.turniPredefiniti.inizioTurno2);
+    setSoglia(String(i.sogliaGruppoGrande));
+    setSeggioloni(String(i.seggioloni));
+  }
+
+  useEffect(() => {
+    carica().catch(() => setMessaggio({ tipo: 'errore', testo: 'Impossibile leggere le impostazioni.' }));
+  }, []);
+
+  if (!imp) return messaggio ? <p class="avviso-errore">{messaggio.testo}</p> : null;
+
+  async function salva(nuove: Imp, conferma: string) {
+    setMessaggio(null);
+    try {
+      await (await getDati()).salvaImpostazioni(nuove);
+      setImp(nuove);
+      setMessaggio({ tipo: 'ok', testo: conferma });
+    } catch (e) {
+      setMessaggio({ tipo: 'errore', testo: messaggioErrore(e) });
+    }
+  }
+
+  async function cambiaTema(tema: Imp['tema']) {
+    document.documentElement.dataset.tema = tema;
+    await salva({ ...imp!, tema }, 'Tema salvato.');
+  }
+
+  async function scaricaBackup() {
+    setMessaggio(null);
+    setOccupato(true);
+    try {
+      const d = await getDati();
+      const adesso = new Date();
+      const file = creaFileBackup(await d.esporta(), adesso);
+      const blob = new Blob([JSON.stringify(file)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = nomeFileBackup(adesso);
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      const agg = { ...(await d.getImpostazioni()), ultimoBackup: adesso.toISOString() };
+      await d.salvaImpostazioni(agg);
+      setImp(agg);
+      setMessaggio({ tipo: 'ok', testo: `Backup scaricato (${file.dati.prenotazioni.length} prenotazioni). Conservalo fuori dal tablet, ad esempio su un'altra memoria o nel cloud.` });
+    } catch (e) {
+      setMessaggio({ tipo: 'errore', testo: messaggioErrore(e, 'Non è stato possibile creare il backup.') });
+    } finally {
+      setOccupato(false);
+    }
+  }
+
+  async function leggiFile(file: File | undefined) {
+    setImportazione(null);
+    setMessaggio(null);
+    if (!file) return;
+    if (file.size > DIMENSIONE_MASSIMA) {
+      setImportazione({ stato: 'errore', errori: ['Il file è troppo grande per essere un backup.'] });
+      return;
+    }
+    const esito = leggiBackup(await file.text());
+    setImportazione(
+      esito.ok
+        ? { stato: 'pronto', dati: esito.dati, riepilogo: contenutoBackup(esito.dati), esportatoIl: esito.esportatoIl }
+        : { stato: 'errore', errori: esito.errori },
+    );
+  }
+
+  async function ripristina(dati: DatiBackup) {
+    if (!confirm('Tutti i dati attuali di questo dispositivo verranno sostituiti da quelli del backup. Continuare?')) return;
+    setOccupato(true);
+    try {
+      await (await getDati()).importa(dati);
+      // Ricarica l'app: tema, sale e prenotazioni ripartono dai dati importati.
+      location.hash = '#/serata';
+      location.reload();
+    } catch (e) {
+      setOccupato(false);
+      setImportazione({ stato: 'errore', errori: [messaggioErrore(e, 'Ripristino non riuscito. I dati attuali non sono stati modificati.')] });
+    }
+  }
+
+  const promemoria = serveBackup(imp.ultimoBackup);
+
+  return (
+    <section class="pagina-impostazioni">
+      <header class="intestazione">
+        <h1>Impostazioni</h1>
+      </header>
+
+      {messaggio && (
+        <p class={messaggio.tipo === 'ok' ? 'avviso-ok' : 'avviso-errore'} role={messaggio.tipo === 'ok' ? 'status' : 'alert'}>
+          {messaggio.testo}
+        </p>
+      )}
+
+      <section class="scheda modulo" aria-labelledby="titolo-backup">
+        <h2 id="titolo-backup">Backup</h2>
+        <p class={promemoria ? 'testo-attenzione' : 'sottotitolo'}>
+          {testoUltimoBackup(imp.ultimoBackup)}
+          {promemoria && ' Conviene farne uno almeno una volta a settimana: i dati sono salvati solo su questo dispositivo.'}
+        </p>
+        <div class="azioni">
+          <button type="button" class="primario" disabled={occupato} onClick={() => void scaricaBackup()}>
+            Scarica backup
+          </button>
+          <label class="pulsante-file">
+            <input
+              type="file"
+              accept="application/json,.json"
+              disabled={occupato}
+              onChange={(e) => {
+                const input = e.currentTarget;
+                void leggiFile(input.files?.[0]).finally(() => (input.value = ''));
+              }}
+            />
+            <span>Ripristina da un backup…</span>
+          </label>
+        </div>
+        {importazione?.stato === 'errore' && (
+          <div class="avviso-errore" role="alert">
+            <p>Il file non può essere ripristinato:</p>
+            <ul>
+              {importazione.errori.map((e, i) => (
+                <li key={i}>{e}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {importazione?.stato === 'pronto' && (
+          <div class="avviso">
+            <p>
+              Backup
+              {importazione.esportatoIl && ` del ${new Date(importazione.esportatoIl).toLocaleString('it-IT', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`}
+              : {importazione.riepilogo}
+            </p>
+            <p>Ripristinandolo, i dati attuali verranno sostituiti. Se non sei sicuro, scarica prima un backup di quelli attuali.</p>
+            <div class="azioni">
+              <button type="button" class="pericolo" disabled={occupato} onClick={() => void ripristina(importazione.dati)}>
+                Sostituisci i dati con il backup
+              </button>
+              <button type="button" onClick={() => setImportazione(null)}>
+                Annulla
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
+
+      <form
+        class="scheda modulo"
+        aria-labelledby="titolo-turni"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!isOra(turno1) || !isOra(turno2)) {
+            setMessaggio({ tipo: 'errore', testo: 'Orari dei turni non validi.' });
+            return;
+          }
+          void salva(
+            {
+              ...imp,
+              turniPredefiniti: { doppioTurno: doppio, inizioTurno1: turno1, inizioTurno2: turno2 },
+              sogliaGruppoGrande: Number(soglia),
+              seggioloni: Number(seggioloni),
+            },
+            'Impostazioni delle serate salvate.',
+          );
+        }}
+      >
+        <h2 id="titolo-turni">Serate</h2>
+        <p class="sottotitolo">Valori predefiniti: ogni serata si può cambiare dalla pagina Prenotazioni.</p>
+        <label class="campo-spunta">
+          <input type="checkbox" checked={doppio} onChange={(e) => setDoppio(e.currentTarget.checked)} />
+          <span>Doppio turno di solito</span>
+        </label>
+        <div class="riga-campi">
+          <label class="campo">
+            <span>Inizio 1° turno</span>
+            <input type="time" required value={turno1} onInput={(e) => setTurno1(e.currentTarget.value)} />
+          </label>
+          <label class="campo">
+            <span>Inizio 2° turno</span>
+            <input type="time" required value={turno2} onInput={(e) => setTurno2(e.currentTarget.value)} />
+          </label>
+          <label class="campo">
+            <span>Gruppo grande da (persone)</span>
+            <input
+              type="number"
+              inputMode="numeric"
+              min={2}
+              max={LIMITI.persone}
+              required
+              value={soglia}
+              onInput={(e) => setSoglia(e.currentTarget.value)}
+            />
+          </label>
+          <label class="campo">
+            <span>Seggioloni nel locale</span>
+            <input
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={LIMITI.seggioloni}
+              required
+              value={seggioloni}
+              onInput={(e) => setSeggioloni(e.currentTarget.value)}
+            />
+          </label>
+        </div>
+        <p class="sottotitolo">I gruppi grandi vanno prima nella sala sotterranea, quando è aperta.</p>
+        <div class="azioni">
+          <button type="submit" class="primario">
+            Salva
+          </button>
+        </div>
+      </form>
+
+      <fieldset class="scheda">
+        <legend>Tema</legend>
+        {TEMI.map((t) => (
+          <label key={t.valore} class="campo-spunta">
+            <input type="radio" name="tema" checked={imp.tema === t.valore} onChange={() => void cambiaTema(t.valore)} />
+            <span>{t.etichetta}</span>
+          </label>
+        ))}
+      </fieldset>
+    </section>
+  );
+}

@@ -1,0 +1,211 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { getDati, type Prenotazione, type Serata } from '../data';
+import { ID_SALA_SOTTERRANEA } from '../data/datiIniziali';
+import { dataDaIndirizzo, dataLocale, isData, isOra, spostaGiorno } from '../logic/date';
+import { messaggioErrore } from '../ui/errori';
+import { caricaGiorno, NOMI_STATO, postoPrenotazione, testoPersone, titoloData, type DatiGiorno } from '../ui/giorno';
+import { ModuloPrenotazione } from '../ui/ModuloPrenotazione';
+
+type Modulo = { tipo: 'nuova' } | { tipo: 'modifica'; prenotazione: Prenotazione } | null;
+
+export function Prenotazioni() {
+  const [data, setData] = useState(() => dataDaIndirizzo(location.hash) ?? dataLocale());
+  const [dati, setDati] = useState<DatiGiorno | null>(null);
+  const [errore, setErrore] = useState<string | null>(null);
+  const [modulo, setModulo] = useState<Modulo>(null);
+  /** Ultima data richiesta: le letture arrivate in ritardo per un altro giorno vengono ignorate. */
+  const richiesta = useRef(data);
+
+  async function carica(giorno: string) {
+    richiesta.current = giorno;
+    try {
+      const letti = await caricaGiorno(giorno);
+      if (richiesta.current === giorno) setDati(letti);
+    } catch {
+      setErrore('Impossibile leggere i dati dal dispositivo.');
+    }
+  }
+
+  useEffect(() => {
+    void carica(data);
+  }, [data]);
+
+  async function salvaSerata(s: Serata) {
+    setErrore(null);
+    try {
+      await (await getDati()).salvaSerata(s);
+    } catch (e) {
+      setErrore(messaggioErrore(e));
+    }
+    await carica(data);
+  }
+
+  if (!dati) return errore ? <p class="avviso-errore">{errore}</p> : null;
+  // Durante il cambio di data resta visibile la pagina; la lista compare quando i dati sono pronti.
+  const pronti = dati.data === data;
+
+  const { serata } = dati;
+  const attive = dati.prenotazioni.filter((p) => p.stato !== 'cancellata');
+  const persone = attive.filter((p) => p.stato !== 'non_presentato').reduce((s, p) => s + p.persone, 0);
+  const turni: (1 | 2)[] = serata.doppioTurno ? [1, 2] : [1];
+  const haSalaSotto = dati.sale.some((s) => s.id === ID_SALA_SOTTERRANEA);
+
+  return (
+    <section>
+      <header class="intestazione">
+        <div>
+          <h1>Prenotazioni</h1>
+          <span class="sottotitolo">
+            {pronti ? `${attive.length} ${attive.length === 1 ? 'prenotazione' : 'prenotazioni'} · ${persone} ${persone === 1 ? 'persona' : 'persone'}` : '…'}
+          </span>
+        </div>
+        <button type="button" class="primario" disabled={!pronti} onClick={() => setModulo({ tipo: 'nuova' })}>
+          Nuova prenotazione
+        </button>
+      </header>
+
+      <div class="barra-data">
+        <button type="button" aria-label="Giorno precedente" onClick={() => setData(spostaGiorno(data, -1))}>
+          ‹
+        </button>
+        <label class="barra-data__campo">
+          <span class="barra-data__titolo">{titoloData(data)}</span>
+          <input
+            type="date"
+            value={data}
+            aria-label="Data"
+            onChange={(e) => {
+              const v = e.currentTarget.value;
+              if (isData(v)) setData(v);
+            }}
+          />
+        </label>
+        <button type="button" aria-label="Giorno successivo" onClick={() => setData(spostaGiorno(data, 1))}>
+          ›
+        </button>
+        {data !== dataLocale() && (
+          <button type="button" onClick={() => setData(dataLocale())}>
+            Oggi
+          </button>
+        )}
+      </div>
+
+      {pronti && (
+      <div class="scheda impostazioni-serata">
+        <label class="campo-spunta">
+          <input
+            type="checkbox"
+            checked={serata.doppioTurno}
+            onChange={(e) => void salvaSerata({ ...serata, doppioTurno: e.currentTarget.checked })}
+          />
+          <span>Doppio turno</span>
+        </label>
+        {serata.doppioTurno && (
+          <div class="riga-campi">
+            <label class="campo">
+              <span>1° turno</span>
+              <input
+                type="time"
+                value={serata.inizioTurno1}
+                onChange={(e) => {
+                  const v = e.currentTarget.value;
+                  if (isOra(v)) void salvaSerata({ ...serata, inizioTurno1: v });
+                }}
+              />
+            </label>
+            <label class="campo">
+              <span>2° turno</span>
+              <input
+                type="time"
+                value={serata.inizioTurno2}
+                onChange={(e) => {
+                  const v = e.currentTarget.value;
+                  if (isOra(v)) void salvaSerata({ ...serata, inizioTurno2: v });
+                }}
+              />
+            </label>
+          </div>
+        )}
+        {haSalaSotto && (
+          <label class="campo-spunta">
+            <input
+              type="checkbox"
+              checked={serata.salaSottoAperta}
+              onChange={(e) => void salvaSerata({ ...serata, salaSottoAperta: e.currentTarget.checked })}
+            />
+            <span>
+              Sala sotterranea aperta
+              <small class="sottotitolo">
+                {' '}
+                · i gruppi da {dati.impostazioni.sogliaGruppoGrande} persone in su vanno prima lì
+              </small>
+            </span>
+          </label>
+        )}
+      </div>
+      )}
+
+      {errore && (
+        <p class="avviso-errore" role="alert">
+          {errore}
+        </p>
+      )}
+
+      {pronti && dati.prenotazioni.length === 0 && <p class="segnaposto">Nessuna prenotazione per questa data.</p>}
+
+      {pronti && turni.map((turno) => {
+        const lista = dati.prenotazioni.filter((p) => (serata.doppioTurno ? p.turno === turno : true));
+        if (lista.length === 0) return null;
+        return (
+          <section key={turno} class="gruppo-prenotazioni" aria-label={serata.doppioTurno ? `${turno}° turno` : 'Prenotazioni'}>
+            {serata.doppioTurno && (
+              <h2 class="gruppo-prenotazioni__titolo">
+                {turno}° turno · {turno === 1 ? serata.inizioTurno1 : serata.inizioTurno2}
+              </h2>
+            )}
+            <ul class="lista-prenotazioni">
+              {lista.map((p) => {
+                const posto = postoPrenotazione(p, dati);
+                return (
+                  <li key={p.id}>
+                    <button
+                      type="button"
+                      class={`voce-prenotazione voce-prenotazione--${p.stato}`}
+                      onClick={() => setModulo({ tipo: 'modifica', prenotazione: p })}
+                    >
+                      <span class="voce-prenotazione__ora">{p.ora}</span>
+                      <span class="voce-prenotazione__corpo">
+                        <span class="voce-prenotazione__nome">{p.nome}</span>
+                        <span class="sottotitolo">
+                          {testoPersone(p)}
+                          {p.note ? ` · ${p.note}` : ''}
+                        </span>
+                      </span>
+                      <span class={`voce-prenotazione__tavolo${posto ? '' : ' voce-prenotazione__tavolo--manca'}`}>
+                        {posto ?? 'Da assegnare'}
+                      </span>
+                      {p.stato !== 'in_attesa' && <span class={`distintivo distintivo--${p.stato}`}>{NOMI_STATO[p.stato]}</span>}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        );
+      })}
+
+      {modulo && pronti && (
+        <ModuloPrenotazione
+          key={modulo.tipo === 'modifica' ? modulo.prenotazione.id : 'nuova'}
+          dati={dati}
+          iniziale={modulo.tipo === 'modifica' ? modulo.prenotazione : undefined}
+          onChiudi={() => setModulo(null)}
+          onSalvato={() => {
+            setModulo(null);
+            void carica(data);
+          }}
+        />
+      )}
+    </section>
+  );
+}

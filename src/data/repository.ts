@@ -3,13 +3,14 @@
 // sincronizzata con un database online (es. Supabase) senza toccare pagine e componenti.
 
 import { openDB, type IDBPDatabase } from 'idb';
+import { controllaBackup, creaFileBackup, type DatiBackup } from '../logic/backup';
 import { minutiSerata } from '../logic/date';
 import {
   erroriImpostazioni,
   erroriPrenotazione,
   erroriSala,
+  erroriSerata,
   erroriTavolo,
-  erroriTurni,
   erroriUnione,
 } from '../logic/validazione';
 import { IMPOSTAZIONI_INIZIALI } from './datiIniziali';
@@ -35,6 +36,8 @@ export interface Dati {
   getTavoli(salaId?: Id): Promise<Tavolo[]>;
   salvaTavolo(t: Tavolo): Promise<void>;
   impostaTavoloAttivo(id: Id, attivo: boolean): Promise<void>;
+  /** Elimina un tavolo mai usato in una prenotazione e non in un'unione (altrimenti va disattivato). */
+  eliminaTavolo(id: Id): Promise<void>;
 
   getUnioni(): Promise<Unione[]>;
   salvaUnione(u: Unione): Promise<void>;
@@ -53,6 +56,13 @@ export interface Dati {
   salvaSerata(s: Serata): Promise<void>;
   /** Riporta la serata ai turni predefiniti. */
   ripristinaSerata(data: string): Promise<void>;
+  /** Serate personalizzate tra due date incluse (per il calendario). */
+  getSerateTra(da: string, a: string): Promise<Serata[]>;
+
+  /** Tutti i dati, per il backup. */
+  esporta(): Promise<DatiBackup>;
+  /** Sostituisce tutti i dati con quelli di un backup (controllati di nuovo prima di scrivere). */
+  importa(dati: DatiBackup): Promise<void>;
 
   getImpostazioni(): Promise<Impostazioni>;
   salvaImpostazioni(i: Impostazioni): Promise<void>;
@@ -75,6 +85,7 @@ function verifica(errori: string[]): void {
 /** Toglie spazi superflui e i campi facoltativi vuoti: si salva solo ciò che serve. */
 function normalizzaPrenotazione(p: Prenotazione): Prenotazione {
   const out: Prenotazione = { ...p, nome: p.nome.trim() };
+  if (!p.seggioloni) delete out.seggioloni; // 0 seggioloni = campo assente
   const tel = p.telefono?.trim();
   const note = p.note?.trim();
   if (tel) out.telefono = tel;
@@ -82,6 +93,8 @@ function normalizzaPrenotazione(p: Prenotazione): Prenotazione {
   if (note) out.note = note;
   else delete out.note;
   if (out.stato !== 'arrivato') delete out.arrivatoAlle;
+  else out.arrivatoAlle ??= new Date().toISOString();
+  if (out.tavoliIds.length > 0 || !out.salaId) delete out.salaId;
   return out;
 }
 
@@ -132,6 +145,22 @@ export async function creaDati(nome?: string): Promise<Dati> {
       await tx.done;
     },
 
+    async eliminaTavolo(id) {
+      const tx = db.transaction(['tavoli', 'unioni', 'prenotazioni'], 'readonly');
+      const [unioni, prenotazioni] = await Promise.all([
+        tx.objectStore('unioni').getAll(),
+        tx.objectStore('prenotazioni').getAll(),
+      ]);
+      await tx.done;
+      if (unioni.some((u) => u.tavoliIds.includes(id))) {
+        throw new ErroreValidazione(["Il tavolo fa parte di un'unione: prima dividila."]);
+      }
+      if (prenotazioni.some((p) => p.tavoliIds.includes(id))) {
+        throw new ErroreValidazione(['Il tavolo è già stato usato in una prenotazione: puoi solo disattivarlo.']);
+      }
+      await db.delete('tavoli', id);
+    },
+
     async getUnioni() {
       return db.getAll('unioni');
     },
@@ -139,8 +168,18 @@ export async function creaDati(nome?: string): Promise<Dati> {
       const unione = { ...u, nome: u.nome.trim() };
       verifica(erroriUnione(unione));
       const tx = db.transaction(['unioni', 'tavoli'], 'readwrite');
+      const sale = new Set<string>();
       for (const id of unione.tavoliIds) {
-        if (!(await tx.objectStore('tavoli').get(id))) throw new ErroreValidazione(['Un tavolo dell\'unione non esiste.']);
+        const t = await tx.objectStore('tavoli').get(id);
+        if (!t) throw new ErroreValidazione(['Un tavolo dell\'unione non esiste.']);
+        sale.add(t.salaId);
+      }
+      if (sale.size > 1) throw new ErroreValidazione(['I tavoli di un\'unione devono essere nella stessa sala.']);
+      if (unione.tipo === 'standard') {
+        const altre = (await tx.objectStore('unioni').getAll()).filter((u) => u.id !== unione.id && u.tipo === 'standard');
+        if (altre.some((u) => u.tavoliIds.some((id) => unione.tavoliIds.includes(id)))) {
+          throw new ErroreValidazione(['Un tavolo può far parte di un solo tavolo doppio.']);
+        }
       }
       await tx.objectStore('unioni').put(unione);
       await tx.done;
@@ -183,14 +222,56 @@ export async function creaDati(nome?: string): Promise<Dati> {
       const salvata = await db.get('serate', data);
       if (salvata) return salvata;
       const imp = await getImpostazioni();
-      return { data, ...imp.turniPredefiniti };
+      return { data, ...imp.turniPredefiniti, salaSottoAperta: false };
     },
     async salvaSerata(s) {
-      verifica(erroriTurni(s));
+      verifica(erroriSerata(s));
       await db.put('serate', s);
     },
     async ripristinaSerata(data) {
       await db.delete('serate', data);
+    },
+    async getSerateTra(da, a) {
+      return db.getAll('serate', IDBKeyRange.bound(da, a));
+    },
+
+    async esporta() {
+      const tx = db.transaction(['sale', 'tavoli', 'unioni', 'prenotazioni', 'serate', 'meta'], 'readonly');
+      const [sale, tavoli, unioni, prenotazioni, serate, imp] = await Promise.all([
+        tx.objectStore('sale').getAll(),
+        tx.objectStore('tavoli').getAll(),
+        tx.objectStore('unioni').getAll(),
+        tx.objectStore('prenotazioni').getAll(),
+        tx.objectStore('serate').getAll(),
+        tx.objectStore('meta').get('impostazioni'),
+      ]);
+      await tx.done;
+      const impostazioni = imp?.chiave === 'impostazioni' ? imp.valore : IMPOSTAZIONI_INIZIALI;
+      return { sale, tavoli, unioni, prenotazioni, serate, impostazioni };
+    },
+    async importa(dati) {
+      // Ricontrolla tutto anche qui: l'importazione sostituisce l'intero archivio.
+      const esito = controllaBackup(creaFileBackup(dati));
+      if (!esito.ok) throw new ErroreValidazione(esito.errori);
+      const d = esito.dati;
+      const nomi = ['sale', 'tavoli', 'unioni', 'prenotazioni', 'serate', 'meta'] as const;
+      const tx = db.transaction([...nomi], 'readwrite');
+      await Promise.all([
+        tx.objectStore('sale').clear(),
+        tx.objectStore('tavoli').clear(),
+        tx.objectStore('unioni').clear(),
+        tx.objectStore('prenotazioni').clear(),
+        tx.objectStore('serate').clear(),
+      ]);
+      await Promise.all([
+        ...d.sale.map((x) => tx.objectStore('sale').put(x)),
+        ...d.tavoli.map((x) => tx.objectStore('tavoli').put(x)),
+        ...d.unioni.map((x) => tx.objectStore('unioni').put(x)),
+        ...d.prenotazioni.map((x) => tx.objectStore('prenotazioni').put(x)),
+        ...d.serate.map((x) => tx.objectStore('serate').put(x)),
+        tx.objectStore('meta').put({ chiave: 'impostazioni', valore: d.impostazioni }),
+      ]);
+      await tx.done;
     },
 
     getImpostazioni,

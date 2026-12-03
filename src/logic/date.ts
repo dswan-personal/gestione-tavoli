@@ -36,3 +36,15 @@ export function turnoPerOra(ora: string, config: ConfigTurni): 1 | 2 {
   if (!config.doppioTurno) return 1;
   return minutiSerata(ora) >= minutiSerata(config.inizioTurno2) ? 2 : 1;
 }
+
+/** Data "AAAA-MM-GG" spostata di `giorni` (anche negativi), nel calendario locale. */
+export function spostaGiorno(data: string, giorni: number): string {
+  const [a, m, g] = data.split('-').map(Number) as [number, number, number];
+  return dataLocale(new Date(a, m - 1, g + giorni));
+}
+
+/** Data indicata nell'indirizzo, es. "#/serata/2026-12-31"; `null` se manca o non è valida. */
+export function dataDaIndirizzo(hash: string): string | null {
+  const parte = hash.replace(/^#\//, '').split('/')[1];
+  return isData(parte) ? parte : null;
+}

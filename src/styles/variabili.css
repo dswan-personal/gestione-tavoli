@@ -1,9 +1,10 @@
-/* Colori, spaziature e misure dell'app. Tema scuro per la sala poco illuminata, tema chiaro per il giorno.
-   La rifinitura completa dell'identità visiva è prevista nella fase 5. */
+/* Colori, spaziature e misure dell'app.
+   Palette presa dal locale: nero dei social, terracotta delle volte, verde salvia delle sedie,
+   rovere dei tavoli, beige dei divanetti. Tema scuro per la sala, tema chiaro (crema delle pareti) per il giorno. */
 
 :root {
-  --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
-  --font-numeri: ui-rounded, 'SF Pro Rounded', system-ui, sans-serif;
+  --font: 'Poppins', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-numeri: 'Poppins', system-ui, sans-serif;
 
   --spazio-1: 4px;
   --spazio-2: 8px;
@@ -12,15 +13,17 @@
   --spazio-5: 24px;
   --spazio-6: 32px;
 
-  --raggio: 12px;
-  --raggio-piccolo: 8px;
+  --raggio: 10px;
+  --raggio-piccolo: 6px;
   --tocco-minimo: 48px;
 
-  --testo-piccolo: 0.875rem;
-  --testo: 1rem;
-  --testo-grande: 1.25rem;
-  --testo-titolo: 1.75rem;
+  --testo-mini: 0.6875rem;
+  --testo-piccolo: 0.8125rem;
+  --testo: 0.9375rem;
+  --testo-grande: 1.125rem;
+  --testo-titolo: 1.5rem;
 
+  --spaziatura-etichette: 0.14em;
   --durata: 160ms;
 }
 
@@ -28,59 +31,89 @@
 :root,
 :root[data-tema='scuro'] {
   color-scheme: dark;
-  --sfondo: #16120f;
-  --superficie: #211b17;
-  --superficie-alta: #2c241f;
-  --bordo: #3a302a;
-  --testo-primario: #f4ece4;
-  --testo-secondario: #b9aa9c;
-  --accento: #e8623a;
-  --accento-testo: #1a0d07;
-  --accento-tenue: #4a2618;
-  --successo: #6fbf73;
-  --successo-tenue: #1f3a22;
-  --attenzione: #e9b949;
-  --pericolo: #ef6a5f;
-  --tavolo: #3b4a44;
-  --divanetto: #6b4a2e;
+  --sfondo: #141210;
+  --superficie: #1c1916;
+  --superficie-alta: #26221e;
+  --bordo: #332d28;
+  --bordo-forte: #4a423b;
+  --testo-primario: #f2ebe3;
+  --testo-secondario: #a89c90;
+  --accento: #c8643f;
+  --accento-testo: #1d0f08;
+  --accento-tenue: #3a2219;
+  --successo: #8fa68a;
+  --successo-tenue: #1f2a22;
+  --attenzione: #c9a66b;
+  --attenzione-tenue: #2e261a;
+  --pericolo: #d9735a;
+  --pericolo-tenue: #36201a;
+  --tavolo: #3a2e24;
+  --divanetto: #8a7d63;
+  --sedia-verde: #7f9b7a;
+  --sedia-verde-bordo: #a3bb9e;
+  --sedia-nera: #0b0a09;
+  --sedia-nera-bordo: #6a5f56;
+  --divanetto-bordo: #6b6049;
+  --vaso: #8c5a3c;
+  --foglia: #5f8a4e;
 }
 
 :root[data-tema='chiaro'] {
   color-scheme: light;
-  --sfondo: #f7f2ec;
-  --superficie: #ffffff;
-  --superficie-alta: #f0e8df;
-  --bordo: #e2d6ca;
-  --testo-primario: #231a14;
-  --testo-secondario: #6d5d50;
-  --accento: #c8461f;
+  --sfondo: #f4efe8;
+  --superficie: #fbf8f4;
+  --superficie-alta: #ece5dc;
+  --bordo: #ddd3c7;
+  --bordo-forte: #c4b7a8;
+  --testo-primario: #1e1a16;
+  --testo-secondario: #6b5f54;
+  --accento: #b4532f;
   --accento-testo: #ffffff;
-  --accento-tenue: #fbe3d9;
-  --successo: #2f8a3a;
-  --successo-tenue: #dff1e1;
-  --attenzione: #a86f00;
-  --pericolo: #c0392b;
-  --tavolo: #cfe0d8;
-  --divanetto: #d9b48f;
+  --accento-tenue: #f3dfd4;
+  --successo: #4f7a4a;
+  --successo-tenue: #e2ebdf;
+  --attenzione: #8f6418;
+  --attenzione-tenue: #f3e8d2;
+  --pericolo: #b23b2a;
+  --pericolo-tenue: #f6dcd6;
+  --tavolo: #e3cfb0;
+  --divanetto: #cdbf9f;
+  --sedia-verde: #8fae89;
+  --sedia-verde-bordo: #5f8259;
+  --sedia-nera: #1e1a17;
+  --sedia-nera-bordo: #1e1a17;
+  --divanetto-bordo: #b3a47f;
+  --vaso: #b9805a;
+  --foglia: #6e9a5a;
 }
 
 @media (prefers-color-scheme: light) {
   :root[data-tema='sistema'] {
     color-scheme: light;
-    --sfondo: #f7f2ec;
-    --superficie: #ffffff;
-    --superficie-alta: #f0e8df;
-    --bordo: #e2d6ca;
-    --testo-primario: #231a14;
-    --testo-secondario: #6d5d50;
-    --accento: #c8461f;
+    --sfondo: #f4efe8;
+    --superficie: #fbf8f4;
+    --superficie-alta: #ece5dc;
+    --bordo: #ddd3c7;
+    --bordo-forte: #c4b7a8;
+    --testo-primario: #1e1a16;
+    --testo-secondario: #6b5f54;
+    --accento: #b4532f;
     --accento-testo: #ffffff;
-    --accento-tenue: #fbe3d9;
-    --successo: #2f8a3a;
-    --successo-tenue: #dff1e1;
-    --attenzione: #a86f00;
-    --pericolo: #c0392b;
-    --tavolo: #cfe0d8;
-    --divanetto: #d9b48f;
+    --accento-tenue: #f3dfd4;
+    --successo: #4f7a4a;
+    --successo-tenue: #e2ebdf;
+    --attenzione: #8f6418;
+    --attenzione-tenue: #f3e8d2;
+    --pericolo: #b23b2a;
+    --pericolo-tenue: #f6dcd6;
+    --tavolo: #e3cfb0;
+    --divanetto: #cdbf9f;
+    --sedia-verde: #8fae89;
+    --sedia-verde-bordo: #5f8259;
+    --sedia-nera: #1e1a17;
+    --sedia-nera-bordo: #1e1a17;
+    --divanetto-bordo: #b3a47f;
+    --vaso: #b9805a;
+    --foglia: #6e9a5a;
   }
 }

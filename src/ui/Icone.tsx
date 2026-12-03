@@ -42,3 +42,11 @@ export const IconaImpostazioni = () => (
     <path d="M12 2.5v3M12 18.5v3M21.5 12h-3M5.5 12h-3M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1M18.7 18.7l-2.1-2.1M7.4 7.4 5.3 5.3" />
   </svg>
 );
+
+export const IconaCalendario = () => (
+  <svg {...base}>
+    <rect x="3.5" y="5" width="17" height="15" rx="2.5" />
+    <path d="M8 3v4M16 3v4M3.5 10h17" />
+    <path d="M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01" stroke-width="2.6" />
+  </svg>
+);

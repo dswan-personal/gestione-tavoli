@@ -2,10 +2,14 @@ import { useEffect, useState } from 'preact/hooks';
 import type { ComponentType } from 'preact';
 import { getDati } from './data';
 import { richiediStoragePersistente } from './data/persistenza';
+import { Calendario } from './pages/Calendario';
+import { Impostazioni } from './pages/Impostazioni';
+import { Prenotazioni } from './pages/Prenotazioni';
 import { Serata } from './pages/Serata';
-import { Segnaposto } from './pages/Segnaposto';
+import { Statistiche } from './pages/Statistiche';
 import { Tavoli } from './pages/Tavoli';
 import {
+  IconaCalendario,
   IconaImpostazioni,
   IconaPrenotazioni,
   IconaSerata,
@@ -13,41 +17,32 @@ import {
   IconaTavoli,
 } from './ui/Icone';
 
-type Pagina = 'serata' | 'prenotazioni' | 'tavoli' | 'statistiche' | 'impostazioni';
+type Pagina = 'serata' | 'prenotazioni' | 'calendario' | 'tavoli' | 'statistiche' | 'impostazioni';
 
 const VOCI: { id: Pagina; etichetta: string; Icona: ComponentType; Pagina: ComponentType }[] = [
   { id: 'serata', etichetta: 'Serata', Icona: IconaSerata, Pagina: Serata },
-  {
-    id: 'prenotazioni',
-    etichetta: 'Prenotazioni',
-    Icona: IconaPrenotazioni,
-    Pagina: () => <Segnaposto titolo="Prenotazioni" fase="fase 2" />,
-  },
+  { id: 'prenotazioni', etichetta: 'Prenotazioni', Icona: IconaPrenotazioni, Pagina: Prenotazioni },
+  { id: 'calendario', etichetta: 'Calendario', Icona: IconaCalendario, Pagina: Calendario },
   { id: 'tavoli', etichetta: 'Tavoli', Icona: IconaTavoli, Pagina: Tavoli },
-  {
-    id: 'statistiche',
-    etichetta: 'Statistiche',
-    Icona: IconaStatistiche,
-    Pagina: () => <Segnaposto titolo="Statistiche" fase="fase 4" />,
-  },
-  {
-    id: 'impostazioni',
-    etichetta: 'Impostazioni',
-    Icona: IconaImpostazioni,
-    Pagina: () => <Segnaposto titolo="Impostazioni" fase="fase 4" />,
-  },
+  { id: 'statistiche', etichetta: 'Statistiche', Icona: IconaStatistiche, Pagina: Statistiche },
+  { id: 'impostazioni', etichetta: 'Impostazioni', Icona: IconaImpostazioni, Pagina: Impostazioni },
 ];
 
 function paginaDaHash(): Pagina {
-  const h = location.hash.replace('#/', '');
+  const h = location.hash.replace('#/', '').split('/')[0] ?? '';
   return VOCI.some((v) => v.id === h) ? (h as Pagina) : 'serata';
 }
 
 export function App() {
   const [pagina, setPagina] = useState<Pagina>(paginaDaHash);
+  // Cambiando indirizzo (es. un giorno scelto dal calendario) la pagina riparte da capo.
+  const [indirizzo, setIndirizzo] = useState(location.hash);
 
   useEffect(() => {
-    const onHash = () => setPagina(paginaDaHash());
+    const onHash = () => {
+      setPagina(paginaDaHash());
+      setIndirizzo(location.hash);
+    };
     addEventListener('hashchange', onHash);
     return () => removeEventListener('hashchange', onHash);
   }, []);
@@ -78,7 +73,7 @@ export function App() {
         ))}
       </nav>
       <main class="contenuto">
-        <Attiva />
+        <Attiva key={indirizzo} />
       </main>
     </div>
   );
