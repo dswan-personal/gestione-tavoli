@@ -5,6 +5,7 @@
 // - Prima le soluzioni che bastano con i posti ideali; i posti massimi solo se non c'è altro, in nessuna sala.
 // - A parità: meno posti sprecati, poi niente tavoli doppi divisi, poi tavolo doppio → tavolo singolo →
 //   unione frequente → unione libera (prima i tavoli da 6, poi il 10 + 9; cambiato il 2026-12-03), poi i tavoli a muro (i centrali restano liberi per le unioni),
+//   ma le unioni con il 10 solo se le altre non bastano: per 4 persone 9 + 8, il 10 resta libero (2026-12-05),
 //   infine l'ordine dei camerieri.
 // - I tavoli a muro non si dividono e non si uniscono in automatico (solo a mano).
 // - I tavoli centrali ("unibili") si uniscono in automatico se sono vicini e in fila.
@@ -19,7 +20,7 @@
 // - "Assegna tavoli" (assegnaTutte): prima i gruppi più grandi (a parità, chi ha il seggiolone), poi per orario; il cliente abituale
 //   riprende il tavolo dell'ultima volta se è libero, basta e non spreca più di 2 posti.
 
-import { ID_SALA_PRINCIPALE, ID_SALA_SOTTERRANEA } from '../data/datiIniziali';
+import { ID_SALA_PRINCIPALE, ID_SALA_SOTTERRANEA, TAVOLI_DA_TENERE_LIBERI } from '../data/datiIniziali';
 import type { ColoreSedia, Id, Prenotazione, Sala, Tavolo, Unione } from '../data/tipi';
 import { minutiSerata } from './date';
 import { inFila, vicini } from './piantina';
@@ -242,6 +243,8 @@ function candidateSala(sala: Sala, rangoSala: number, r: RichiestaAssegnazione, 
         posti.max - r.persone,
         divideDoppio ? 1 : 0,
         coloriSedie(usati).size > 1 ? 1 : 0,
+        // Il 10 si unisce solo se le altre unioni non bastano: resta libero per chi arriva (2026-12-05).
+        ids.length > 1 && ids.some((id) => TAVOLI_DA_TENERE_LIBERI.includes(id)) ? 1 : 0,
         RANGO_TIPO[tipo],
         ids.length,
         distanza,
@@ -261,7 +264,7 @@ function candidateSala(sala: Sala, rangoSala: number, r: RichiestaAssegnazione, 
       posti: { ideali: r.persone, max: r.persone },
       usaPostiMassimi: false,
       divideDoppio: false,
-      chiave: [0, rangoSala, 0, 0, 0, 0, 0, RANGO_TIPO.sala, 0, 0, 0, 0],
+      chiave: [0, rangoSala, 0, 0, 0, 0, 0, 0, RANGO_TIPO.sala, 0, 0, 0, 0],
     });
     return out;
   }

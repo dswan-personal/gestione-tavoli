@@ -149,8 +149,16 @@ describe('suggerimento', () => {
     expect(primo(richiesta(5))?.nome).toBe('5');
   });
 
-  it('6 persone: prima i tavoli da 6 (7 e 6), poi l\'unione frequente 10 + 9', () => {
-    expect(nomi(richiesta(6)).slice(0, 3)).toEqual(['7', '6', '10 + 9']);
+  it('6 persone: prima i tavoli da 6 (7 e 6), poi 9 + 8; il 10 + 9 solo dopo', () => {
+    const ns = nomi(richiesta(6));
+    expect(ns.slice(0, 3)).toEqual(['7', '6', '9 + 8']);
+    expect(ns).toContain('10 + 9');
+  });
+
+  it('4 persone con i doppi occupati: 9 + 8, il 10 resta libero', () => {
+    expect(primo(richiesta(4, { prenotazioni: tuttiOccupatiTranne('10', '9', '8') }))?.nome).toBe('9 + 8');
+    // Se il 9 + 8 non c'è, il 10 + 9 va bene.
+    expect(primo(richiesta(4, { prenotazioni: tuttiOccupatiTranne('10', '9') }))?.nome).toBe('10 + 9');
   });
 
   it('i doppi a muro non si dividono mai', () => {
@@ -307,11 +315,11 @@ describe('seggioloni e colore delle sedie', () => {
       const t = TAVOLI_INIZIALI.find((x) => x.nome === nome)!;
       return { ...t, sedute: t.sedute.map((x) => ({ ...x, colore })) };
     };
-    // 10 verde, 9 e 8 neri: senza la regola vincerebbe 10+9 (viene prima nell'ordine dei camerieri).
-    const tavoli = [copia('10', 'verde'), copia('9', 'nera'), copia('8', 'nera')];
-    expect(nomi(richiesta(5, { tavoli, unioni: [] }))[0]).toBe('9 + 8');
-    const tuttiNeri = [copia('10', 'nera'), copia('9', 'nera'), copia('8', 'nera')];
-    expect(nomi(richiesta(5, { tavoli: tuttiNeri, unioni: [] }))[0]).toBe('10 + 9');
+    // 9 verde, 8 e 7 neri: senza la regola vincerebbe 9 + 8 (viene prima nell'ordine dei camerieri).
+    const tavoli = [copia('9', 'verde'), copia('8', 'nera'), copia('7', 'nera')];
+    expect(nomi(richiesta(5, { tavoli, unioni: [] }))[0]).toBe('8 + 7');
+    const tuttiNeri = [copia('9', 'nera'), copia('8', 'nera'), copia('7', 'nera')];
+    expect(nomi(richiesta(5, { tavoli: tuttiNeri, unioni: [] }))[0]).toBe('9 + 8');
   });
 });
 

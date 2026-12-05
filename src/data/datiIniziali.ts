@@ -146,6 +146,11 @@ export const idTavolo = (nome: string) => `t-${nome}`;
 export const TAVOLI_UNIBILI_INIZIALI: readonly string[] = ['10', '9', '8', '7', '7b', '6', '6b'].map(idTavolo);
 
 /** Unioni che il suggerimento può dividere: solo quelle dei tavoli centrali. */
+/**
+ * Tavoli da tenere liberi da soli: nelle unioni si usano solo se le altre non bastano (il 10 resta per chi arriva
+ * senza prenotare; per 4 persone meglio 9 + 8 che 10 + 9, decisione del titolare 2026-12-05).
+ */
+export const TAVOLI_DA_TENERE_LIBERI: readonly string[] = [idTavolo('10')];
 export const UNIONI_DIVISIBILI_INIZIALI: readonly string[] = ['u-6', 'u-7', 'u-10-9'];
 
 /**

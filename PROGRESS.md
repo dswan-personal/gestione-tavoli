@@ -451,8 +451,9 @@ Decisioni dell'utente:
 - I posti massimi (stringersi, es. 5 al tavolo 4) solo se non c'è altro in nessuna sala: nella chiave di
   confronto "posti massimi" viene prima della sala.
 - Prova con il sabato di prova: giù Bianchi 10, Caruso 8, Gallo 7, Barbieri 6, Ferrara 6; sopra nessuno stretto.
-- Da chiedere: per un gruppo da 4 sopra l'app unisce 10 + 9 (unione frequente); il titolare nel suo esempio ha
-  unito 9 + 8 lasciando libero il 10. Capire se il 10 va tenuto libero di preferenza.
+- Deciso dal titolare (2026-12-05): il 10 si tiene libero. Nelle unioni il 10 entra solo se le altre non bastano
+  (`TAVOLI_DA_TENERE_LIBERI` in `datiIniziali.ts`): per 4 persone 9 + 8, il 10 + 9 solo come ripiego. Il 10 da
+  solo si usa normalmente (sabato: De Santis 2 + 1 al 10, Lombardi 4 al 9 + 8).
 
 ## Sedie una per persona, seggioloni e ordine delle sale (2026-12-05, regole del titolare)
 
