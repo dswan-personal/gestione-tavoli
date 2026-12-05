@@ -28,6 +28,9 @@ export interface SediaDisegnata {
   tavoloId: Id;
 }
 
+/** Cosa c'è a un posto di un tavolo: una sedia di un tipo, una sedia senza colore (non si conta) o il seggiolone. */
+export type PostoAlTavolo = TipoSedia | 'senza-colore' | 'seggiolone' | 'da-prendere';
+
 /** Dove sta un seggiolone di un gruppo: al posto di una sedia. */
 export interface PostoSeggiolone {
   x: number;
@@ -52,8 +55,11 @@ export interface Apparecchiatura {
   sedieGruppi: SediaDisegnata[];
   /** Seggioloni dei gruppi, al posto di una sedia. */
   seggioloniGruppi: PostoSeggiolone[];
-  /** Tavoli singoli o doppi: quante delle loro sedie lasciano il posto a un seggiolone (le ultime). */
-  seggioloniAlTavolo: Map<Id, number>;
+  /**
+   * Tavoli occupati singoli o doppi: cosa c'è a ogni sedia, nell'ordine in cui le disegna la piantina (le fisse e le
+   * aggiuntive in uso, nell'ordine delle sedute): il tipo di sedia, oppure il seggiolone al suo posto.
+   */
+  sedieAlTavolo: Map<Id, PostoAlTavolo[]>;
   /** Sedie non usate ai tavoli, per zona e tipo. */
   fuori: Record<Zona, ConteggioSedie>;
   mancanti: Mancanza[];
@@ -146,7 +152,7 @@ export function apparecchia(r: RichiestaApparecchiatura): Apparecchiatura {
   const tavoliInGruppo = new Set<Id>();
   const sedieGruppi: SediaDisegnata[] = [];
   const seggioloniGruppi: PostoSeggiolone[] = [];
-  const seggioloniAlTavolo = new Map<Id, number>();
+  const sedieAlTavolo = new Map<Id, PostoAlTavolo[]>();
   const aggiuntiveUsate = new Map<Id, number>();
   const tavoliDi = (p: Prenotazione) => p.tavoliIds.map((id) => perId.get(id)).filter((t): t is Tavolo => t !== undefined);
 
@@ -209,28 +215,62 @@ export function apparecchia(r: RichiestaApparecchiatura): Apparecchiatura {
   }
 
   // Tavoli singoli e doppi: le sedie aggiuntive servono solo se i posti (persone e seggioloni) sono più di quelli
-  // fissi. Il seggiolone prende il posto di una sedia, che va fuori.
+  // fissi. Per ogni tavolo si decide sedia per sedia, nello stesso ordine in cui le disegna la piantina, di che tipo
+  // è: così il disegno e il conteggio tornano sempre. Il seggiolone prende il posto delle ultime sedie (prima le
+  // aggiuntive, che allora non si prendono); una sedia fissa che lascia il posto va fuori, del suo tipo.
   for (const p of prenotazioni.values()) {
     const tavoli = tavoliDi(p);
     if (tavoli.length === 0 || tavoli.some((t) => tavoliInGruppo.has(t.id))) continue;
     const postiFissi = tavoli.reduce((n, t) => n + totale(sedieFisse(t)) + postiDivanetto(t), 0);
     let mancano = p.persone + (p.seggioloni ?? 0) - postiFissi;
+    const posti = new Map<Id, PostoAlTavolo[]>();
     for (const t of tavoli) {
-      if (mancano <= 0) break;
-      const aggiuntive = t.sedute.filter((s) => s.aggiuntiva && tipoSedia(s));
-      const quante = Math.min(mancano, aggiuntive.reduce((n, s) => n + s.quantita, 0));
-      if (quante <= 0) continue;
+      const aggiuntiveTavolo = t.sedute.filter((x) => x.tipo === 'sedia' && x.aggiuntiva).reduce((n, x) => n + x.quantita, 0);
+      const quante = Math.max(0, Math.min(mancano, aggiuntiveTavolo));
       mancano -= quante;
-      const tipo = tipoSedia(aggiuntive[0]!)!;
-      aggiuntiveUsate.set(t.id, quante);
-      richieste.push({ zona: r.zonaDi(t.salaId), preferenze: [tipo, ...TIPI_SEDIA.filter((k) => k !== tipo)], quante, chi: p.nome, assegna: () => {} });
+      if (quante > 0) aggiuntiveUsate.set(t.id, quante);
+      let aggiunte = 0;
+      const lista: PostoAlTavolo[] = [];
+      for (const x of t.sedute) {
+        if (x.tipo !== 'sedia') continue;
+        for (let k = 0; k < x.quantita; k++) {
+          if (!x.aggiuntiva) lista.push(tipoSedia(x) ?? 'senza-colore');
+          else if (aggiunte < quante) {
+            lista.push('da-prendere');
+            aggiunte++;
+          }
+        }
+      }
+      posti.set(t.id, lista);
     }
-    const seggioloni = p.seggioloni ?? 0;
-    const conSedie = [...tavoli].reverse().find((t) => totale(sedieFisse(t)) > 0);
-    if (seggioloni > 0 && conSedie) {
-      seggioloniAlTavolo.set(conSedie.id, seggioloni);
-      const tipo = perPreferenza(sedieFisse(conSedie))[0]!;
-      fuori[r.zonaDi(conSedie.salaId)][tipo] += seggioloni;
+    // Seggioloni sulle ultime sedie, dall'ultimo tavolo.
+    let seggioloni = p.seggioloni ?? 0;
+    for (const t of [...tavoli].reverse()) {
+      const lista = posti.get(t.id)!;
+      for (let k = lista.length - 1; k >= 0 && seggioloni > 0; k--) {
+        const prima = lista[k]!;
+        lista[k] = 'seggiolone';
+        seggioloni--;
+        if (prima !== 'da-prendere' && prima !== 'senza-colore' && prima !== 'seggiolone') fuori[r.zonaDi(t.salaId)][prima]++;
+      }
+    }
+    // Le sedie aggiuntive ancora da prendere, del tipo configurato se c'è fuori.
+    for (const t of tavoli) {
+      const lista = posti.get(t.id)!;
+      sedieAlTavolo.set(t.id, lista);
+      const vuoti = lista.flatMap((x, k) => (x === 'da-prendere' ? [k] : []));
+      if (vuoti.length === 0) continue;
+      const configurata = t.sedute.find((x) => x.tipo === 'sedia' && x.aggiuntiva);
+      const tipo = (configurata && tipoSedia(configurata)) ?? perPreferenza(sedieFisse(t))[0]!;
+      const preferenze = [tipo, ...TIPI_SEDIA.filter((k) => k !== tipo)];
+      richieste.push({
+        zona: r.zonaDi(t.salaId),
+        preferenze,
+        quante: vuoti.length,
+        chi: p.nome,
+        // Se non bastano, si disegnano comunque (del tipo preferito) e l'avviso dice quante mancano.
+        assegna: (presi) => vuoti.forEach((k, n) => (lista[k] = presi[n] ?? tipo)),
+      });
     }
   }
 
@@ -259,5 +299,5 @@ export function apparecchia(r: RichiestaApparecchiatura): Apparecchiatura {
     q.assegna(presi);
   }
 
-  return { aggiuntiveUsate, tavoliInGruppo, sedieGruppi, seggioloniGruppi, seggioloniAlTavolo, fuori, mancanti: [...mancanti.values()] };
+  return { aggiuntiveUsate, tavoliInGruppo, sedieGruppi, seggioloniGruppi, sedieAlTavolo, fuori, mancanti: [...mancanti.values()] };
 }

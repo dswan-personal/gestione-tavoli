@@ -748,9 +748,16 @@ function sedieDaDisegnare(t: Tavolo, a: Apparecchiatura | undefined): Sedia[] {
     usate--;
     return [{ ...s, aggiuntiva: false }];
   });
-  // Il seggiolone prende il posto delle ultime sedie (quelle aggiuntive, se ci sono).
-  const seggioloni = Math.min(out.length, a.seggioloniAlTavolo.get(t.id) ?? 0);
-  return out.map((s, i) => (i >= out.length - seggioloni ? { ...s, seggiolone: true } : s));
+  // Ai tavoli occupati il tipo di ogni sedia (o il seggiolone al suo posto) lo decide l'apparecchiatura: così
+  // quello che si vede è quello che si conta.
+  const posti = a.sedieAlTavolo.get(t.id);
+  if (!posti) return out;
+  return out.map((s, i) => {
+    const q = posti[i];
+    if (q === 'seggiolone') return { ...s, seggiolone: true };
+    if (q === 'nera' || q === 'verde' || q === 'verde-senza') return { ...s, colore: COLORE_TIPO[q], braccioli: q !== 'verde-senza' };
+    return s;
+  });
 }
 
 const COLORE_TIPO: Record<TipoSedia, ColoreSedia> = { nera: 'nera', verde: 'verde', 'verde-senza': 'verde' };

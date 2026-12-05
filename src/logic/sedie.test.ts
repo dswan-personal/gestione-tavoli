@@ -127,13 +127,14 @@ describe('sedie della serata', () => {
     expect(fuoriSopra(a)).toBe(2 + 3);
     // 5 + 1 al 6 + 6b: le 6 sedie tornano, il seggiolone ne sostituisce una che va fuori.
     const sei = apparecchia(richiesta([pren(['t-6', 't-6b'], 5, { seggioloni: 1 })]));
-    expect(sei.seggioloniAlTavolo.size).toBe(1);
+    expect([...sei.sedieAlTavolo.values()].flat().filter((x) => x === 'seggiolone')).toHaveLength(1);
     expect(fuoriSopra(sei)).toBe(2 + 1);
     // 2 + 1 all'8: 2 sedie e il seggiolone a capotavola, niente aggiuntiva da fuori.
     const piccola = pren(['t-8'], 2, { seggioloni: 1 });
     const b = apparecchia(richiesta([piccola]));
     expect(b.aggiuntiveUsate.get('t-8')).toBe(1);
-    expect(b.seggioloniAlTavolo.get('t-8')).toBe(1);
+    // Il seggiolone va al posto dell'aggiuntiva (l'ultima): nessuna sedia presa da fuori.
+    expect(b.sedieAlTavolo.get('t-8')).toEqual(['nera', 'nera', 'seggiolone']);
     expect(fuoriSopra(b)).toBe(2);
     // In un gruppo: 7 persone e un seggiolone su 10 + 9 + 8: 7 sedie e il seggiolone a capotavola.
     const grande = pren(['t-10', 't-9', 't-8'], 7, { seggioloni: 1 });
@@ -141,6 +142,20 @@ describe('sedie della serata', () => {
     expect(c.sedieGruppi).toHaveLength(7);
     expect(c.seggioloniGruppi).toHaveLength(1);
     expect(['nord', 'sud']).toContain(c.seggioloniGruppi[0]!.lato);
+  });
+
+  it('il seggiolone al tavolo a muro: va fuori proprio la sedia che lascia il posto', () => {
+    // Al tavolo 1 una verde con i braccioli e, per ultima, una verde senza: il seggiolone prende quella senza.
+    const a = apparecchia(richiesta([pren(['t-1'], 2, { seggioloni: 1 })]));
+    expect(a.sedieAlTavolo.get('t-1')).toEqual(['verde', 'seggiolone']);
+    expect(a.fuori.sopra).toEqual({ nera: 0, verde: 0, 'verde-senza': 3 });
+  });
+
+  it('la sedia aggiuntiva si disegna del tipo che si è preso davvero', () => {
+    // Nere fuori non ce ne sono: per il terzo all'8 si porta una verde senza braccioli, e così si disegna.
+    const a = apparecchia(richiesta([pren(['t-8'], 3)]));
+    expect(a.sedieAlTavolo.get('t-8')).toEqual(['nera', 'nera', 'verde-senza']);
+    expect(a.fuori.sopra['verde-senza']).toBe(1);
   });
 
   it('i posti attorno a 3 tavoli in colonna: prima i lati, poi i capotavola', () => {

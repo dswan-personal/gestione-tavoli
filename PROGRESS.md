@@ -480,3 +480,13 @@ Decisioni dell'utente:
   aggiorna prenotazioni, unioni e disposizioni della serata, così restano sullo stesso tavolo vero. Solo se i tavoli
   hanno ancora i numeri 41–46. La migrazione 12 usa la fotografia `TAVOLI_TAVOLONI_V21` (comportamento invariato).
 - Nel messaggio del titolare "il 45 è il 44" compariva due volte: il secondo era il 43 (l'unico rimasto).
+
+## Conteggio delle sedie che avanzano (2026-12-05, segnalato dal titolare)
+
+- Bug: al tavolo 1 il seggiolone prendeva il posto della verde senza braccioli, ma tra quelle che avanzano finiva
+  una verde con braccioli (si contava "il tipo più presente" del tavolo). Lo stesso rischio per le aggiuntive: se
+  fuori mancava il tipo giusto se ne prendeva un altro, ma si disegnava quello configurato.
+- Ora `apparecchia` decide sedia per sedia, nell'ordine della piantina, cosa c'è a ogni posto (`sedieAlTavolo`): il
+  tipo preso davvero o il seggiolone. La piantina disegna esattamente quello, quindi disegno e conteggio tornano.
+- Controllo sul sabato di prova: sopra disegnate 19 nere su 21, 13 verdi con braccioli su 15, 10 senza su 13
+  (2 portate giù): avanzano 2 nere, 2 verdi con braccioli, 1 senza braccioli.
