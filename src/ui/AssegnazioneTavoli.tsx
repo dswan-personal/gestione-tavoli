@@ -8,7 +8,6 @@ import { getDati, type Id, type Prenotazione } from '../data';
 import {
   assegnaTutte,
   daAssegnare,
-  nomeCombinazione,
   occupaTavoli,
   postiCombinazione,
   postiRichiesti,
@@ -20,6 +19,7 @@ import { decorazioniPiantina, postoPrenotazione, testoPersone, type DatiGiorno }
 import { ContenitorePiantina, Legenda, Piantina, type StatoTavolo } from './Piantina';
 import { PulsanteConferma } from './PulsanteConferma';
 import { SchedeSale } from './SchedeSale';
+import { SedieFuori } from './SedieFuori';
 
 interface Props {
   dati: DatiGiorno;
@@ -329,7 +329,7 @@ export function AssegnazioneTavoli({ dati, onCambiato, onModifica }: Props) {
 
   return (
     <div class="layout-piantina assegnazione">
-      <div>
+      <div class="assegnazione__piantina">
         <SchedeSale sale={dati.sale} attiva={sala?.id ?? ''} onCambia={setSalaId} />
         <p class="suggerimento">
           {scelta
@@ -351,6 +351,8 @@ export function AssegnazioneTavoli({ dati, onCambiato, onModifica }: Props) {
                 note={note}
                 gruppi={decorazioni.gruppi}
                 seggioloni={decorazioni.seggioloni}
+                numeri={decorazioni.numeri}
+                apparecchiatura={decorazioni.apparecchiatura}
                 disabilitati={disabilitati}
                 trascinabili={trascinabili}
                 onTocca={toccaTavolo}
@@ -412,6 +414,8 @@ export function AssegnazioneTavoli({ dati, onCambiato, onModifica }: Props) {
           )}
         </div>
 
+        <SedieFuori apparecchiatura={decorazioni.apparecchiatura} titolo={serata.doppioTurno ? `Sedie fuori · ${turnoVisto}° turno` : 'Sedie fuori'} />
+
         {messaggio && (
           <p class={messaggio.tipo === 'ok' ? 'avviso-ok' : 'avviso-errore'} role={messaggio.tipo === 'ok' ? 'status' : 'alert'}>
             {messaggio.testo}
@@ -428,7 +432,7 @@ export function AssegnazioneTavoli({ dati, onCambiato, onModifica }: Props) {
             <p>
               {scelta.tavoliIds.length > 0 ? (
                 <>
-                  Tavolo <strong>{nomeCombinazione(scelta.tavoliIds, dati.tavoli, dati.unioni)}</strong>
+                  Tavolo <strong>{postoPrenotazione(scelta, dati)}</strong>
                 </>
               ) : (
                 (postoPrenotazione(scelta, dati) ?? 'Senza tavolo')

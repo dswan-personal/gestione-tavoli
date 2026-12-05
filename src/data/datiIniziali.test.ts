@@ -47,7 +47,7 @@ describe('dati iniziali della sala principale', () => {
     expect(t('16').sedute).toEqual([
       { tipo: 'divanetto', lato: 'ovest', quantita: 1 },
       { tipo: 'sedia', lato: 'est', quantita: 1, colore: 'verde' },
-      { tipo: 'sedia', lato: 'nord', quantita: 1, colore: 'verde' },
+      { tipo: 'sedia', lato: 'nord', quantita: 1, colore: 'verde', senzaBraccioli: true },
     ]);
     for (const n of ['1', '3', '11', '13', '14', '16']) {
       const sedie = t(n).sedute.filter((s) => s.tipo === 'sedia');
@@ -77,7 +77,11 @@ describe('dati iniziali della sala principale', () => {
     const conta = (l: typeof sedie) => l.reduce((n, s) => n + s.quantita, 0);
     expect(conta(sedie.filter((s) => !s.senzaBraccioli))).toBe(15);
     const senza = sedie.filter((s) => s.senzaBraccioli);
-    expect([...new Set(senza.map((s) => s.tavolo))].sort()).toEqual(['1', '11', '13', '14', '15', '3', '5', '6', '6b']);
+    expect([...new Set(senza.map((s) => s.tavolo))].sort()).toEqual(['1', '11', '13', '14', '16', '3', '5', '6', '6b']);
+    // Al 16 una sedia con i braccioli e una senza; al 15 la sedia ha i braccioli.
+    const del16 = sedie.filter((s) => s.tavolo === '16');
+    expect(del16.map((s) => Boolean(s.senzaBraccioli)).sort()).toEqual([false, true]);
+    expect(sedie.filter((s) => s.tavolo === '15').every((s) => !s.senzaBraccioli)).toBe(true);
     // Al 6 i capotavola hanno i braccioli, i lati lunghi no.
     expect(sedie.filter((s) => s.tavolo.startsWith('6') && !s.senzaBraccioli).map((s) => s.lato).sort()).toEqual(['nord', 'sud']);
   });

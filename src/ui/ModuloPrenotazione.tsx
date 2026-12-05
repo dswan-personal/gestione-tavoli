@@ -7,16 +7,18 @@ import type { NuovaPrenotazione } from '../data/repository';
 import {
   assegnaTutte,
   conflitti,
-  nomeCombinazione,
   postiCombinazione,
   postiRichiesti,
   seggioloniUsati,
 } from '../logic/assegnazioneTavoli';
-import { cercaClienti, clientiNoti, type ClienteNoto } from '../logic/clienti';
+import { cercaClienti, clientiNoti, segnalazioneTelefono, type ClienteNoto } from '../logic/clienti';
+import { TAG_PRENOTAZIONE, type TagPrenotazione } from '../data/tipi';
+import { Icona } from './Icone';
+import { ICONA_TAG, NOMI_TAG } from './giorno';
 import { isOra, turnoPerOra } from '../logic/date';
 import { LIMITI } from '../logic/validazione';
 import { messaggioErrore } from './errori';
-import { NOMI_STATO, testoPersone, titoloData, type DatiGiorno } from './giorno';
+import { NOMI_STATO, nomeTavoli, testoPersone, titoloData, type DatiGiorno } from './giorno';
 import { PulsanteConferma } from './PulsanteConferma';
 
 interface Props {
@@ -43,6 +45,10 @@ export function ModuloPrenotazione({ dati, iniziale, predefiniti, onChiudi, onSa
   const [stato, setStato] = useState<StatoPrenotazione>(iniziale?.stato ?? predefiniti?.stato ?? 'in_attesa');
   const [tavoliIds, setTavoliIds] = useState<Id[]>(iniziale?.tavoliIds ?? predefiniti?.tavoliIds ?? []);
   const [salaId, setSalaId] = useState<Id | undefined>(iniziale?.salaId);
+  const [tag, setTag] = useState<TagPrenotazione[]>(iniziale?.tag ?? []);
+  const [motivoBlocco, setMotivoBlocco] = useState(iniziale?.motivoBlocco ?? '');
+  /** Tutte le prenotazioni salvate: clienti già noti e numeri segnati "da non riprendere". */
+  const [storico, setStorico] = useState<Prenotazione[]>([]);
   const [clienti, setClienti] = useState<ClienteNoto[]>([]);
   /** I suggerimenti si nascondono dopo aver scelto un cliente, finché non si cambia il nome. */
   const [suggerimentiChiusi, setSuggerimentiChiusi] = useState(false);
@@ -55,15 +61,20 @@ export function ModuloPrenotazione({ dati, iniziale, predefiniti, onChiudi, onSa
   }, []);
 
   useEffect(() => {
-    if (iniziale) return;
     void (async () => {
       try {
-        setClienti(clientiNoti(await (await getDati()).getTuttePrenotazioni()));
+        const tutte = await (await getDati()).getTuttePrenotazioni();
+        setStorico(tutte);
+        if (!iniziale) setClienti(clientiNoti(tutte));
       } catch {
-        // Senza storico il modulo funziona lo stesso, solo senza suggerimenti.
+        // Senza storico il modulo funziona lo stesso, solo senza suggerimenti e senza avvisi.
       }
     })();
   }, [iniziale]);
+
+  // Il numero è stato segnato "da non riprendere" in un'altra prenotazione?
+  const segnalazione = segnalazioneTelefono(telefono, storico, iniziale?.id);
+  const cambiaTag = (t: TagPrenotazione) => setTag((attuali) => (attuali.includes(t) ? attuali.filter((x) => x !== t) : [...attuali, t]));
 
   const personeValide = Number.isInteger(persone) && persone >= 1 && persone <= LIMITI.persone;
   const turno = isOra(ora) ? turnoPerOra(ora, dati.serata) : 1;
@@ -137,6 +148,8 @@ export function ModuloPrenotazione({ dati, iniziale, predefiniti, onChiudi, onSa
       seggioloni,
       telefono,
       note,
+      tag,
+      motivoBlocco: tag.includes('da-non-riprendere') ? motivoBlocco : undefined,
       tavoliIds,
       salaId,
       turno,
@@ -150,7 +163,8 @@ export function ModuloPrenotazione({ dati, iniziale, predefiniti, onChiudi, onSa
           ...iniziale,
           ...campi,
           stato,
-          arrivatoAlle: stato === 'arrivato' ? (iniziale.arrivatoAlle ?? new Date().toISOString()) : undefined,
+          arrivatoAlle: stato === 'arrivato' || stato === 'andato_via' ? (iniziale.arrivatoAlle ?? new Date().toISOString()) : undefined,
+          andatoViaAlle: stato === 'andato_via' ? iniziale.andatoViaAlle : undefined,
         });
       } else {
         await d.creaPrenotazione(campi);
@@ -174,7 +188,7 @@ export function ModuloPrenotazione({ dati, iniziale, predefiniti, onChiudi, onSa
 
   const nomeTavolo =
     tavoliIds.length > 0
-      ? nomeCombinazione(tavoliIds, dati.tavoli, dati.unioni)
+      ? nomeTavoli(tavoliIds, dati, turno)
       : salaId
         ? `${dati.sale.find((s) => s.id === salaId)?.nome ?? 'Sala'} (tavolo da decidere)`
         : null;
@@ -350,6 +364,53 @@ export function ModuloPrenotazione({ dati, iniziale, predefiniti, onChiudi, onSa
               </label>
             )}
           </div>
+          {segnalazione && (
+            <div class="avviso-segnalato" role="alert">
+              <Icona nome="bloccato" dimensione={26} />
+              <div>
+                <strong>Da non riprendere</strong>
+                <p>
+                  Segnato {titoloData(segnalazione.data, true)} ({segnalazione.nome})
+                  {segnalazione.motivo ? `: ${segnalazione.motivo}` : ''}.
+                </p>
+                <small>Puoi comunque salvare la prenotazione o annullarla.</small>
+              </div>
+            </div>
+          )}
+
+          <fieldset class="tag-prenotazione">
+            <legend>Tag</legend>
+            <div class="tag-prenotazione__elenco">
+              {TAG_PRENOTAZIONE.map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  class={`chip${t === 'da-non-riprendere' ? ' chip--blocco' : ''}`}
+                  aria-pressed={tag.includes(t)}
+                  onClick={() => cambiaTag(t)}
+                >
+                  <Icona nome={ICONA_TAG[t]} dimensione={18} />
+                  {NOMI_TAG[t]}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          {tag.includes('da-non-riprendere') && (
+            <label class="campo">
+              <span>Motivo (breve, sui fatti)</span>
+              <input
+                maxLength={LIMITI.motivoBlocco}
+                value={motivoBlocco}
+                onInput={(e) => setMotivoBlocco(e.currentTarget.value)}
+              />
+              <span class="suggerimento">
+                {telefono.trim()
+                  ? `Il numero ${telefono.trim()} sarà riconosciuto nelle prossime prenotazioni.`
+                  : 'Scrivi anche il telefono: è dal numero che la volta dopo compare l\'avviso.'}
+              </span>
+            </label>
+          )}
+
           <label class="campo">
             <span>Note (facoltative)</span>
             <textarea rows={2} maxLength={LIMITI.note} value={note} onInput={(e) => setNote(e.currentTarget.value)} />

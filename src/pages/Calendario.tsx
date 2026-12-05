@@ -8,6 +8,7 @@ import {
   type RiassuntoGiorno,
 } from '../logic/calendario';
 import { dataLocale } from '../logic/date';
+import { Icona } from '../ui/Icone';
 
 const INTESTAZIONI = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'];
 
@@ -75,13 +76,13 @@ export function Calendario() {
         </div>
         <div class="azioni">
           <button type="button" aria-label="Mese precedente" onClick={() => sposta(-1)}>
-            ‹
+            <Icona nome="indietro" />
           </button>
           <button type="button" onClick={() => setMese({ anno: oggi.getFullYear(), mese: oggi.getMonth() + 1 })}>
             Oggi
           </button>
           <button type="button" aria-label="Mese successivo" onClick={() => sposta(1)}>
-            ›
+            <Icona nome="avanti" />
           </button>
         </div>
       </header>

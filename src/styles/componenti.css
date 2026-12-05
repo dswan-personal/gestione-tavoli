@@ -879,21 +879,152 @@ button.azione-testo {
 
 .layout-serata {
   display: grid;
-  grid-template-columns: minmax(300px, 420px) minmax(0, 1fr);
-  gap: var(--spazio-5);
+  grid-template-columns: minmax(260px, 360px) minmax(0, 1fr);
+  gap: var(--spazio-4);
   align-items: start;
 }
 
-@media (max-width: 1000px) {
+/*
+ * Su tablet e computer la Serata è alta quanto lo schermo: la lista scorre per conto suo e la piantina
+ * occupa tutto lo spazio che resta, sempre intera e ferma.
+ */
+.pagina-serata {
+  --altezza-nav-basso: 0px;
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - 2 * var(--spazio-5) - var(--altezza-nav-basso));
+}
+
+.pagina-serata .intestazione {
+  margin-bottom: var(--spazio-2);
+}
+
+.pagina-serata .layout-serata {
+  flex: 1;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.pagina-serata .colonna-liste {
+  height: 100%;
+  overflow-y: auto;
+  padding-right: var(--spazio-1);
+}
+
+.colonna-piantina-serata {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-2);
+}
+
+.colonna-piantina-serata .schede-sale,
+.colonna-piantina-serata .legenda {
+  margin: 0;
+  flex: none;
+}
+
+.colonna-piantina-serata .contenitore-piantina {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.colonna-piantina-serata .contenitore-piantina__area,
+.colonna-piantina-serata .contenitore-piantina__area[data-zoom='si'] {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+
+.colonna-piantina-serata .piantina {
+  height: 100%;
+}
+
+.colonna-piantina-serata .contenitore-piantina__area[data-zoom='si'] .piantina {
+  height: calc(100% * var(--zoom));
+}
+
+.colonna-piantina-serata .dettaglio-tavolo {
+  flex: none;
+  margin-top: 0;
+  max-height: 40%;
+  overflow-y: auto;
+}
+
+@media (max-width: 820px) and (orientation: portrait) {
+  .pagina-serata {
+    --altezza-nav-basso: calc(74px + env(safe-area-inset-bottom));
+    height: calc(100dvh - 2 * var(--spazio-4) - var(--altezza-nav-basso));
+  }
+}
+
+/* Sul telefono una colonna sola che scorre con la pagina. */
+@media (max-width: 700px) {
+  .pagina-serata {
+    height: auto;
+  }
   .layout-serata {
     grid-template-columns: 1fr;
   }
+  .pagina-serata .colonna-liste {
+    height: auto;
+    overflow: visible;
+  }
+  .colonna-piantina-serata {
+    height: auto;
+  }
+  .colonna-piantina-serata .contenitore-piantina {
+    display: block;
+  }
+  .colonna-piantina-serata .piantina {
+    height: max(60dvh, 320px);
+  }
+}
+
+/* Contatori della serata in una riga sottile */
+.contatori-serata {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spazio-1) var(--spazio-5);
+  margin-bottom: var(--spazio-3);
+  padding: var(--spazio-2) var(--spazio-4);
+  background: var(--superficie);
+  border: 1px solid var(--bordo);
+  border-radius: var(--raggio-piccolo);
+}
+
+.contatore-mini {
+  display: flex;
+  align-items: baseline;
+  gap: var(--spazio-2);
+}
+
+.contatore-mini__valore {
+  font-family: var(--font-numeri);
+  font-size: var(--testo-grande);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.contatore-mini__di {
+  font-size: var(--testo-piccolo);
+  color: var(--testo-secondario);
+}
+
+.contatore-mini__etichetta {
+  font-size: var(--testo-mini);
+  font-weight: 500;
+  letter-spacing: var(--spaziatura-etichette);
+  text-transform: uppercase;
+  color: var(--testo-secondario);
 }
 
 .colonna-liste {
   display: flex;
   flex-direction: column;
-  gap: var(--spazio-5);
+  gap: var(--spazio-4);
 }
 
 .titolo-sezione {
@@ -930,11 +1061,9 @@ button.azione-testo {
   background: var(--superficie);
   border: 1px solid var(--bordo);
   border-left: 4px solid var(--attenzione);
-  border-radius: var(--raggio);
-  padding: var(--spazio-3) var(--spazio-4);
+  border-radius: var(--raggio-piccolo);
   display: flex;
   flex-direction: column;
-  gap: var(--spazio-2);
 }
 
 .scheda-prenotazione--arrivato {
@@ -952,10 +1081,45 @@ button.azione-testo {
   border-left-width: 6px;
 }
 
+/* Riga sottile: orario, nome, tavolo. Tutta toccabile per aprire la scheda. */
 .scheda-prenotazione__testa {
   display: flex;
   align-items: center;
   gap: var(--spazio-3);
+  width: 100%;
+  min-height: var(--tocco-minimo);
+  padding: var(--spazio-1) var(--spazio-3);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+}
+
+.scheda-prenotazione__testa .voce-prenotazione__ora,
+.scheda-prenotazione__testa .voce-prenotazione__tavolo {
+  font-size: var(--testo);
+}
+
+.scheda-prenotazione__nome {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scheda-prenotazione--aperta {
+  border-color: var(--bordo-forte);
+}
+
+.scheda-prenotazione__corpo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-2);
+  padding: 0 var(--spazio-3) var(--spazio-3);
 }
 
 .scheda-prenotazione__note {
@@ -1167,4 +1331,676 @@ button.azione-testo {
 .scheda-ripristino h2,
 .scheda-ripristino p {
   margin: 0;
+}
+
+/* Clienti andati via: il tavolo è libero, la prenotazione resta nella storia della serata */
+.distintivo--andato_via {
+  color: var(--testo-secondario);
+  border-color: var(--bordo-forte);
+}
+
+.scheda-prenotazione--andato_via,
+.voce-prenotazione--andato_via {
+  opacity: 0.6;
+}
+
+/* ---- "Modifica sale" della serata: piantina a tutto schermo ---- */
+
+.sale-serata {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-2);
+  padding: var(--spazio-3) var(--spazio-4) calc(var(--spazio-3) + env(safe-area-inset-bottom));
+  background: var(--sfondo);
+}
+
+.sale-serata__testa {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--spazio-2) var(--spazio-5);
+}
+
+.sale-serata__testa h1 {
+  margin: 0;
+  font-size: var(--testo-grande);
+  font-weight: 500;
+}
+
+.sale-serata__testa > div:first-child {
+  margin-right: auto;
+}
+
+.sale-serata__modi {
+  margin: 0;
+}
+
+.sale-serata__corpo {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.sale-serata__corpo > .schede-sale {
+  flex: none;
+  margin-bottom: var(--spazio-2);
+}
+
+/* Piantina e pannello riempiono lo schermo; il pannello scorre per conto suo. */
+.sale-serata .layout-piantina {
+  flex: 1;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.sale-serata .pannello {
+  position: static;
+  height: 100%;
+  overflow-y: auto;
+}
+
+.sale-serata .editor-piantina__piantina,
+.sale-serata .assegnazione__piantina {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-2);
+}
+
+.sale-serata .editor-piantina__piantina > *,
+.sale-serata .assegnazione__piantina > * {
+  margin: 0;
+  flex: none;
+}
+
+.sale-serata .contenitore-piantina {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.sale-serata .contenitore-piantina__area,
+.sale-serata .contenitore-piantina__area[data-zoom='si'] {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+
+.sale-serata .piantina {
+  height: 100%;
+}
+
+.sale-serata .contenitore-piantina__area[data-zoom='si'] .piantina {
+  height: calc(100% * var(--zoom));
+}
+
+@media (max-width: 1000px) {
+  .sale-serata {
+    overflow-y: auto;
+  }
+  .sale-serata .layout-piantina {
+    flex: none;
+    grid-template-rows: auto;
+  }
+  .sale-serata .editor-piantina__piantina,
+  .sale-serata .assegnazione__piantina,
+  .sale-serata .pannello {
+    height: auto;
+  }
+  .sale-serata .piantina {
+    height: max(60dvh, 320px);
+  }
+}
+
+/* I tavoli scivolano al loro posto (es. quando si uniscono); mentre si trascinano seguono il dito. */
+.piantina__tavolo {
+  transition: transform 450ms ease;
+}
+
+.piantina--trascina .piantina__tavolo {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .piantina__tavolo {
+    transition: none;
+  }
+}
+
+
+/* Sedie fuori (Modifica sale e vista Tavoli) */
+.sedie-fuori {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-2);
+}
+
+.sedie-fuori .titolo-sezione {
+  margin: 0;
+}
+
+.sedie-fuori__elenco {
+  margin: 0;
+  display: grid;
+  gap: var(--spazio-1);
+  font-size: var(--testo-piccolo);
+}
+
+.sedie-fuori__elenco div {
+  display: flex;
+  gap: var(--spazio-2);
+}
+
+.sedie-fuori__elenco dt {
+  color: var(--testo-secondario);
+  min-width: 7.5em;
+}
+
+.sedie-fuori__elenco dd {
+  margin: 0;
+}
+
+.sedie-fuori .avviso-errore {
+  margin: 0;
+  font-size: var(--testo-piccolo);
+}
+
+/* Piantina girata in orizzontale: le scritte e le icone si raddrizzano (girano di 90° su sé stesse). */
+.piantina--orizzontale .piantina__etichetta,
+.piantina--orizzontale .piantina__etichetta-doppio,
+.piantina--orizzontale .piantina__unione--nome,
+.piantina--orizzontale .piantina__testo-raddrizza,
+.piantina--orizzontale .piantina__seggiolone-icona {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: rotate(90deg);
+}
+
+/* Piantina a schermo intero (pulsante ⤢): copre tutto, la piantina riempie lo schermo. */
+.contenitore-piantina--schermo-intero {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  border-radius: 0;
+  border: 0;
+  padding: var(--spazio-3);
+  padding-bottom: calc(var(--spazio-3) + env(safe-area-inset-bottom));
+  background: var(--sfondo);
+}
+
+.contenitore-piantina--schermo-intero .contenitore-piantina__zoom {
+  top: var(--spazio-4);
+  right: var(--spazio-4);
+}
+
+.contenitore-piantina--schermo-intero .contenitore-piantina__area,
+.contenitore-piantina--schermo-intero .contenitore-piantina__area[data-zoom='si'] {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+
+.contenitore-piantina--schermo-intero .piantina {
+  height: 100%;
+}
+
+.contenitore-piantina--schermo-intero .contenitore-piantina__area[data-zoom='si'] .piantina {
+  height: calc(100% * var(--zoom));
+}
+
+.contenitore-piantina__zoom button.primario {
+  padding: 0 var(--spazio-4);
+  font-size: var(--testo);
+}
+
+/* Fuori dall'editor: nomi dei tavoli uniti e dei doppi grandi come quelli dei tavoli ingranditi. */
+.piantina--grande .piantina__etichetta-doppio .piantina__nome,
+.piantina--grande .piantina__unione--nome .piantina__nome {
+  font-size: 30px;
+}
+
+.piantina--grande .piantina__etichetta-doppio .piantina__nota,
+.piantina--grande .piantina__unione--nome .piantina__nota {
+  font-size: 17px;
+}
+
+/* Fuori dall'editor il numero del tavolo è più grande (poi cresce ancora con la scala dei tavoli). */
+.piantina--grande .piantina__etichetta .piantina__nome {
+  font-size: 30px;
+  font-weight: 500;
+}
+
+.piantina--grande .piantina__etichetta-doppio .piantina__nome,
+.piantina--grande .piantina__unione--nome .piantina__nome {
+  font-size: 37px;
+  font-weight: 500;
+}
+
+.piantina--grande .piantina__etichetta .piantina__nota {
+  font-size: 15px;
+}
+
+/* Linee guida delle file nell'editor: sottili e tenui; quella a cui il tavolo è agganciato si accende. */
+.piantina__guida {
+  stroke: var(--bordo-forte);
+  stroke-width: 2;
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.piantina__guida--attiva {
+  stroke: var(--accento);
+  opacity: 1;
+}
+
+/* ==== Design system "23 Pizzeria": tavoli, sedie, stati ==== */
+
+/* Tavoli: piano di rovere quando è apparecchiato (in attesa), salvia quando sono arrivati, corallo in ritardo.
+   Libero: piano neutro con il bordo di rovere. Ogni stato ha anche un nome nella legenda e nell'etichetta. */
+.tavolo--libero .piantina__piano {
+  fill: var(--tavolo-libero);
+  stroke: var(--rovere);
+  stroke-width: 2;
+}
+
+.piantina--modifica .tavolo--libero .piantina__piano {
+  fill: var(--tavolo);
+  stroke: var(--tavolo);
+}
+
+.tavolo--prenotato .piantina__piano {
+  fill: var(--tavolo);
+  stroke: var(--tavolo);
+  stroke-width: 2;
+}
+
+.tavolo--arrivato .piantina__piano {
+  fill: var(--successo);
+  stroke: var(--successo);
+  stroke-width: 2;
+}
+
+.tavolo--ritardo .piantina__piano {
+  fill: var(--pericolo-tenue);
+  stroke: var(--pericolo);
+  stroke-width: 4;
+}
+
+.tavolo--occupato .piantina__piano {
+  fill: var(--pericolo-tenue);
+  stroke: var(--pericolo);
+}
+
+.tavolo--proposto .piantina__piano {
+  fill: var(--accento-tenue);
+  stroke: var(--accento);
+  stroke-width: 2;
+  stroke-dasharray: none;
+}
+
+.tavolo--selezionato .piantina__piano {
+  fill: var(--accento-tenue);
+  stroke: var(--accento);
+  stroke-width: 5;
+}
+
+.tavolo--inattivo .piantina__piano {
+  fill: transparent;
+  stroke: var(--bordo-forte);
+  stroke-dasharray: none;
+  opacity: 0.5;
+}
+
+/* Numeri dei tavoli: Outfit; scuri sul legno, chiari sul salvia scuro del tema chiaro */
+.piantina .piantina__nome {
+  font-family: var(--font-display);
+  font-weight: 600;
+}
+
+.piantina .tavolo--prenotato .piantina__nome,
+.piantina .tavolo--prenotato .piantina__nota,
+.piantina--modifica .tavolo--libero .piantina__nome {
+  fill: var(--tavolo-testo);
+}
+
+.piantina .tavolo--arrivato .piantina__nome,
+.piantina .tavolo--arrivato .piantina__nota {
+  fill: var(--successo-testo);
+}
+
+.piantina .tavolo--ritardo .piantina__nome,
+.piantina .tavolo--ritardo .piantina__nota {
+  fill: var(--pericolo);
+}
+
+/* Sedie viste dall'alto (design system): seduta piena del colore della sedia, schienale ad arco */
+.piantina__seduta {
+  fill: var(--colore-sedia);
+  stroke: var(--bordo-sedia);
+  stroke-width: 1.4;
+}
+
+.piantina__schienale {
+  fill: none;
+  stroke: var(--bordo-sedia);
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+
+/* Sale: ognuna ha il suo colore (principale terracotta, tavoloni salvia, saletta petrolio) per scheda e bordo */
+.schede-sale__voce[data-sala='sala-principale'] {
+  --colore-sala: var(--sala-1);
+}
+
+.schede-sale__voce[data-sala='sala-sotterranea'] {
+  --colore-sala: var(--sala-2);
+}
+
+.schede-sale__voce[data-sala='saletta'] {
+  --colore-sala: var(--sala-3);
+}
+
+.schede-sale__voce[aria-selected='true'] {
+  border-bottom-color: var(--colore-sala, var(--accento));
+}
+
+.piantina[data-sala='sala-principale'] .piantina__pavimento {
+  stroke: var(--sala-1);
+}
+
+.piantina[data-sala='sala-sotterranea'] .piantina__pavimento {
+  stroke: var(--sala-2);
+}
+
+.piantina[data-sala='saletta'] .piantina__pavimento {
+  stroke: var(--sala-3);
+}
+
+.piantina__pavimento {
+  stroke-opacity: 0.55;
+}
+
+/* Legenda */
+.legenda__colore.tavolo--libero {
+  background: var(--tavolo-libero);
+  border-color: var(--rovere);
+}
+
+.legenda__colore.tavolo--prenotato {
+  background: var(--tavolo);
+  border-color: var(--tavolo);
+}
+
+.legenda__colore.tavolo--arrivato {
+  background: var(--successo);
+  border-color: var(--successo);
+}
+
+.legenda__colore.tavolo--ritardo {
+  background: var(--pericolo-tenue);
+  border: 3px solid var(--pericolo);
+}
+
+.legenda__colore.tavolo--proposto {
+  background: var(--accento-tenue);
+  border: 2px solid var(--accento);
+}
+
+.legenda__colore.tavolo--inattivo {
+  border: 2px solid var(--bordo-forte);
+  opacity: 0.5;
+}
+
+/* Schede della serata (design system): in attesa neutre, arrivati su salvia tenue con la spunta,
+   in ritardo su corallo tenue con l'orologio. Mai solo il colore: c'è sempre l'icona. */
+.scheda-prenotazione {
+  border: 1px solid var(--bordo);
+  border-radius: var(--raggio);
+}
+
+.scheda-prenotazione--arrivato {
+  background: var(--successo-tenue);
+  border-color: var(--successo-tenue);
+}
+
+.scheda-prenotazione--ritardo {
+  background: var(--pericolo-tenue);
+  border-color: var(--pericolo-tenue);
+  border-left-width: 1px;
+}
+
+.scheda-prenotazione--non_presentato,
+.scheda-prenotazione--cancellata {
+  border-color: var(--bordo);
+}
+
+.scheda-prenotazione--aperta {
+  border-color: var(--bordo-forte);
+}
+
+.scheda-prenotazione__stato {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spazio-1);
+  margin-left: var(--spazio-2);
+  font-size: var(--testo-piccolo);
+  font-weight: 600;
+  vertical-align: middle;
+}
+
+.scheda-prenotazione__stato--ritardo {
+  color: var(--pericolo);
+}
+
+.scheda-prenotazione__stato--arrivato {
+  color: var(--successo);
+}
+
+.scheda-prenotazione__testa .voce-prenotazione__ora {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.scheda-prenotazione__testa .voce-prenotazione__tavolo {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: var(--testo-grande);
+}
+
+/* ---- Animazione d'apertura B "L'evidenziatore" (design system) ---- */
+.apertura {
+  --apertura-riga: #2a302e;
+  --apertura-segno: #5e7d58;
+  --apertura-logo: var(--testo-primario);
+  --apertura-spunta: #a7c29d;
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  background: var(--sfondo);
+  cursor: pointer;
+  transition: opacity 450ms ease-in;
+}
+
+:root[data-tema='chiaro'] .apertura {
+  --apertura-riga: #dcd4c8;
+  --apertura-segno: #a7c29d;
+  --apertura-logo: #1d201f;
+  --apertura-spunta: #2e5246;
+}
+
+@media (prefers-color-scheme: light) {
+  :root[data-tema='sistema'] .apertura {
+    --apertura-riga: #dcd4c8;
+    --apertura-segno: #a7c29d;
+    --apertura-logo: #1d201f;
+    --apertura-spunta: #2e5246;
+  }
+}
+
+.apertura--uscita {
+  opacity: 0;
+}
+
+.apertura__scena {
+  width: min(92vw, 960px);
+  height: auto;
+}
+
+.apertura__riga {
+  stroke: var(--apertura-riga);
+  stroke-width: 1;
+}
+
+.apertura__segno {
+  fill: var(--apertura-segno);
+  opacity: 0.9;
+  transform-box: fill-box;
+  transform-origin: left center;
+  transform: scaleX(0);
+  animation: apertura-passa 0.75s 0.45s cubic-bezier(0.6, 0, 0.3, 1) forwards;
+}
+
+.apertura__scopri {
+  transform-box: fill-box;
+  transform-origin: left center;
+  transform: scaleX(0);
+  animation: apertura-passa 0.75s 0.6s cubic-bezier(0.6, 0, 0.3, 1) forwards;
+}
+
+.apertura__logo {
+  fill: var(--apertura-logo);
+}
+
+.apertura__spunta {
+  fill: none;
+  stroke: var(--apertura-spunta);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: apertura-disegna 0.45s 1.55s ease-out forwards;
+}
+
+.apertura__testo {
+  fill: var(--testo-secondario);
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 9px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  opacity: 0;
+  animation: apertura-compare 0.8s 1.9s ease-out forwards;
+}
+
+@keyframes apertura-passa {
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes apertura-disegna {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes apertura-compare {
+  to {
+    opacity: 1;
+  }
+}
+
+/* ---- Tag della prenotazione (design system) ---- */
+.tag-prenotazione {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.tag-prenotazione legend {
+  font-size: var(--testo-piccolo);
+  color: var(--testo-secondario);
+  margin-bottom: var(--spazio-1);
+}
+
+.tag-prenotazione__elenco {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spazio-2);
+}
+
+button.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spazio-2);
+  min-height: 40px;
+  padding: 0 var(--spazio-3);
+  border-radius: var(--raggio-arco);
+  border: 1px solid var(--bordo);
+  background: transparent;
+  font-size: var(--testo-piccolo);
+}
+
+button.chip[aria-pressed='true'] {
+  background: var(--successo-tenue);
+  border-color: var(--successo-tenue);
+  color: var(--successo);
+}
+
+button.chip--blocco[aria-pressed='true'] {
+  background: var(--pericolo-tenue);
+  border-color: var(--pericolo);
+  color: var(--pericolo);
+}
+
+.avviso-segnalato {
+  display: flex;
+  gap: var(--spazio-3);
+  align-items: flex-start;
+  background: var(--pericolo-tenue);
+  border-radius: var(--raggio);
+  padding: var(--spazio-3) var(--spazio-4);
+}
+
+.avviso-segnalato .icona {
+  color: var(--pericolo);
+  flex: none;
+}
+
+.avviso-segnalato strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: var(--testo-grande);
+  font-weight: 600;
+}
+
+.avviso-segnalato p {
+  margin: 0;
+}
+
+.avviso-segnalato small {
+  color: var(--testo-secondario);
+}
+
+/* Icone dei tag accanto al nome (liste della serata e delle prenotazioni) */
+.icone-tag {
+  display: inline-flex;
+  gap: 2px;
+  margin-left: var(--spazio-2);
+  vertical-align: middle;
+  color: var(--testo-secondario);
+}
+
+.icone-tag .icona--blocco {
+  color: var(--pericolo);
 }

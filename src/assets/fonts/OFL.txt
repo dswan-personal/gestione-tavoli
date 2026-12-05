@@ -1,4 +1,7 @@
-Copyright 2020 The Poppins Project Authors (https://github.com/itfoundry/Poppins)
+Inter: Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
+Outfit: Copyright 2021 The Outfit Project Authors (https://github.com/Outfitio/Outfit-Fonts)
+
+I due file (inter-latino.woff2, outfit-latino.woff2) sono il sottoinsieme latino distribuito da Google Fonts.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

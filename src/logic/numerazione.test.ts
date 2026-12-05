@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest';
+import { FILE_NUMERATE, TAVOLI_INIZIALI } from '../data/datiIniziali';
+import type { Prenotazione } from '../data/tipi';
+import { accostaTavoli } from './piantina';
+import { nomeConNumeri, numeriDelleFile } from './numerazione';
+
+let n = 0;
+const pren = (nomi: string[], over: Partial<Prenotazione> = {}): Prenotazione => ({
+  id: `p${n++}`,
+  data: '2026-12-05',
+  ora: '20:00',
+  nome: 'X',
+  persone: 2,
+  tavoliIds: nomi.map((x) => `t-${x}`),
+  turno: 1,
+  stato: 'in_attesa',
+  creataIl: '',
+  modificataIl: '',
+  ...over,
+});
+const numeri = (prenotazioni: Prenotazione[], tavoli = TAVOLI_INIZIALI) => {
+  const m = numeriDelleFile(tavoli, prenotazioni, FILE_NUMERATE);
+  return ['10', '9', '8', '7', '7b', '6', '6b'].map((x) => m.get(`t-${x}`));
+};
+
+describe('numeri della colonna centrale', () => {
+  it('senza unioni sono quelli di sempre: i doppi 7 e 6 contano uno', () => {
+    expect(numeri([])).toEqual(['10', '9', '8', '7', '7', '6', '6']);
+  });
+
+  it('10, 9 e 8 uniti per una prenotazione diventano il 10; il 7 diventa il 9 e il 6 l\'8', () => {
+    expect(numeri([pren(['10', '9', '8'])])).toEqual(['10', '10', '10', '9', '9', '8', '8']);
+  });
+
+  it('10 e 9 uniti: l\'8 diventa il 9', () => {
+    expect(numeri([pren(['10', '9'])])).toEqual(['10', '10', '9', '8', '8', '7', '7']);
+  });
+
+  it('contano anche i tavoli attaccati senza prenotazione (es. uniti per la serata)', () => {
+    const scelti = TAVOLI_INIZIALI.filter((t) => ['t-9', 't-8'].includes(t.id));
+    const sp = accostaTavoli(scelti);
+    const tavoli = TAVOLI_INIZIALI.map((t) => ({ ...t, ...sp.find((s) => s.id === t.id) }));
+    expect(numeri([], tavoli)).toEqual(['10', '9', '9', '8', '8', '7', '7']);
+  });
+
+  it('le prenotazioni cancellate o di chi è andato via non uniscono i tavoli', () => {
+    expect(numeri([pren(['10', '9'], { stato: 'cancellata' }), pren(['8', '7', '7b'], { stato: 'andato_via' })])).toEqual(
+      ['10', '9', '8', '7', '7', '6', '6'],
+    );
+  });
+
+  it('il nome di un gruppo è il suo numero, se i tavoli ne hanno uno solo', () => {
+    const m = numeriDelleFile(TAVOLI_INIZIALI, [pren(['10', '9', '8'])], FILE_NUMERATE);
+    expect(nomeConNumeri(['t-10', 't-9', 't-8'], m, '10 + 9 + 8')).toBe('10');
+    expect(nomeConNumeri(['t-7', 't-7b'], m, '7')).toBe('9');
+    expect(nomeConNumeri(['t-12'], m, '12')).toBe('12');
+  });
+});

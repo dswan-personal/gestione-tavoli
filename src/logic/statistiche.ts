@@ -1,6 +1,6 @@
 // Statistiche su un insieme di prenotazioni. Funzioni pure.
 
-import type { Prenotazione, Tavolo, Unione } from '../data/tipi';
+import { VENUTI, type Prenotazione, type Tavolo, type Unione } from '../data/tipi';
 import { nomeCombinazione } from './assegnazioneTavoli';
 import { minutiSerata } from './date';
 
@@ -59,7 +59,7 @@ function aggiungi(m: Map<string, Voce>, chiave: string, p: Prenotazione) {
 export function calcolaStatistiche(tutte: Prenotazione[], tavoli: Tavolo[], unioni: Unione[]): Statistiche {
   const valide = tutte.filter((p) => p.stato !== 'cancellata');
   const persone = valide.reduce((s, p) => s + p.persone, 0);
-  const arrivate = valide.filter((p) => p.stato === 'arrivato').length;
+  const arrivate = valide.filter((p) => VENUTI.includes(p.stato)).length;
   const nonPresentati = valide.filter((p) => p.stato === 'non_presentato').length;
   const concluse = arrivate + nonPresentati;
 

@@ -1,7 +1,7 @@
 // Clienti già noti, ricavati dalle prenotazioni passate. Non c'è un archivio clienti separato:
 // si usano solo i dati che le prenotazioni contengono già.
 
-import type { Id, Prenotazione } from '../data/tipi';
+import { VENUTI, type Id, type Prenotazione } from '../data/tipi';
 
 export interface ClienteNoto {
   chiave: string;
@@ -87,9 +87,35 @@ export function tavoliUltimaVolta(p: Prenotazione, storico: Prenotazione[]): Id[
         x.id !== p.id &&
         x.data < p.data &&
         x.tavoliIds.length > 0 &&
-        (x.stato === 'arrivato' || x.stato === 'in_attesa') &&
+        (VENUTI.includes(x.stato) || x.stato === 'in_attesa') &&
         chiaveCliente(x) === chiave,
     )
     .sort(piuRecente);
   return precedenti[0]?.tavoliIds ?? [];
+}
+
+export interface Segnalazione {
+  data: string;
+  nome: string;
+  motivo?: string;
+}
+
+/** Cifre di un numero di telefono, senza prefisso internazionale italiano. */
+function cifre(telefono: string | undefined): string {
+  const c = (telefono ?? '').replace(/\D/g, '');
+  return c.startsWith('0039') ? c.slice(4) : c.startsWith('39') && c.length > 10 ? c.slice(2) : c;
+}
+
+/**
+ * L'ultima volta che il numero è stato segnato "da non riprendere" (in un'altra prenotazione), se è successo.
+ * Servono almeno 6 cifre: numeri troppo corti non si confrontano.
+ */
+export function segnalazioneTelefono(telefono: string | undefined, storico: Prenotazione[], escludiId?: Id): Segnalazione | undefined {
+  const numero = cifre(telefono);
+  if (numero.length < 6) return undefined;
+  const segnate = storico
+    .filter((p) => p.id !== escludiId && p.tag?.includes('da-non-riprendere') && cifre(p.telefono) === numero)
+    .sort(piuRecente);
+  const p = segnate[0];
+  return p ? { data: p.data, nome: p.nome, ...(p.motivoBlocco ? { motivo: p.motivoBlocco } : {}) } : undefined;
 }

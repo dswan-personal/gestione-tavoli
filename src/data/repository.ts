@@ -16,7 +16,7 @@ import {
 import { IMPOSTAZIONI_INIZIALI, PIANTINE_STANDARD } from './datiIniziali';
 import { applicaMigrazioni } from './migrazioni';
 import { NOME_DATABASE, VERSIONE_SCHEMA, type SchemaDb } from './schema';
-import type { Id, Impostazioni, Prenotazione, Sala, Serata, Tavolo, Unione } from './tipi';
+import { VENUTI, type DisposizioneSerata, type Id, type Impostazioni, type Prenotazione, type Sala, type Serata, type Tavolo, type Unione } from './tipi';
 
 export class ErroreValidazione extends Error {
   constructor(public readonly errori: string[]) {
@@ -26,7 +26,7 @@ export class ErroreValidazione extends Error {
 }
 
 /** Campi che l'utente inserisce per una nuova prenotazione. */
-export type NuovaPrenotazione = Omit<Prenotazione, 'id' | 'stato' | 'creataIl' | 'modificataIl' | 'arrivatoAlle'> &
+export type NuovaPrenotazione = Omit<Prenotazione, 'id' | 'stato' | 'creataIl' | 'modificataIl' | 'arrivatoAlle' | 'andatoViaAlle'> &
   Partial<Pick<Prenotazione, 'stato'>>;
 
 export interface Dati {
@@ -68,6 +68,11 @@ export interface Dati {
   salvaSerata(s: Serata): Promise<void>;
   /** Riporta la serata ai turni predefiniti. */
   ripristinaSerata(data: string): Promise<void>;
+  /**
+   * Disposizione di una sala solo per la serata (`null` = torna alla piantina di sempre). Le prenotazioni di
+   * quella data che usano tavoli non più presenti tornano senza tavolo: restituisce i loro nomi.
+   */
+  salvaDisposizioneSerata(data: string, salaId: Id, disposizione: DisposizioneSerata | null): Promise<string[]>;
   /** Serate personalizzate tra due date incluse (per il calendario). */
   getSerateTra(da: string, a: string): Promise<Serata[]>;
 
@@ -104,9 +109,17 @@ function normalizzaPrenotazione(p: Prenotazione): Prenotazione {
   else delete out.telefono;
   if (note) out.note = note;
   else delete out.note;
-  if (out.stato !== 'arrivato') delete out.arrivatoAlle;
+  // Orario di arrivo solo per chi è venuto; orario in cui se ne sono andati solo per chi è andato via.
+  if (!VENUTI.includes(out.stato)) delete out.arrivatoAlle;
   else out.arrivatoAlle ??= new Date().toISOString();
+  if (out.stato !== 'andato_via') delete out.andatoViaAlle;
+  else out.andatoViaAlle ??= new Date().toISOString();
   if (out.tavoliIds.length > 0 || !out.salaId) delete out.salaId;
+  // Tag: niente elenco vuoto; il motivo solo per chi è da non riprendere.
+  if (!out.tag?.length) delete out.tag;
+  const motivo = out.motivoBlocco?.trim();
+  if (motivo && out.tag?.includes('da-non-riprendere')) out.motivoBlocco = motivo;
+  else delete out.motivoBlocco;
   return out;
 }
 
@@ -281,7 +294,42 @@ export async function creaDati(nome?: string): Promise<Dati> {
       await db.put('serate', s);
     },
     async ripristinaSerata(data) {
-      await db.delete('serate', data);
+      // I turni tornano quelli predefiniti; la disposizione delle sale di quella sera resta.
+      const salvata = await db.get('serate', data);
+      if (!salvata?.disposizioni) {
+        await db.delete('serate', data);
+        return;
+      }
+      const imp = await getImpostazioni();
+      await db.put('serate', { data, ...imp.turniPredefiniti, salaSottoAperta: false, disposizioni: salvata.disposizioni });
+    },
+    async salvaDisposizioneSerata(data, salaId, disposizione) {
+      const imp = await getImpostazioni();
+      const tx = db.transaction(['serate', 'tavoli', 'prenotazioni'], 'readwrite');
+      const serata = (await tx.objectStore('serate').get(data)) ?? { data, ...imp.turniPredefiniti, salaSottoAperta: false };
+      const disposizioni = { ...(serata.disposizioni ?? {}) };
+      if (disposizione) disposizioni[salaId] = disposizione;
+      else delete disposizioni[salaId];
+      const nuova: Serata = { ...serata, disposizioni };
+      if (Object.keys(disposizioni).length === 0) delete nuova.disposizioni;
+      verifica(erroriSerata(nuova));
+      // Tavoli che esistono quella sera: quelli di sempre delle sale non disposte, più quelli delle disposizioni.
+      const sempre = await tx.objectStore('tavoli').getAll();
+      const esistenti = new Set([
+        ...sempre.filter((t) => !nuova.disposizioni?.[t.salaId]).map((t) => t.id),
+        ...Object.values(nuova.disposizioni ?? {}).flatMap((d) => d.tavoli.map((t) => t.id)),
+      ]);
+      const tolte: string[] = [];
+      const indice = tx.objectStore('prenotazioni').index('data');
+      for (const p of await indice.getAll(data)) {
+        if (p.tavoliIds.length > 0 && !p.tavoliIds.every((id) => esistenti.has(id))) {
+          await tx.objectStore('prenotazioni').put({ ...p, tavoliIds: [], modificataIl: new Date().toISOString() });
+          tolte.push(p.nome);
+        }
+      }
+      await tx.objectStore('serate').put(nuova);
+      await tx.done;
+      return tolte;
     },
     async getSerateTra(da, a) {
       return db.getAll('serate', IDBKeyRange.bound(da, a));

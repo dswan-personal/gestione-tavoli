@@ -6,7 +6,9 @@ import { dataDaIndirizzo, dataLocale, isData, isOra, spostaGiorno } from '../log
 import { messaggioErrore } from '../ui/errori';
 import { caricaGiorno, NOMI_STATO, postoPrenotazione, testoPersone, titoloData, type DatiGiorno } from '../ui/giorno';
 import { AssegnazioneTavoli } from '../ui/AssegnazioneTavoli';
+import { IconeTag } from '../ui/IconeTag';
 import { ModuloPrenotazione } from '../ui/ModuloPrenotazione';
+import { Icona } from '../ui/Icone';
 
 type Modulo = { tipo: 'nuova' } | { tipo: 'modifica'; prenotazione: Prenotazione } | null;
 type Vista = 'elenco' | 'tavoli';
@@ -71,7 +73,7 @@ export function Prenotazioni() {
 
       <div class="barra-data">
         <button type="button" aria-label="Giorno precedente" onClick={() => setData(spostaGiorno(data, -1))}>
-          ‹
+          <Icona nome="indietro" />
         </button>
         <label class="barra-data__campo">
           <span class="barra-data__titolo">{titoloData(data)}</span>
@@ -86,7 +88,7 @@ export function Prenotazioni() {
           />
         </label>
         <button type="button" aria-label="Giorno successivo" onClick={() => setData(spostaGiorno(data, 1))}>
-          ›
+          <Icona nome="avanti" />
         </button>
         {data !== dataLocale() && (
           <button type="button" onClick={() => setData(dataLocale())}>
@@ -200,7 +202,10 @@ export function Prenotazioni() {
                     >
                       <span class="voce-prenotazione__ora">{p.ora}</span>
                       <span class="voce-prenotazione__corpo">
-                        <span class="voce-prenotazione__nome">{p.nome}</span>
+                        <span class="voce-prenotazione__nome">
+                          {p.nome}
+                          <IconeTag tag={p.tag} />
+                        </span>
                         <span class="sottotitolo">
                           {testoPersone(p)}
                           {p.note ? ` · ${p.note}` : ''}

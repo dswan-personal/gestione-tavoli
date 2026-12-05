@@ -1,95 +1,114 @@
-# Design system – Gestionale tavoli
+# Design system – 23 Pizzeria
 
-Regole grafiche dell'app, raccolte dalle indicazioni del titolare. Valgono per ogni pagina nuova e per ogni
-modifica alla grafica. I valori precisi stanno in `src/styles/variabili.css`: qui si spiega il perché.
+Regole grafiche dell'app. Valgono per ogni pagina nuova e per ogni modifica alla grafica.
+
+**Fonte:** il design system "23 Pizzeria" creato dal titolare con Claude Design (artefatti "23 Pizzeria",
+"23 Pizzeria — Nuove proposte", "23 Pizzeria — Icone", dicembre 2026). I valori precisi stanno in
+`src/styles/variabili.css` (token tradotti nei nomi dell'app), le icone in `src/ui/iconeDati.ts`, il marchio in
+`src/ui/logo.ts`. Qui si spiega il perché, insieme alle regole della piantina date a voce dal titolare.
 
 ## Principi
 
-- **Moderna ed elegante, come il locale.** La pizzeria ha uno stile curato: l'app deve sembrare uno strumento
-  di lavoro sobrio, non un gioco.
-- **Pochi colori.** Base neutra e un accento neutro (crema sul tema scuro, quasi nero sul chiaro). Il colore
-  si usa solo quando comunica qualcosa (stato di un tavolo, ritardo, errore), mai per decorare.
-- **Niente decorazioni inutili:** niente rettangoli colorati di riempimento, bagliori, ombre colorate,
-  sfumature, emoji, puntini decorativi.
-- **La piantina deve somigliare alla sala vera**, così i camerieri la riconoscono a colpo d'occhio.
-- **Si usa di sera, in fretta, su tablet e telefono:** testi leggibili e pulsanti grandi.
-
-## Riferimenti
-
-- **Foto della sala principale** (fonte principale): volte in mattoni, pareti crema, divanetti beige,
-  tavoli in rovere, sedie bistrot nere e verde salvia.
-- **Social della pizzeria:** sfondo nero, carattere Poppins, accento rosso mattone.
-- **Reference Dribbble "EMBER – Restaurant Service Dashboard":** da qui vengono la base scura e calda,
-  le etichette piccole in maiuscolo e i tavoli con lo stato indicato dal contorno. Il titolare la trova
-  "troppo a gioco": prenderne la struttura, non gli effetti.
+- **Si legge al volo.** In servizio lo schermo si guarda per un secondo: numeri dei tavoli grandi, stati chiari,
+  poco testo.
+- **Il tema scuro è quello principale** ("Serata"): la sera la sala è in penombra. Il chiaro ("Giorno") serve per
+  preparare le serate. Le installazioni nuove partono in scuro.
+- **Il colore ha un significato.** Terracotta = azione e selezione. Salvia = arrivato. Corallo = in ritardo o
+  problema. Rovere = tavoli e attesa. Mai come decorazione.
+- **Mai solo colore.** Ogni stato ha anche un'icona e un'etichetta: terracotta e corallo hanno toni vicini.
+- **Dita, non mouse.** Tutto ciò che si tocca è alto almeno 48 px.
+- **La piantina somiglia alla sala vera**, così i camerieri la riconoscono a colpo d'occhio.
+- **Niente decorazioni:** niente bagliori, ombre colorate, emoji, oggetti "per abbellire".
 
 ## Colori
 
-| Ruolo | Da dove viene | Uso |
-| --- | --- | --- |
-| Sfondo scuro `#141210` | nero dei social | tema scuro, per la sala la sera |
-| Sfondo chiaro `#f4efe8` | crema delle pareti | tema chiaro, di giorno |
-| Accento neutro: crema `#ece3d6` (scuro), quasi nero `#1e1a16` (chiaro) | crema delle pareti, bianco e nero dei social | azione principale, selezione, pagina attiva. Uno per schermata. |
-| Verde salvia | sedie verdi | tavolo con i clienti arrivati, conferme |
-| Rovere / ocra | tavoli in legno | tavolo libero (riempimento), tavolo prenotato (contorno) |
-| Rosso smorzato | — | errori, tavolo occupato nella scelta |
-| Beige | divanetti | divanetti nella piantina |
+| Ruolo | Scuro / Chiaro | Da dove viene | Uso |
+| --- | --- | --- | --- |
+| Sfondo, superfici | `#141716` · `#1C201F` · `#252A28` / `#F5F1EA` · `#FFFFFF` · `#ECE6DC` | pavimento antracite, intonaco avorio | sfondo, card, campi |
+| Testo | `#F3EEE7`, secondario `#A9A49C` / `#1D201F`, `#5C5852` | — | testo principale e secondario |
+| Terracotta | `#D9774E` / `#AE4F2B` | mattone delle volte | azione principale (una per schermata), selezione, focus |
+| Salvia | `#A7C29D` / `#4E6F48` | sedie e pareti verdi | ARRIVATO: riga su salvia tenue, spunta |
+| Corallo | `#EC7A66` / `#B83A28` | rosso del poster | IN RITARDO, conflitti, errori: sempre con icona |
+| Rovere | `#C9A272` / `#8A6534` | legno dei tavoli | piano dei tavoli, attesa, avvisi leggeri |
+| Bosco | `#2E5246` | piastrelle del bancone | identità (icona chiara) |
+| Petrolio | `#5FA3AB` / `#1F6670` | carta da parati | colore della saletta |
 
-- **Il rosso è solo per errori ed eliminazioni.** Il titolare ha bocciato il terracotta come colore principale:
-  era troppo simile al rosso degli errori e "Salva" sembrava un'azione pericolosa.
-- Gli stati usano un **fondo tenue + contorno colorato**, mai blocchi di colore pieno.
-- Testo secondario grigio caldo, mai grigio freddo.
-- Ogni colore deve funzionare in tutti e due i temi (scuro e chiaro). Se ne serve uno nuovo, va aggiunto
-  in `variabili.css` per entrambi.
+- **Sale:** principale = terracotta, sala tavoloni = salvia, saletta = petrolio. Colorano la scheda della sala
+  e il bordo della piantina.
+- La voce attiva del menu ha il **segno dell'evidenziatore** (salvia scuro `#5E7D58` / salvia `#A7C29D`)
+  sotto l'etichetta, come nell'animazione d'apertura.
+- Ogni colore funziona in tutti e due i temi: se ne serve uno nuovo, va in `variabili.css` per entrambi.
 
 ## Caratteri
 
-- **Poppins**, lo stesso dei social, salvato nel progetto (`src/assets/fonts`, licenza OFL) così funziona offline.
-- Pesi leggeri: 300 per i numeri grandi, 400 per il testo, 500 per i titoli e il testo in evidenza.
-  Niente grassetto pesante.
-- **Etichette** di sezioni e contatori: piccole, in MAIUSCOLO, con le lettere un po' spaziate.
-- Titoli di pagina sobri (400), non troppo grandi.
-- Numeri (orari, contatori, tavoli) con cifre a larghezza fissa dove si allineano.
+- **Outfit** per titoli, nomi delle sale, numeri dei tavoli, orari delle liste. **Inter** per il testo
+  dell'interfaccia. Salvati nel progetto (`src/assets/fonts`, licenza OFL), funzionano offline.
+- Scala: display 40, h1 28 (600), h2 22 (500), numero del tavolo 32 (600) · testo 16, piccolo 14, etichetta 13.
+- Orari e coperti con cifre tabulari, così le colonne restano allineate.
+
+## Spazi e forme
+
+- Griglia da 4 px. Raggi: 6 (chip, campi), 10 (bottoni, righe, tavoli), 16 (card e pannelli), pillola (chip
+  dei tag, con parsimonia).
+- Anello di focus terracotta, 2 px con 2 px di distacco.
+
+## Icone
+
+- Set unico disegnato per l'app: tratto 1,75 su griglia 24, angoli arrotondati come Outfit
+  (`src/ui/iconeDati.ts`, componente `Icona`). Serata = forno acceso, Banco pizza = pala, Menu fisso = piatto e
+  posate, sedute viste dall'alto.
+- Le icone di stato usano i colori del sistema: salvia per arrivato, corallo per il ritardo.
+
+## Apertura e icona dell'app
+
+- **Animazione d'apertura B "L'evidenziatore"** (circa 3 secondi, a ogni apertura): su una pagina d'agenda il
+  segno salvia passa e scopre il marchio "2Ɛ", poi la spunta. Chiara o scura come il tema. Un tocco la salta;
+  con "riduci movimento" del dispositivo non parte.
+- **Icona B:** segno salvia dietro il marchio, chiara su avorio o scura su antracite (`public/icona.svg`, segue il
+  dispositivo).
+- Il marchio viene dalle forme dell'artefatto (`src/ui/logo.ts`): non ridisegnarlo a mano.
 
 ## Componenti
 
-- **Contatori** (pagina Serata): etichetta sopra, numero grande e sottile sotto.
-- **Conferme:** mai le finestre del browser (`confirm()`), che alcuni browser bloccano senza mostrarle: si usa
-  `PulsanteConferma`, che fa comparire la domanda nella pagina.
-- **Pulsanti:** alti almeno 48 px. Un solo pulsante principale (accento neutro) per schermata, gli altri neutri.
-- **Schede e liste:** bordi sottili e angoli poco arrotondati (6–10 px). Niente ombre.
-- **Avvisi:** contorno e testo colorati su fondo tenue.
-- **Testi:** in italiano, brevi e concreti.
+- **Liste della serata compatte:** si usa su un tablet, non su un televisore. Ogni prenotazione è una riga
+  sottile (orario, nome con le icone dei tag, tavolo); toccandola si apre con persone, note e pulsanti.
+  In attesa: riga neutra. Arrivati: riga salvia tenue con la spunta. In ritardo: riga corallo tenue con
+  l'orologio e i minuti.
+- **Contatori della Serata:** una riga sottile; i contatori grandi restano nelle Statistiche.
+- **La Serata sta tutta nello schermo** del tablet: la lista scorre per conto suo, la piantina è sempre intera.
+- **Tag della prenotazione:** chip a pillola con icona (menu fisso, giro pizza, senza glutine, compleanno, da non
+  riprendere). Attivo: salvia tenue; "da non riprendere" in corallo. Avviso del numero segnato: riquadro corallo
+  tenue con icona, data e motivo; non blocca il salvataggio.
+- **Conferme:** mai `confirm()` del browser: `PulsanteConferma` fa comparire la domanda nella pagina.
+- **Viste a tutto schermo** (es. "Modifica sale"): intestazione sottile con titolo, modi e "Fine". Esc chiude.
+- **Testi:** italiano, diretto, da sala ("Arrivato", "In attesa", "Tav. 18 · 4 coperti"). Niente punti
+  esclamativi, niente emoji.
 
 ## Piantina
 
-- **Misure in centimetri**, il più possibile vicine alla sala vera. Le distanze sono ancora approssimative:
-  quando il titolare dà le misure vere, si aggiornano.
-- **Tutti i tavoli hanno la stessa misura** (70×70 cm): quelli centrali non devono sembrare più piccoli di
-  quelli a muro.
-- **Spazio tra i tavoli** come in sala: la piantina non deve sembrare affollata.
-- **Divanetti:** lungo i muri, interrotti solo dalle colonne; seduta beige e schienale contro il muro.
-  I tavoli a muro stanno un po' sopra il divanetto, come in sala. Nessun cuscino o rettangolo colorato.
-- **Colonne:** quelle dei due lati sono alla stessa altezza (per esempio quella del 16 è di fronte a quella del 5)
-  e sporgono dal muro fino a circa metà dei tavoli a muro.
-- **Forma della sala** come quella vera: la saletta ha le pareti dritte e il fondo ad arco (forma `arco`).
-- **Niente piante** né altri oggetti decorativi: il titolare le ha bocciate.
-- **Sedie:** sedie bistrot viste dall'alto (seduta tonda e schienale ad arco verso l'esterno), del loro colore
-  vero: nere ai tavoli 7, 8, 9, 10 e in saletta, verdi ai tavoli a muro e al 6. Le sedie con i braccioli hanno lo
-  schienale che scende lungo i fianchi, quelle senza braccioli solo un arco corto. Le sedie che si aggiungono solo
-  quando serve sono tratteggiate.
-- **I dati della sala vengono dal titolare** (numero e posizione di sedie, colonne, divanetti): se le foto non
-  bastano a capire un dettaglio, chiedere prima di disegnarlo.
-- **Tavoli uniti per una prenotazione** (es. 10 + 9 + 8 per 8 persone): si disegnano come un tavolo solo,
-  lungo quanto i tavoli uniti, con il nome della combinazione e della prenotazione. Altrimenti la piantina
-  non fa capire niente (richiesta del titolare).
-- **Seggiolone:** un'icona piccola e neutra (tondino con la seggiola) sull'angolo del tavolo dove c'è il bambino.
-- **Stato del tavolo:** si legge dal contorno e da un fondo tenue (vedi Colori). Il tavolo scelto ha il
-  contorno spesso del colore d'accento (crema / quasi nero).
+- **Misure in centimetri**, vicine alla sala vera. Tutti i tavoli della sala principale sono 70×70 cm.
+- **Tavoli:** piano di rovere quando è apparecchiato (in attesa), salvia quando sono arrivati, corallo tenue con
+  bordo corallo in ritardo, neutro con bordo di rovere quando è libero; il tavolo scelto ha il bordo terracotta
+  spesso. Nell'editor i tavoli sono tutti di rovere. Numeri in Outfit, scuri sul legno.
+- **I tavoli sono la cosa più importante:** nelle piantine della serata si disegnano più grandi del vero (fino al
+  25%), con numeri grandi. Nell'editor restano a grandezza vera.
+- **Niente si sovrappone mai:** l'ingrandimento si ferma prima che due gruppi si tocchino; nell'editor un tavolo
+  non si può lasciare sopra un altro.
+- **Sedie viste dall'alto** (design system): seduta squadrata del colore della sedia e schienale ad arco lontano
+  dal tavolo; con i braccioli lo schienale scende lungo i fianchi. Nere ai tavoli 7–10 e in saletta, verdi ai
+  tavoli a muro, al 6 e nella sala tavoloni. Le sedie "da aggiungere" nella serata compaiono solo se servono.
+- **Tavoli uniti:** si vedono come più tavoli attaccati (come il 5 + 5b); unendoli nell'editor si accostano da
+  soli con una transizione. Niente tratteggi, cornici o fondi. Dove due tavoli si toccano non ci sono sedie.
+- **Seggiolone:** icona del set nel tondino, sull'angolo del tavolo.
+- **Divanetti** lungo i muri tra le colonne; **colonne** dei due lati alla stessa altezza; **forma della sala**
+  come quella vera (la saletta ha il fondo ad arco); niente piante.
+- **Orientamento:** quando lo spazio è più largo che alto, le sale lunghe si mostrano in orizzontale; le scritte
+  restano dritte. Ogni piantina si apre a schermo intero.
+- **I dati della sala vengono dal titolare:** se le foto non bastano a capire un dettaglio, chiedere prima.
 
 ## Da evitare
 
-- Colori o oggetti aggiunti "per abbellire" (per esempio i cuscini colorati sui divanetti e le piante, già tolti).
-- Effetti da videogioco: bagliori, neon, animazioni vistose.
-- Più di un accento per schermata, più di 2–3 colori di stato visibili insieme.
+- Colori o oggetti aggiunti "per abbellire" (cuscini colorati, piante: già bocciati).
+- Effetti da videogioco: bagliori, neon, animazioni vistose (l'unica animazione lunga è quella d'apertura).
+- Un colore di stato senza icona o etichetta.
 - Testi grigi su grigio poco leggibili, pulsanti piccoli.

@@ -1,52 +1,50 @@
-// Icone disegnate a mano in SVG (nessuna libreria esterna, funzionano offline).
+// Icone dell'app, dal design system "23 Pizzeria" (forme in iconeDati.ts). Nessuna libreria esterna: funzionano offline.
 
-const base = {
-  viewBox: '0 0 24 24',
-  fill: 'none',
-  stroke: 'currentColor',
-  'stroke-width': 1.8,
-  'stroke-linecap': 'round',
-  'stroke-linejoin': 'round',
-  'aria-hidden': true,
-} as const;
+import { FORME_ICONE, type NomeIcona } from './iconeDati';
 
-export const IconaSerata = () => (
-  <svg {...base}>
-    <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z" />
-  </svg>
-);
+export type { NomeIcona };
 
-export const IconaPrenotazioni = () => (
-  <svg {...base}>
-    <rect x="3.5" y="5" width="17" height="15" rx="2.5" />
-    <path d="M8 3v4M16 3v4M3.5 10h17M8 14h3M8 17h6" />
-  </svg>
-);
+interface Props {
+  nome: NomeIcona;
+  /** Grandezza in px (predefinita 24, come la griglia). */
+  dimensione?: number;
+  class?: string;
+  /** Testo per chi usa un lettore di schermo; senza, l'icona è decorativa (c'è già un'etichetta accanto). */
+  titolo?: string;
+}
 
-export const IconaTavoli = () => (
-  <svg {...base}>
-    <rect x="7" y="7" width="10" height="10" rx="1.5" />
-    <path d="M10 4h4M10 20h4M4 10v4M20 10v4" />
-  </svg>
-);
+/** Un'icona del set: tratto 1,75, angoli arrotondati, colore del testo intorno. */
+export function Icona({ nome, dimensione = 24, class: classe, titolo }: Props) {
+  return (
+    <svg
+      class={`icona${classe ? ` ${classe}` : ''}`}
+      viewBox="0 0 24 24"
+      width={dimensione}
+      height={dimensione}
+      fill="none"
+      stroke="currentColor"
+      stroke-width={1.75}
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      role={titolo ? 'img' : undefined}
+      aria-label={titolo}
+      aria-hidden={titolo ? undefined : true}
+    >
+      {FORME_ICONE[nome].map(([tag, { class: c, ...attr }], i) => {
+        const piena = c === 'f' ? { fill: 'currentColor', stroke: 'none' } : {};
+        if (tag === 'path') return <path key={i} {...attr} {...piena} />;
+        if (tag === 'rect') return <rect key={i} {...attr} {...piena} />;
+        if (tag === 'circle') return <circle key={i} {...attr} {...piena} />;
+        return <ellipse key={i} {...attr} {...piena} />;
+      })}
+    </svg>
+  );
+}
 
-export const IconaStatistiche = () => (
-  <svg {...base}>
-    <path d="M4 20h16M7 16v-5M12 16V6M17 16v-8" />
-  </svg>
-);
-
-export const IconaImpostazioni = () => (
-  <svg {...base}>
-    <circle cx="12" cy="12" r="3" />
-    <path d="M12 2.5v3M12 18.5v3M21.5 12h-3M5.5 12h-3M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1M18.7 18.7l-2.1-2.1M7.4 7.4 5.3 5.3" />
-  </svg>
-);
-
-export const IconaCalendario = () => (
-  <svg {...base}>
-    <rect x="3.5" y="5" width="17" height="15" rx="2.5" />
-    <path d="M8 3v4M16 3v4M3.5 10h17" />
-    <path d="M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01" stroke-width="2.6" />
-  </svg>
-);
+// Voci del menu (usate da App).
+export const IconaSerata = () => <Icona nome="serata" />;
+export const IconaPrenotazioni = () => <Icona nome="prenotazioni" />;
+export const IconaCalendario = () => <Icona nome="calendario" />;
+export const IconaTavoli = () => <Icona nome="tavoli" />;
+export const IconaStatistiche = () => <Icona nome="statistiche" />;
+export const IconaImpostazioni = () => <Icona nome="impostazioni" />;

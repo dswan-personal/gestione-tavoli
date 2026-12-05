@@ -94,7 +94,7 @@ const angolo = (nome: string) => SEDUTE_ANGOLI[nome] ?? [];
 
 // Colori delle sedie (dati dell'utente): 21 nere con braccioli, tutte ai tavoli 7 (6), 8 (2), 9 (2), 10 (3) e
 // in saletta; verdi ai tavoli a muro e al 6. Le verdi con braccioli sono 15; quelle senza braccioli stanno di
-// lato ai tavoli d'angolo 1, 3, 11, 13, 14, al 15, sui lati lunghi del 6 e sul lato corto del 5.
+// lato ai tavoli d'angolo 1, 3, 11, 13, 14, 16, sui lati lunghi del 6 e sul lato corto del 5 (il 15 ha i braccioli).
 const colora = (colore: ColoreSedia, s: Seduta[]): Seduta[] =>
   s.map((x) => (x.tipo === 'sedia' ? { ...x, colore } : x));
 const verdi = (s: Seduta[]) => colora('verde', s);
@@ -116,19 +116,22 @@ const righe: Riga[] = [
   ['4b', 890, 845, 3, 2, verdi(doppioDx())],
   ['5', 890, 1060, 3, 3, [...verdi(doppioDx()), { tipo: 'sedia', lato: 'nord', quantita: 1, colore: 'verde', senzaBraccioli: true }]],
   ['5b', 890, 1130, 3, 2, verdi(doppioDx())],
-  ['10', 465, 250, 3, 3, nere(centrale())],
-  ['9', 465, 420, 3, 3, centraleDue()],
-  ['8', 465, 590, 3, 3, centraleDue()],
-  ['7', 465, 760, 3, 3, nere(metaCentrale('nord'))],
-  ['7b', 465, 830, 3, 3, nere(metaCentrale('sud'))],
-  ['6', 465, 1000, 3, 3, senzaBraccioli(verdi(metaCentrale('nord')), 'ovest', 'est')],
-  ['6b', 465, 1070, 3, 3, senzaBraccioli(verdi(metaCentrale('sud')), 'ovest', 'est')],
+  // Colonna centrale distribuita tra l'ingresso e il banco pizza, 130 cm tra un tavolo e l'altro: le sedie di testa
+  // di due tavoli vicini non si toccano e l'ultimo non arriva al banco pizza (versioni 18 e 19).
+  ['10', 465, 235, 3, 3, nere(centrale())],
+  ['9', 465, 435, 3, 3, centraleDue()],
+  ['8', 465, 635, 3, 3, centraleDue()],
+  ['7', 465, 835, 3, 3, nere(metaCentrale('nord'))],
+  ['7b', 465, 905, 3, 3, nere(metaCentrale('sud'))],
+  ['6', 465, 1105, 3, 3, senzaBraccioli(verdi(metaCentrale('nord')), 'ovest', 'est')],
+  ['6b', 465, 1175, 3, 3, senzaBraccioli(verdi(metaCentrale('sud')), 'ovest', 'est')],
   ['11', 40, 240, 3, 2, senzaBraccioli(verdi(angolo('11')), 'sud')],
   ['12', 40, 420, 2, 2, verdi(mezzoSx())],
   ['13', 40, 600, 3, 2, senzaBraccioli(verdi(angolo('13')), 'nord')],
   ['14', 40, 775, 3, 2, senzaBraccioli(verdi(angolo('14')), 'sud')],
-  ['15', 40, 955, 2, 2, senzaBraccioli(verdi(mezzoSx()), 'est')],
-  ['16', 40, 1120, 3, 2, verdi(angolo('16'))],
+  // 15: la sedia ha i braccioli; 16: quella di lato (verso la colonna) no (correzione dell'utente, versione 17).
+  ['15', 40, 955, 2, 2, verdi(mezzoSx())],
+  ['16', 40, 1120, 3, 2, senzaBraccioli(verdi(angolo('16')), 'nord')],
 ];
 
 export const idTavolo = (nome: string) => `t-${nome}`;
@@ -138,6 +141,18 @@ export const TAVOLI_UNIBILI_INIZIALI: readonly string[] = ['10', '9', '8', '7', 
 
 /** Unioni che il suggerimento può dividere: solo quelle dei tavoli centrali. */
 export const UNIONI_DIVISIBILI_INIZIALI: readonly string[] = ['u-6', 'u-7', 'u-10-9'];
+
+/**
+ * Colonna centrale della sala principale, dall'ingresso verso il fondo: i camerieri la numerano dal 10 in giù,
+ * un numero per ogni tavolo che vedono (doppi e tavoli uniti contano uno). Vedi src/logic/numerazione.ts.
+ */
+export const FILA_CENTRALE = {
+  ids: ['10', '9', '8', '7', '7b', '6', '6b'].map((n) => `t-${n}`),
+  primo: 10,
+  passo: -1 as const,
+};
+
+export const FILE_NUMERATE = [FILA_CENTRALE];
 
 export const TAVOLI_INIZIALI: Tavolo[] = righe.map(([nome, x, y, postiMax, postiIdeali, sed], i) => ({
   id: idTavolo(nome),
@@ -178,7 +193,7 @@ export const IMPOSTAZIONI_INIZIALI: Impostazioni = {
   turniPredefiniti: { doppioTurno: false, inizioTurno1: '20:00', inizioTurno2: '21:30' },
   sogliaGruppoGrande: SOGLIA_GRUPPO_GRANDE,
   seggioloni: SEGGIOLONI,
-  tema: 'sistema',
+  tema: 'scuro',
 };
 
 // ---- Saletta (dalla foto dell'utente, 2026-12-03) ----
@@ -312,4 +327,19 @@ export const PIANTINE_STANDARD: Readonly<Record<string, PiantinaStandard>> = {
   [ID_SALA_PRINCIPALE]: { sala: SALA_PRINCIPALE, tavoli: TAVOLI_INIZIALI, unioni: UNIONI_INIZIALI },
   [ID_SALETTA]: { sala: SALETTA, tavoli: TAVOLI_SALETTA, unioni: [] },
   [ID_SALA_TAVOLONI]: { sala: SALA_TAVOLONI, tavoli: TAVOLI_TAVOLONI, unioni: [] },
+};
+
+// ---- Sedie del locale (dati dell'utente, 2026-12-03) ----
+// 21 nere con braccioli, 15 verdi con braccioli, 48 verdi senza braccioli: di solito 12–13 sopra (sala principale
+// e saletta), le altre nella sala tavoloni. Servono per contare le sedie "fuori" e quelle che mancano.
+export const SEDIE_DEL_LOCALE = {
+  sopra: { nera: 21, verde: 15, 'verde-senza': 13 },
+  tavoloni: { nera: 0, verde: 0, 'verde-senza': 35 },
+} as const;
+
+// ---- Linee guida per spostare i tavoli a mano (richiesta dell'utente, 2026-12-03) ----
+// Tre file della sala principale, dall'ingresso verso il fondo: tavoli a muro 11–16, colonna centrale, tavoli a
+// muro 1–5. Sono le x dei centri dei tavoli: trascinando un tavolo vicino a una linea, ci si aggancia.
+export const GUIDE_TAVOLI: Readonly<Record<string, readonly number[]>> = {
+  [ID_SALA_PRINCIPALE]: [75, 500, 925],
 };

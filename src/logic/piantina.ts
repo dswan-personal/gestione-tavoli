@@ -12,8 +12,11 @@ export interface Rettangolo {
 /** Passo della griglia a cui si agganciano i tavoli quando vengono trascinati. */
 export const PASSO_GRIGLIA = 5;
 
-/** Distanza massima (cm) tra due tavoli in fila perché si possano unire avvicinandoli. */
-export const DISTANZA_UNIONE = 120;
+/**
+ * Distanza massima (cm) tra due tavoli in fila perché si possano unire avvicinandoli. I tavoli centrali della
+ * sala principale distano 135 cm (versione 18).
+ */
+export const DISTANZA_UNIONE = 150;
 
 /** Ingombro sulla piantina, tenendo conto della rotazione (ruota attorno al centro). */
 export function ingombro(t: Rettangolo & { rotazione?: number }): Rettangolo {
@@ -71,4 +74,77 @@ export function contorno(r: Rettangolo[]): Rettangolo {
   const x1 = Math.max(...r.map((a) => a.x + a.larghezza));
   const y1 = Math.max(...r.map((a) => a.y + a.altezza));
   return { x: x0, y: y0, larghezza: x1 - x0, altezza: y1 - y0 };
+}
+
+/** Due ingombri si toccano (o quasi: entro `tolleranza` cm) senza sovrapporsi troppo. */
+export function siToccano(a: Rettangolo, b: Rettangolo, tolleranza = 2): boolean {
+  const dx = distanza(a.x, a.x + a.larghezza, b.x, b.x + b.larghezza);
+  const dy = distanza(a.y, a.y + a.altezza, b.y, b.y + b.altezza);
+  return (dx <= tolleranza && stessaRiga(a, b)) || (dy <= tolleranza && stessaColonna(a, b));
+}
+
+/** Tavoli uniti che sono già accostati: ognuno ne tocca almeno un altro e formano un blocco solo. */
+export function accostati(tavoli: Tavolo[]): boolean {
+  if (tavoli.length < 2) return false;
+  const r = tavoli.map(ingombro);
+  const visti = new Set([0]);
+  const coda = [0];
+  while (coda.length > 0) {
+    const i = coda.pop()!;
+    r.forEach((b, j) => {
+      if (!visti.has(j) && siToccano(r[i]!, b)) {
+        visti.add(j);
+        coda.push(j);
+      }
+    });
+  }
+  return visti.size === tavoli.length;
+}
+
+/**
+ * Posizioni per accostare tavoli da unire, come si fa in sala: in colonna se sono più distanti in verticale,
+ * altrimenti in riga. Il tavolo più vicino al centro del gruppo resta fermo e gli altri gli si attaccano,
+ * nell'ordine in cui stanno; tutti allineati a lui. Restituisce solo i tavoli da spostare.
+ */
+export function accostaTavoli(tavoli: Tavolo[]): { id: Tavolo['id']; x: number; y: number }[] {
+  if (tavoli.length < 2) return [];
+  const voci = tavoli.map((t) => {
+    const r = ingombro(t);
+    return { t, r, cx: r.x + r.larghezza / 2, cy: r.y + r.altezza / 2 };
+  });
+  const spanX = Math.max(...voci.map((v) => v.cx)) - Math.min(...voci.map((v) => v.cx));
+  const spanY = Math.max(...voci.map((v) => v.cy)) - Math.min(...voci.map((v) => v.cy));
+  const verticale = spanY >= spanX;
+  const ordinati = [...voci].sort((a, b) => (verticale ? a.cy - b.cy : a.cx - b.cx));
+  const mx = voci.reduce((n, v) => n + v.cx, 0) / voci.length;
+  const my = voci.reduce((n, v) => n + v.cy, 0) / voci.length;
+  const fermo = ordinati.reduce((m, v) => (Math.hypot(v.cx - mx, v.cy - my) < Math.hypot(m.cx - mx, m.cy - my) ? v : m));
+  const iFermo = ordinati.indexOf(fermo);
+
+  // Posizione (ingombro) di ciascuno lungo la fila, partendo dal tavolo fermo.
+  const posizioni = new Map<string, { x: number; y: number }>([[fermo.t.id, { x: fermo.r.x, y: fermo.r.y }]]);
+  const allinea = (v: (typeof voci)[number]) =>
+    verticale ? fermo.cx - v.r.larghezza / 2 : fermo.cy - v.r.altezza / 2;
+  let bordo = verticale ? fermo.r.y : fermo.r.x;
+  for (let i = iFermo - 1; i >= 0; i--) {
+    const v = ordinati[i]!;
+    bordo -= verticale ? v.r.altezza : v.r.larghezza;
+    posizioni.set(v.t.id, verticale ? { x: allinea(v), y: bordo } : { x: bordo, y: allinea(v) });
+  }
+  bordo = verticale ? fermo.r.y + fermo.r.altezza : fermo.r.x + fermo.r.larghezza;
+  for (let i = iFermo + 1; i < ordinati.length; i++) {
+    const v = ordinati[i]!;
+    posizioni.set(v.t.id, verticale ? { x: allinea(v), y: bordo } : { x: bordo, y: allinea(v) });
+    bordo += verticale ? v.r.altezza : v.r.larghezza;
+  }
+
+  // Da ingombro a coordinate del tavolo (la rotazione è attorno al centro).
+  const spostati: { id: Tavolo['id']; x: number; y: number }[] = [];
+  for (const v of voci) {
+    const p = posizioni.get(v.t.id)!;
+    const x = Math.round(p.x + v.r.larghezza / 2 - v.t.larghezza / 2);
+    const y = Math.round(p.y + v.r.altezza / 2 - v.t.altezza / 2);
+    if (x !== v.t.x || y !== v.t.y) spostati.push({ id: v.t.id, x, y });
+  }
+  return spostati;
 }

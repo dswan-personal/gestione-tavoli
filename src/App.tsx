@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useCallback, useEffect, useState } from 'preact/hooks';
 import type { ComponentType } from 'preact';
 import { getDati } from './data';
 import { richiediStoragePersistente } from './data/persistenza';
@@ -8,6 +8,8 @@ import { Prenotazioni } from './pages/Prenotazioni';
 import { Serata } from './pages/Serata';
 import { Statistiche } from './pages/Statistiche';
 import { Tavoli } from './pages/Tavoli';
+import { Apertura } from './ui/Apertura';
+import { applicaTema } from './ui/tema';
 import {
   IconaCalendario,
   IconaImpostazioni,
@@ -35,6 +37,8 @@ function paginaDaHash(): Pagina {
 
 export function App() {
   const [pagina, setPagina] = useState<Pagina>(paginaDaHash);
+  /** Animazione d'apertura: a ogni avvio dell'app, intanto sotto si caricano i dati. */
+  const [apertura, setApertura] = useState(true);
   // Cambiando indirizzo (es. un giorno scelto dal calendario) la pagina riparte da capo.
   const [indirizzo, setIndirizzo] = useState(location.hash);
 
@@ -50,12 +54,13 @@ export function App() {
   useEffect(() => {
     // Tema e storage persistente all'avvio.
     void getDati().then(async (d) => {
-      document.documentElement.dataset.tema = (await d.getImpostazioni()).tema;
+      applicaTema((await d.getImpostazioni()).tema);
     });
     void richiediStoragePersistente();
   }, []);
 
   const Attiva = VOCI.find((v) => v.id === pagina)!.Pagina;
+  const chiudiApertura = useCallback(() => setApertura(false), []);
 
   return (
     <div class="app">
@@ -68,13 +73,14 @@ export function App() {
             onClick={() => (location.hash = `#/${id}`)}
           >
             <Icona />
-            {etichetta}
+            <span class="nav__etichetta">{etichetta}</span>
           </button>
         ))}
       </nav>
       <main class="contenuto">
         <Attiva key={indirizzo} />
       </main>
+      {apertura && <Apertura onFine={chiudiApertura} />}
     </div>
   );
 }

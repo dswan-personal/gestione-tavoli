@@ -118,13 +118,27 @@ export interface Unione {
   divisibile: boolean;
 }
 
-export type StatoPrenotazione = 'in_attesa' | 'arrivato' | 'non_presentato' | 'cancellata';
+/** 'andato_via': i clienti sono venuti e se ne sono andati, il tavolo è di nuovo libero (versione 15). */
+export type StatoPrenotazione = 'in_attesa' | 'arrivato' | 'andato_via' | 'non_presentato' | 'cancellata';
 
 export const STATI_PRENOTAZIONE: readonly StatoPrenotazione[] = [
   'in_attesa',
   'arrivato',
+  'andato_via',
   'non_presentato',
   'cancellata',
+];
+
+/** I clienti sono venuti (anche se ora se ne sono andati). */
+export const VENUTI: readonly StatoPrenotazione[] = ['arrivato', 'andato_via'];
+
+export type TagPrenotazione = 'menu-fisso' | 'giro-pizza' | 'senza-glutine' | 'compleanno' | 'da-non-riprendere';
+export const TAG_PRENOTAZIONE: readonly TagPrenotazione[] = [
+  'menu-fisso',
+  'giro-pizza',
+  'senza-glutine',
+  'compleanno',
+  'da-non-riprendere',
 ];
 
 export interface Prenotazione {
@@ -137,6 +151,13 @@ export interface Prenotazione {
   seggioloni?: number;
   telefono?: string;
   note?: string;
+  /** Tag della prenotazione (versione 20): menu fisso, giro pizza, senza glutine, compleanno, da non riprendere. */
+  tag?: TagPrenotazione[];
+  /**
+   * Solo con il tag "da non riprendere": il motivo, breve e sui fatti. Il numero di telefono della prenotazione
+   * resta segnato: in una nuova prenotazione con lo stesso numero compare l'avviso.
+   */
+  motivoBlocco?: string;
   tavoliIds: Id[];
   /** Sala scelta quando il tavolo non è ancora deciso (es. una sala senza piantina). Solo con `tavoliIds` vuoto. */
   salaId?: Id;
@@ -144,6 +165,8 @@ export interface Prenotazione {
   turno: 1 | 2;
   stato: StatoPrenotazione;
   arrivatoAlle?: string;
+  /** Quando i clienti se ne sono andati e il tavolo si è liberato. Solo con lo stato 'andato_via'. */
+  andatoViaAlle?: string;
   creataIl: string;
   modificataIl: string;
 }
@@ -156,10 +179,22 @@ export interface ConfigTurni {
 }
 
 /** Impostazioni di una singola serata (solo se diverse da quelle predefinite). */
+/**
+ * Disposizione di una sala per una sola serata (versione 16): tavoli e unioni di quella sera. I tavoli che
+ * c'erano già tengono lo stesso id, così le prenotazioni restano al loro posto; quelli aggiunti per la serata
+ * hanno un id nuovo.
+ */
+export interface DisposizioneSerata {
+  tavoli: Tavolo[];
+  unioni: Unione[];
+}
+
 export interface Serata extends ConfigTurni {
   data: string;
   /** La sala tavoloni (ex sala sotterranea) è aperta: i gruppi grandi vanno prima lì. Di solito è chiusa in settimana. */
   salaSottoAperta: boolean;
+  /** Sale disposte in modo diverso solo per questa serata, per id della sala. */
+  disposizioni?: Record<Id, DisposizioneSerata>;
 }
 
 export interface Impostazioni {

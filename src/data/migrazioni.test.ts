@@ -372,3 +372,48 @@ describe('migrazione 14: saletta ad arco', () => {
     d.chiudi();
   });
 });
+
+describe('migrazione 17: sedie del 15 e del 16', () => {
+  it('scambia i braccioli solo se le sedie sono ancora quelle della versione 7', async () => {
+    const nome = `test-migrazione17-${Date.now()}`;
+    const v16 = await openDB<SchemaDb>(nome, 16, {
+      upgrade(db, vecchia, _nuova, tx) {
+        applicaMigrazioni(db, tx, vecchia, 16);
+        const t = (n: string) => TAVOLI_INIZIALI.find((x) => x.nome === n)!;
+        // Come nella versione 7: al 15 la sedia senza braccioli, al 16 entrambe con.
+        void tx.objectStore('tavoli').put({ ...t('15'), sedute: t('15').sedute.map((x) => (x.tipo === 'sedia' ? { ...x, senzaBraccioli: true } : x)) });
+        void tx.objectStore('tavoli').put({ ...t('16'), sedute: t('16').sedute.map(({ senzaBraccioli: _s, ...x }) => x) });
+      },
+    });
+    v16.close();
+    const d = await creaDati(nome);
+    const tavoli = await d.getTavoli();
+    const iniziale = (n: string) => TAVOLI_INIZIALI.find((x) => x.nome === n)!;
+    expect(tavoli.find((x) => x.nome === '15')!.sedute).toEqual(iniziale('15').sedute);
+    expect(tavoli.find((x) => x.nome === '16')!.sedute).toEqual(iniziale('16').sedute);
+    d.chiudi();
+  });
+});
+
+describe('migrazione 18: colonna centrale distanziata', () => {
+  it('sposta solo i tavoli centrali rimasti al loro posto', async () => {
+    const nome = `test-migrazione18-${Date.now()}`;
+    const v17 = await openDB<SchemaDb>(nome, 17, {
+      upgrade(db, vecchia, _nuova, tx) {
+        applicaMigrazioni(db, tx, vecchia, 17);
+        const vecchie: Record<string, number> = { '10': 250, '9': 420, '8': 590, '7': 760, '7b': 830, '6': 1000, '6b': 1070 };
+        for (const t of TAVOLI_INIZIALI.filter((x) => x.nome in vecchie)) {
+          // Il 9 era stato spostato a mano.
+          void tx.objectStore('tavoli').put({ ...t, y: t.nome === '9' ? 400 : vecchie[t.nome]! });
+        }
+      },
+    });
+    v17.close();
+    const d = await creaDati(nome);
+    const tavoli = await d.getTavoli('sala-principale');
+    const y = (n: string) => tavoli.find((x) => x.nome === n)!.y;
+    for (const n of ['10', '8', '7', '7b', '6', '6b']) expect(y(n), n).toBe(TAVOLI_INIZIALI.find((x) => x.nome === n)!.y);
+    expect(y('9')).toBe(400);
+    d.chiudi();
+  });
+});

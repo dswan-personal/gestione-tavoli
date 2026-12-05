@@ -1,6 +1,6 @@
 // Riepilogo della serata in corso: contatori, ritardi, tavoli liberi. Funzioni pure.
 
-import type { Id, Prenotazione, Tavolo, Unione } from '../data/tipi';
+import { VENUTI, type Id, type Prenotazione, type Tavolo, type Unione } from '../data/tipi';
 import { tavoliOccupati } from './assegnazioneTavoli';
 import { minutiSerata } from './date';
 
@@ -49,7 +49,7 @@ export function riepilogoSerata(
   const delTurno = prenotazioni.filter((p) => p.turno === turno);
   const somma = (lista: Prenotazione[]) => lista.reduce((s, p) => s + p.persone, 0);
   const attesa = delTurno.filter((p) => p.stato === 'in_attesa');
-  const arrivati = delTurno.filter((p) => p.stato === 'arrivato');
+  const arrivati = delTurno.filter((p) => VENUTI.includes(p.stato));
   const occupati = new Set(tavoliOccupati(prenotazioni, turno).keys());
   const unita = unitaTavoli(tavoli, unioni, occupati);
   return {

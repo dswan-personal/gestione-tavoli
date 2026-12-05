@@ -20,6 +20,7 @@ export function SchedeSale({ sale, attiva, onCambia, note }: Props) {
           type="button"
           aria-selected={s.id === attiva}
           class="schede-sale__voce"
+          data-sala={s.id}
           onClick={() => onCambia(s.id)}
         >
           {s.nome}

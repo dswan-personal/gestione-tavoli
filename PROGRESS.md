@@ -118,6 +118,11 @@ src/
 - Divanetti lungo entrambi i muri laterali, interrotti solo dalle colonne.
 - Tutti i tavoli fisici sono uguali (70×70 cm, misura indicativa). Coordinate in cm approssimati, modificabili.
 - Ordine dei camerieri, fila per fila dall'ingresso: destra 1→5, centro 10→6, sinistra 11→16.
+- **Colonna centrale numerata dall'ingresso, ogni sera** (precisazione dell'utente, 2026-12-03): ogni tavolo che i
+  camerieri vedono (singolo, doppio, tavoli attaccati o uniti per una prenotazione del turno) prende il numero
+  successivo dal 10 in giù. Con 10 + 9 + 8 uniti quel tavolo è il "10", il 7 diventa il "9" e il 6 l'"8".
+  Si mostra questo numero (mai "10 + 9 + 8") in liste, schede e piantina della serata; la pagina Tavoli mostra i
+  nomi fisici. Logica: `numeriDelleFile` (src/logic/numerazione.ts), fila in `FILA_CENTRALE`.
 - Tavoli doppi (due tavoli fisici, un solo numero): 4, 5, 6, 7 → unioni "standard". La seconda metà si chiama
   "4b", "5b", ecc. (si vede solo se il tavolo viene diviso; rinominabile). 6 e 7 si dividono raramente.
 - 9 unito al 10 è un'unione "frequente", proposta per prima.
@@ -150,7 +155,12 @@ src/
 - Stile proprio: tema scuro per la sala, tema chiaro, accento caldo, pulsanti ≥ 48px.
 
 ### Sedie e seggioloni (dati dell'utente, 2026-12-03)
-- 21 sedie nere con braccioli, 15 sedie verdi con braccioli, sedie verdi senza braccioli (numero ancora da sapere).
+- **Sedie in tutto il locale (dati dell'utente, ripetuti il 2026-12-03, da tenere sempre):** 21 nere con braccioli,
+  15 verdi con braccioli, 48 verdi senza braccioli, di cui di solito 12–13 sopra (sala principale e saletta) e le
+  altre nella sala tavoloni. Le sedie non spariscono: quando si uniscono i tavoli, quelle che non servono restano
+  "fuori" e vanno contate.
+- Correzione (schema v17): al 15 la sedia ha i braccioli; al 16 una con e una senza (quella di lato, verso la
+  colonna). Senza braccioli di lato: 1, 3, 11, 13, 14, 16.
 - 3 seggioloni. Una prenotazione deve poter essere "3+1": 3 persone + 1 seggiolone. **Il seggiolone conta come
   un posto** (confermato): un 3+1 occupa 4 posti, e non si possono usare più di 3 seggioloni nello stesso turno.
 - Sedie nere standard (confermato): tavolo 7 → 6, tavolo 8 → 2, tavolo 9 → 2, tavolo 10 → 3, ogni tavolo della
@@ -201,6 +211,77 @@ src/
   nella pagina) per ogni sala che ne ha una (`PIANTINE_STANDARD`: principale, saletta, tavoloni). Rimette sala,
   tavoli e unioni come nei dati iniziali; i tavoli aggiunti si eliminano, o si disattivano se già usati in una
   prenotazione (`Dati.ripristinaPiantina`).
+
+### Clienti andati via (richiesta dell'utente, 2026-12-03)
+- Nuovo stato `andato_via` ("Andati via") e campo `andatoViaAlle` (schema v15, nessun dato da convertire).
+  Nella Serata la scheda di chi è arrivato ha "Andati via": il tavolo torna libero subito (piantina e "Assegna
+  tavoli"). "Annulla" li rimette tra gli arrivati solo se nel frattempo il tavolo non è stato dato ad altri.
+  Chi è andato via conta come venuto (contatore "persone arrivate", statistiche, tavolo dell'ultima volta).
+
+### Serata su tablet (richiesta dell'utente, 2026-12-03)
+- Schede compatte: una riga con orario, nome e tavolo (e "+N′" se in ritardo). Al tocco si aprono (persone,
+  note, telefono, pulsanti), una alla volta, e il loro tavolo si evidenzia sulla piantina.
+- La Serata è alta quanto lo schermo (tablet orizzontale e verticale, verificato a 1180×820 e 820×1180): contatori
+  in una riga sottile, lista che scorre da sola, piantina sempre intera. Due colonne fino a 700 px di larghezza.
+- Da sistemare: all'avvio il tema si applica una frazione di secondo dopo e si vede un lampo (es. la voce attiva
+  della barra laterale chiara per un attimo). Si risolve applicando il tema già in `index.html`.
+
+### Sale disposte per una sola serata (richiesta dell'utente, 2026-12-03)
+- Pagina Stasera, pulsante "Modifica sale": piantina a tutto schermo con due modi, "Disponi i tavoli" (spostare,
+  girare, aggiungere, togliere, unire, dividire) e "Assegna le prenotazioni" (la stessa vista Tavoli delle
+  Prenotazioni). Le modifiche valgono **solo per quella serata** (scelta dell'utente).
+- Dati: `Serata.disposizioni[salaId] = { tavoli, unioni }` (schema v16). I tavoli copiati tengono lo stesso id,
+  così le prenotazioni restano al loro posto. `caricaGiorno` usa `piantinaSerata` (src/logic/disposizione.ts):
+  Stasera, Prenotazioni, "Assegna tavoli" e modulo vedono la piantina della serata.
+- "Torna alla piantina di sempre" (`salvaDisposizioneSerata(data, sala, null)`): chi era su un tavolo che non
+  esiste più torna senza tavolo, e l'app dice chi. Non si può togliere un tavolo usato da una prenotazione attiva.
+- Le schede delle sale mostrano "· solo stasera" quando la sala è disposta per quella serata.
+- Lo stesso editor (src/ui/EditorPiantina.tsx) serve la pagina Tavoli (modifiche per sempre) e la serata.
+- Da sapere: le statistiche per tavolo non conoscono i tavoli aggiunti solo per una serata.
+
+### Unire i tavoli li accosta (richiesta dell'utente, 2026-12-03)
+- "Unisci" nell'editor (pagina Tavoli e "Modifica sale") accosta da soli i tavoli scelti (`accostaTavoli`):
+  in colonna o in riga secondo come sono messi, il tavolo più vicino al centro resta fermo. Posizioni e unione si
+  salvano insieme (`OperazioniPiantina.unisci`).
+- I tavoli scivolano al loro posto (transizione CSS sulla posizione, spenta mentre si trascinano e con
+  "riduci movimento").
+- Niente tratteggi né cornici (l'utente non li vuole): i tavoli uniti si attaccano davvero.
+- Tavoli uniti per una prenotazione (es. 10 + 9 + 8 di Greco): sulla piantina della serata si disegnano attaccati
+  (solo nel disegno, `accostaTavoli`; le posizioni salvate non cambiano), con il numero dei camerieri e il nome.
+- Dove un tavolo ne tocca un altro non si disegna la sedia (in sala lì non c'è posto).
+
+### Sedie della serata (scelte dell'utente, 2026-12-03)
+- Tavoli uniti per una prenotazione: tante sedie quante persone (3 per lato e i capotavola per Greco in 8 su
+  10 + 9 + 8). Le sedie dei tavoli che avanzano restano "fuori"; quelle che mancano si prendono da fuori,
+  preferendo lo stesso tipo (logica in src/logic/sedie.ts, `apparecchia`).
+- Sedie aggiuntive (terza dell'8 e del 9, capotavola dei tavoloni): nella serata compaiono solo se servono, piene,
+  prese da quelle fuori. Nella pagina Tavoli restano tratteggiate (configurazione).
+- Conteggio separato: sopra (`SEDIE_DEL_LOCALE.sopra`: 21 nere, 15 verdi, 13 verdi senza braccioli) e sala
+  tavoloni (35 verdi senza braccioli). Senza prenotazioni restano fuori 2 verdi senza braccioli sopra e 3 sotto.
+- "Sedie fuori" in Modifica sale (per turno) e nella vista Tavoli; avviso (non blocca) se mancano sedie, anche in
+  Stasera.
+
+### Piantina più grande (richiesta dell'utente, 2026-12-03)
+- Pulsante ⤢ accanto a − e + su ogni piantina: la apre a schermo intero (tocco o mouse); "Chiudi" o Esc.
+- Le sale lunghe e strette (sala principale, sala tavoloni) si girano da sole in orizzontale quando lo spazio è
+  più largo che alto (tablet in orizzontale): ingresso della sala principale a sinistra, fila 1–5 in alto, 11–16 in
+  basso. Scritte e icone restano dritte; il trascinamento usa le coordinate della sala (funziona anche girata).
+  Sul telefono in verticale resta verticale.
+- Fuori dall'editor i tavoli si disegnano il 25% più grandi del vero (`SCALA_TAVOLI`), con sedie e numeri: ogni
+  gruppo di tavoli che si toccano cresce attorno al suo centro e resta attaccato. Numeri dei tavoli più grandi.
+  L'ingrandimento è adattivo (`scalaMassima`): ogni gruppo cresce fino al 25% ma solo finché, sedie comprese e con
+  12 cm di margine, non tocca un gruppo vicino. Regola dell'utente: **sulla piantina niente si sovrappone mai**.
+- Editor: un tavolo non si può lasciare sopra un altro (attaccato sì): torna indietro con un avviso.
+- Le disposizioni di una serata copiate prima della v18 tengono le vecchie posizioni (es. il 3 dicembre):
+  "Torna alla piantina di sempre" le riallinea.
+  Nell'editor (Tavoli, Disponi i tavoli) restano a grandezza vera.
+
+### Colonna centrale distanziata e linee guida (richiesta dell'utente, 2026-12-03)
+- Tavoli centrali a 130 cm l'uno dall'altro (y: 10 235, 9 435, 8 635, 7 835/905, 6 1105/1175): con i tavoli
+  ingranditi le sedie di testa non si toccano e il 6 non arriva al banco pizza (schema v18 e v19, solo i tavoli
+  non spostati a mano). `DISTANZA_UNIONE` portata a 150 cm perché i centrali restino unibili in automatico.
+- Editor: tre linee guida della sala principale (`GUIDE_TAVOLI`: centri x 75, 500, 925 = file 11–16, centrale,
+  1–5). Trascinando, il centro del tavolo si aggancia alla linea entro 45 cm; la linea agganciata si accende.
 
 ### Stile del locale (dalle foto, per la fase 5)
 - Volte in mattoni a vista color terracotta, pareti crema/grigio chiaro, carta da parati con foglie di palma
@@ -279,25 +360,45 @@ Decisioni dell'utente:
   - Due prenotazioni sulle due metà di un doppio restano due tavoli distinti sulla piantina.
   - **"Togli tutti i tavoli"** con conferma nella pagina: toglie il tavolo a tutte le prenotazioni "in attesa"
     della serata (chi è già arrivato resta seduto).
-- Dati di prova: 14 prenotazioni sabato 2026-12-05 (riempiono la sala principale), da cancellare quando
-  l'utente ha finito di provare.
 - Da verificare con l'utente su tablet: il trascinamento col dito.
+
+## Design system "23 Pizzeria" applicato (2026-12-05)
+
+- Fonte: artefatti Claude Design del titolare ("23 Pizzeria", "Nuove proposte", "Icone"); riassunto e regole in
+  `DESIGN_SYSTEM.md`. Scelte dell'utente: font Outfit + Inter (scaricati da Google Fonts, sottoinsieme latino,
+  in `src/assets/fonts`, Poppins tolto); **terracotta di nuovo colore delle azioni** (segui il design system),
+  corallo per ritardi/errori sempre con icona; animazione d'apertura B a ogni avvio, saltabile; tag subito.
+- Fatto: token in `variabili.css` (scuro predefinito per le installazioni nuove); icone del set
+  (`iconeDati.ts`, componente `Icona`) nel menu, nei pulsanti (zoom, schermo intero, giorni) e negli stati;
+  voce attiva del menu con il segno dell'evidenziatore; schede della Serata (arrivati salvia con spunta, in
+  ritardo corallo con orologio); piantina: tavoli di rovere/salvia/corallo, nuovo stato `ritardo`, sedie viste
+  dall'alto del design system, colore di ogni sala su scheda e bordo; animazione d'apertura (`Apertura.tsx`,
+  marchio in `logo.ts`); icona B in `public/icona.svg`; titolo "23 Pizzeria · Sala".
+- Tema: ricordato anche nel browser (`ui/tema.ts`) e applicato già in `index.html`; tolto da `main.tsx` il tema
+  "sistema" forzato a ogni avvio (era la causa del lampo di colore all'apertura).
+- **Tag delle prenotazioni** (schema v20): menu fisso, giro pizza, senza glutine, compleanno, da non riprendere
+  (`Prenotazione.tag`, `motivoBlocco` max 120 caratteri, solo con quel tag). Chip nel modulo; icone accanto al nome
+  nelle liste; avviso corallo quando il telefono di una nuova prenotazione è stato segnato in un'altra
+  (`segnalazioneTelefono`, almeno 6 cifre, +39 ignorato). Il seggiolone resta il contatore, non un tag.
+- Il pannello del browser di prova è ripartito con il database vuoto (dati di prova del 5 dicembre persi lì:
+  non dipende dall'app). Prenotazioni di prova usate per la verifica: cancellate.
 
 ## Prossima sessione: da fare per primo
 
-- Le modifiche dopo il commit 588f2a0 (eliminazione tavoli, conferme, colore, clienti noti, assegnazione dalla
-  piantina) non sono ancora committate.
+- **Commit:** l'ultimo è b2686f2 (ramo `fasi-2-5`). Dopo ci sono molte modifiche non committate (schema fino
+  alla v20): andati via, Serata compatta, Modifica sale per una serata, unire che accosta i tavoli, numeri della
+  colonna centrale, sedie della serata, piantina in orizzontale e a schermo intero, tavoli ingranditi senza
+  sovrapposizioni, colonna centrale distanziata, linee guida, sala tavoloni 41–46, saletta ad arco, design
+  system 23 Pizzeria, tag. Chiedere se fare il commit. GitHub: "ne riparliamo alla fine".
 - Chiedere all'utente:
-  1. Come sono disposte le sedute dei doppi 4 e 5. Anche il 4 è accanto a una colonna.
+  1. Se vanno bene i tavoli piccoli della sala tavoloni (43 e 45) e la disposizione.
   2. Se vanno bene le scelte fatte in autonomia: ritardo dopo 15 minuti, promemoria del backup dopo 7 giorni,
      periodi delle statistiche, Calendario come voce di menu a sé.
-  3. Fase 5: quale approccio di design usare (skill frontend-design?).
+  3. Le sedie "da aggiungere" nella pagina Tavoli sono ancora tratteggiate: se toglierle anche lì.
   4. Fase 6: se aggiungere `vite-plugin-pwa` e pubblicare su GitHub Pages.
 - Cose che l'utente deve ricontrollare nell'app:
-  - Le sedie dei tavoli d'angolo 1, 3, 11, 13, 14 e 16 (per l'11 il bar fa da colonna).
-  - Le posizioni dei tavoli nella pagina Tavoli. Si spostano trascinandoli.
-  - "Assegna tavoli" con qualche prenotazione di prova: coppie, gruppi da 8 o più, sala sotterranea
-    aperta e chiusa, clienti abituali.
+  - Il trascinamento col dito su un tablet vero (assegnazione dei tavoli ed editor).
+  - "Assegna tavoli" con la sala tavoloni aperta e chiusa, gruppi grandi, clienti abituali.
   - La pagina Serata durante una serata vera.
 
 ## Cosa manca / in sospeso
@@ -313,3 +414,6 @@ Decisioni dell'utente:
 - Decisioni prese in autonomia nelle fasi 3–4 (da confermare con l'utente): ritardo dopo 15 minuti, promemoria
   backup dopo 7 giorni, periodi delle statistiche, Calendario come voce di menu a sé.
 - Fase 6: aggiungere `vite-plugin-pwa` (nuova dipendenza: chiedere conferma) e pubblicare su GitHub Pages.
+- **Dati di prova (2026-12-05):** nel browser di prova ci sono 48 prenotazioni finte, tutte senza tavolo: 24 sabato
+  5/12 (98 persone), 10 il 6/12, 8 l'11/12 e 6 già andate via il 28/11 (due clienti tornano il 5/12, per provare
+  i clienti noti). Hanno id fissi: si possono cancellare tutte insieme quando non servono più.

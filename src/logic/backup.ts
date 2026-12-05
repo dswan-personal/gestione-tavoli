@@ -94,12 +94,25 @@ function pulisciUnione(o: Grezzo): Unione {
 function pulisciPrenotazione(o: Grezzo): Prenotazione {
   return scegli<Prenotazione>(o, [
     'id', 'data', 'ora', 'nome', 'persone', 'seggioloni', 'telefono', 'note', 'tavoliIds', 'salaId',
-    'turno', 'stato', 'arrivatoAlle', 'creataIl', 'modificataIl',
+    'turno', 'stato', 'arrivatoAlle', 'andatoViaAlle', 'creataIl', 'modificataIl', 'tag', 'motivoBlocco',
   ]);
 }
 
 function pulisciSerata(o: Grezzo): Serata {
-  return scegli<Serata>(o, ['data', 'doppioTurno', 'inizioTurno1', 'inizioTurno2', 'salaSottoAperta']);
+  const s = scegli<Serata>(o, ['data', 'doppioTurno', 'inizioTurno1', 'inizioTurno2', 'salaSottoAperta', 'disposizioni']);
+  if (isOggetto(s.disposizioni)) {
+    const pulite: Record<string, unknown> = {};
+    for (const [salaId, d] of Object.entries(s.disposizioni)) {
+      pulite[salaId] = isOggetto(d)
+        ? {
+            tavoli: Array.isArray(d.tavoli) ? d.tavoli.map((t) => pulisciTavolo(isOggetto(t) ? t : {})) : d.tavoli,
+            unioni: Array.isArray(d.unioni) ? d.unioni.map((u) => pulisciUnione(isOggetto(u) ? u : {})) : d.unioni,
+          }
+        : d;
+    }
+    s.disposizioni = pulite as Serata['disposizioni'];
+  }
+  return s;
 }
 
 function pulisciImpostazioni(o: Grezzo): Impostazioni {

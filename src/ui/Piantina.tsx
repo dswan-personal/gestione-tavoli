@@ -2,11 +2,21 @@
 // di una prenotazione e, in modalità modifica, per spostarli trascinandoli.
 
 import type { ComponentChildren } from 'preact';
-import { useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ColoreSedia, ElementoPianta, Id, Lato, Sala, Tavolo, Unione } from '../data/tipi';
-import { aggancia, contorno, ingombro, type Rettangolo } from '../logic/piantina';
+import { accostaTavoli, aggancia, contorno, ingombro, type Rettangolo } from '../logic/piantina';
+import type { Apparecchiatura, TipoSedia } from '../logic/sedie';
+import { Icona } from './Icone';
 
-export type StatoTavolo = 'libero' | 'occupato' | 'prenotato' | 'arrivato' | 'proposto' | 'selezionato' | 'inattivo';
+export type StatoTavolo =
+  | 'libero'
+  | 'occupato'
+  | 'prenotato'
+  | 'arrivato'
+  | 'ritardo'
+  | 'proposto'
+  | 'selezionato'
+  | 'inattivo';
 
 /** Tavoli uniti per una prenotazione (es. 10 + 9 + 8): si disegnano come un tavolo solo. */
 export interface GruppoTavoli {
@@ -36,12 +46,29 @@ interface Props {
   gruppi?: ReadonlyArray<GruppoTavoli>;
   /** Seggioloni (bambini) per tavolo: si mostra un'icona sul tavolo o sul gruppo che lo contiene. */
   seggioloni?: ReadonlyMap<Id, number>;
+  /**
+   * Numeri dei camerieri per la serata (colonna centrale contata dall'ingresso): sostituiscono il nome fisico.
+   * Più tavoli con lo stesso numero si mostrano come un tavolo solo, con il numero una volta.
+   */
+  numeri?: ReadonlyMap<Id, string>;
+  /**
+   * Sedie della serata: ai tavoli uniti tante sedie quante persone, le aggiuntive solo se servono.
+   * Senza, si disegnano le sedie configurate (le aggiuntive tratteggiate), come nella pagina Tavoli.
+   */
+  apparecchiatura?: Apparecchiatura;
   /** Abilita il trascinamento. */
   modifica?: boolean;
+  /**
+   * Linee guida per l'editor: x dei centri delle file (es. le tre file della sala principale). Trascinando un tavolo
+   * vicino a una linea, il suo centro ci si aggancia, così i tavoli della stessa fila restano allineati.
+   */
+  guide?: readonly number[];
   /** Tavoli che non si possono toccare (es. occupati). */
   disabilitati?: ReadonlySet<Id>;
   onTocca?: (id: Id) => void;
   onSposta?: (spostamenti: Spostamento[]) => void;
+  /** Il tavolo trascinato finirebbe sopra un altro tavolo: lo spostamento non si fa. */
+  onSovrapposto?: (nomeAltro: string) => void;
   /** Fuori dalla modifica: il dito o il mouse si appoggia su un tavolo (per trascinare una prenotazione). */
   onPremi?: (id: Id, e: PointerEvent) => void;
   /** Tavoli che si possono trascinare con onPremi. */
@@ -62,10 +89,13 @@ interface Trascinamento {
   dx: number;
   dy: number;
   mosso: boolean;
+  /** Linea guida a cui il tavolo è agganciato in questo momento. */
+  guida?: number;
 }
 
-function puntoSvg(svg: SVGSVGElement, e: PointerEvent): { x: number; y: number } {
-  const m = svg.getScreenCTM();
+/** Punto del puntatore in coordinate della sala (tiene conto della piantina girata in orizzontale). */
+function puntoSvg(contenuto: SVGGraphicsElement, e: PointerEvent): { x: number; y: number } {
+  const m = contenuto.getScreenCTM();
   if (!m) return { x: 0, y: 0 };
   const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
   return { x: p.x, y: p.y };
@@ -80,11 +110,12 @@ interface Sedia {
   braccioli: boolean;
 }
 
-// Schienale visto dall'alto, con lo schienale in alto (lontano dal tavolo).
-// Con i braccioli scende lungo i fianchi della seduta; senza braccioli è solo un arco corto.
-const R = RAGGIO_SEDIA;
-const SCHIENALE_CON_BRACCIOLI = `M ${-R} ${R * 0.75} L ${-R} 1 A ${R} ${R} 0 0 1 ${R} 1 L ${R} ${R * 0.75}`;
-const SCHIENALE_SENZA_BRACCIOLI = `M ${-R * 0.82} ${-R * 0.45} A ${R} ${R} 0 0 1 ${R * 0.82} ${-R * 0.45}`;
+// Sedia vista dall'alto, dal design system: seduta squadrata e schienale ad arco lontano dal tavolo; con i braccioli
+// lo schienale scende lungo i fianchi. Disegnata attorno a (0, 0), poi spostata e girata.
+const SCHIENALE_CON_BRACCIOLI = 'M -8.2 6 V -2 a 8.2 8.2 0 0 1 16.4 0 v 8';
+const SCHIENALE_SENZA_BRACCIOLI = 'M -5.6 -6.6 a 8 8 0 0 1 11.2 0';
+/** Seduta: rettangolo arrotondato 12×11. */
+const Seduta = () => <rect class="piantina__seduta" x={-6} y={-4} width={12} height={11} rx={3.2} />;
 
 /** Rotazione della sedia: lo schienale guarda lontano dal tavolo. */
 const ANGOLO_LATO: Record<Lato, number> = { nord: 0, est: 90, sud: 180, ovest: 270 };
@@ -180,28 +211,69 @@ const NOMI_STATO: Record<StatoTavolo, string> = {
   inattivo: 'disattivato',
   prenotato: 'prenotato, in attesa',
   arrivato: 'cliente arrivato',
+  ritardo: 'in ritardo',
 };
 
 export function Piantina(p: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
+  /** Gruppo con tutto il disegno: è lui che si gira quando la piantina va in orizzontale. */
+  const contenutoRef = useRef<SVGGElement>(null);
+  // Sala lunga e stretta su uno schermo largo (tablet in orizzontale): la piantina si gira, così è più grande.
+  const [orizzontale, setOrizzontale] = useState(false);
+  const salaVerticale = p.sala.altezza > p.sala.larghezza * 1.1;
+  useEffect(() => {
+    const area = svgRef.current?.parentElement;
+    if (!area || !salaVerticale || typeof ResizeObserver === 'undefined') {
+      setOrizzontale(false);
+      return;
+    }
+    const controlla = () => setOrizzontale(area.clientWidth > area.clientHeight * 1.1);
+    controlla();
+    const osservatore = new ResizeObserver(controlla);
+    osservatore.observe(area);
+    return () => osservatore.disconnect();
+  }, [salaVerticale]);
   const [trascina, setTrascina] = useState<Trascinamento | null>(null);
 
   const standardDi = new Map<Id, Unione>();
   for (const u of p.unioni) if (u.tipo === 'standard') for (const id of u.tavoliIds) standardDi.set(id, u);
 
   const stato = (t: Tavolo): StatoTavolo => p.stati?.get(t.id) ?? (t.attivo ? 'libero' : 'inattivo');
-  const pos = (t: Tavolo) =>
-    trascina?.ids.includes(t.id) ? { ...t, x: t.x + trascina.dx, y: t.y + trascina.dy } : t;
-
-  // Tavoli uniti per una prenotazione: un rettangolo unico che copre i tavoli e lo spazio tra loro,
-  // solo se in mezzo non c'è un altro tavolo (altrimenti restano tavoli separati con il loro nome).
+  // Tavoli uniti per una prenotazione: in sala si attaccano, quindi sulla piantina si mostrano attaccati
+  // (solo nel disegno: le posizioni salvate non cambiano). Se attaccandoli si finisce su un altro tavolo,
+  // restano dove sono.
+  const accostamenti = new Map<Id, { x: number; y: number }>();
   const gruppi = (p.gruppi ?? []).filter((g) => {
     const membri = p.tavoli.filter((t) => g.ids.includes(t.id));
     if (membri.length < 2) return false;
-    const r = contorno(membri.map((t) => ingombro(t)));
-    return !p.tavoli.some((t) => !g.ids.includes(t.id) && siToccano(ingombro(t), r));
+    const sp = accostaTavoli(membri);
+    const accostati = membri.map((t) => ({ ...t, ...sp.find((x) => x.id === t.id) }));
+    const r = contorno(accostati.map((t) => ingombro(t)));
+    if (p.tavoli.some((t) => !g.ids.includes(t.id) && siToccano(ingombro(t), r))) return false;
+    for (const x of sp) accostamenti.set(x.id, { x: x.x, y: x.y });
+    return true;
   });
+
+  const [appenaSpostati, setAppenaSpostati] = useState<ReadonlyMap<Id, Spostamento> | null>(null);
+  // Si azzera quando arrivano posizioni diverse (i dati salvati), non a ogni nuovo render del genitore.
+  const firmaPosizioni = p.tavoli.map((t) => `${t.id}:${t.x}:${t.y}:${t.rotazione}`).join('|');
+  useEffect(() => setAppenaSpostati(null), [firmaPosizioni]);
+  // Se il salvataggio non riesce le posizioni non cambiano: dopo un attimo si torna a quelle salvate.
+  useEffect(() => {
+    if (!appenaSpostati) return;
+    const t = setTimeout(() => setAppenaSpostati(null), 2000);
+    return () => clearTimeout(t);
+  }, [appenaSpostati]);
+  const pos = (t: Tavolo) => {
+    if (trascina?.ids.includes(t.id)) return { ...t, x: t.x + trascina.dx, y: t.y + trascina.dy };
+    const s = appenaSpostati?.get(t.id) ?? accostamenti.get(t.id);
+    return s ? { ...t, x: s.x, y: s.y } : t;
+  };
+
+  // Tavoli uniti per una prenotazione: un rettangolo unico che copre i tavoli e lo spazio tra loro,
+  // solo se in mezzo non c'è un altro tavolo (altrimenti restano tavoli separati con il loro nome).
   const inGruppo = new Set(gruppi.flatMap((g) => g.ids));
+  const nomeDi = (t: Tavolo) => p.numeri?.get(t.id) ?? t.nome;
 
   // Un doppio si mostra come un tavolo solo, finché le due metà hanno lo stesso stato e la stessa
   // prenotazione (due prenotazioni sulle due metà restano due tavoli).
@@ -218,6 +290,64 @@ export function Piantina(p: Props) {
       });
   const inDoppioIntero = new Set(doppiInteri.flatMap((u) => u.tavoliIds));
 
+  // Tavoli attaccati con lo stesso numero dei camerieri (es. uniti per la serata): il numero si scrive una volta.
+  const perNumero = new Map<string, Tavolo[]>();
+  for (const t of p.tavoli) {
+    const n = p.numeri?.get(t.id);
+    if (n) perNumero.set(n, [...(perNumero.get(n) ?? []), t]);
+  }
+  const unitaNumerate = [...perNumero.entries()].filter(
+    ([, membri]) => membri.length > 1 && !membri.every((t) => inDoppioIntero.has(t.id) || inGruppo.has(t.id)),
+  );
+  const inUnitaNumerata = new Set(unitaNumerate.flatMap(([, membri]) => membri.map((t) => t.id)));
+
+  /** Ingombri degli altri tavoli, dove sono disegnati. */
+  const altri = (t: Tavolo) => p.tavoli.filter((o) => o.id !== t.id).map((o) => ingombro(pos(o)));
+
+  // Tavoli più grandi del vero fuori dall'editor (si leggono e si toccano meglio). Ogni gruppo di tavoli che
+  // si toccano (doppi, tavoli uniti) cresce attorno al suo centro, così resta attaccato.
+  // Ogni gruppo cresce al massimo del 25%, ma solo finché (con le sue sedie) non tocca un gruppo vicino:
+  // sulla piantina tavoli e sedie non si sovrappongono mai, qualunque sia la disposizione.
+  const centroUnita = new Map<Id, { x: number; y: number }>();
+  const scalaDi = new Map<Id, number>();
+  if (!p.modifica) {
+    const unitaTutte: { ids: Id[]; r: Rettangolo }[] = [];
+    const ingombri = p.tavoli.map((t) => ({ t, r: ingombro(pos(t)) }));
+    const visti = new Set<Id>();
+    for (const { t } of ingombri) {
+      if (visti.has(t.id)) continue;
+      const unita = [ingombri.find((x) => x.t.id === t.id)!];
+      visti.add(t.id);
+      for (let i = 0; i < unita.length; i++) {
+        for (const altro of ingombri) {
+          if (!visti.has(altro.t.id) && toccaBordo(unita[i]!.r, altro.r)) {
+            visti.add(altro.t.id);
+            unita.push(altro);
+          }
+        }
+      }
+      const c = contorno(unita.map((u) => u.r));
+      for (const u of unita) centroUnita.set(u.t.id, { x: c.x + c.larghezza / 2, y: c.y + c.altezza / 2 });
+      unitaTutte.push({ ids: unita.map((u) => u.t.id), r: c });
+    }
+    const scale = unitaTutte.map(() => SCALA_TAVOLI);
+    for (let i = 0; i < unitaTutte.length; i++) {
+      for (let j = i + 1; j < unitaTutte.length; j++) {
+        const k = scalaMassima(unitaTutte[i]!.r, unitaTutte[j]!.r);
+        scale[i] = Math.min(scale[i]!, k);
+        scale[j] = Math.min(scale[j]!, k);
+      }
+    }
+    unitaTutte.forEach((u, i) => u.ids.forEach((id) => scalaDi.set(id, Math.max(1, scale[i]!))));
+  }
+  const scalaTavolo = (id: Id) => scalaDi.get(id) ?? 1;
+  /** Punto della sala spostato come il tavolo `id` ingrandito. */
+  const ingrandito = (x: number, y: number, id: Id) => {
+    const c = centroUnita.get(id);
+    const k = scalaTavolo(id);
+    return c ? { x: c.x + k * (x - c.x), y: c.y + k * (y - c.y) } : { x, y };
+  };
+
   // Icone dei seggioloni: sul gruppo, sul doppio intero o sul tavolo che contiene il tavolo indicato.
   const icone = new Map<string, { r: Rettangolo; n: number }>();
   for (const [id, n] of p.seggioloni ?? []) {
@@ -229,7 +359,10 @@ export function Piantina(p: Props) {
     if (membri.length === 0) continue;
     const chiave = ids.join('|');
     const prima = icone.get(chiave);
-    icone.set(chiave, { r: contorno(membri.map((t) => ingombro(pos(t)))), n: (prima?.n ?? 0) + n });
+    const r = contorno(membri.map((t) => ingombro(pos(t))));
+    const a = ingrandito(r.x, r.y, membri[0]!.id);
+    const b = ingrandito(r.x + r.larghezza, r.y + r.altezza, membri[0]!.id);
+    icone.set(chiave, { r: { x: a.x, y: a.y, larghezza: b.x - a.x, altezza: b.y - a.y }, n: (prima?.n ?? 0) + n });
   }
   const conSeggiolone = new Set([...icone.keys()].flatMap((k) => k.split('|')));
 
@@ -251,18 +384,34 @@ export function Piantina(p: Props) {
     } catch {
       // Puntatore non catturabile: il trascinamento funziona lo stesso finché resta sulla piantina.
     }
-    aggiorna({ toccato: t.id, ids, pointerId: e.pointerId, inizio: puntoSvg(svgRef.current, e), dx: 0, dy: 0, mosso: false });
+    aggiorna({ toccato: t.id, ids, pointerId: e.pointerId, inizio: puntoSvg(contenutoRef.current ?? svgRef.current, e), dx: 0, dy: 0, mosso: false });
   }
 
   function muovi(e: PointerEvent) {
     const t = corrente.current;
     if (!t || e.pointerId !== t.pointerId || !svgRef.current) return;
-    const q = puntoSvg(svgRef.current, e);
+    const q = puntoSvg(contenutoRef.current ?? svgRef.current, e);
     // Lo spostamento resta dentro la sala, uguale per tutti i tavoli trascinati (un doppio non si deforma).
     const mossi = p.tavoli.filter((x) => t.ids.includes(x.id));
     const limita = (v: number, min: number, max: number) => Math.min(Math.max(v, min), max);
-    const dx = limita(
-      aggancia(q.x - t.inizio.x),
+    let dx = aggancia(q.x - t.inizio.x);
+    // Aggancio alle linee guida: il centro del tavolo toccato va sulla linea, se ci passa vicino.
+    let guida: number | undefined;
+    const toccato = p.tavoli.find((x) => x.id === t.toccato);
+    if (p.guide && toccato) {
+      const r = ingombro(toccato);
+      const centro = r.x + r.larghezza / 2 + dx;
+      const vicina = p.guide.reduce<number | undefined>(
+        (m, g) => (Math.abs(g - centro) <= DISTANZA_AGGANCIO_GUIDA && (m === undefined || Math.abs(g - centro) < Math.abs(m - centro)) ? g : m),
+        undefined,
+      );
+      if (vicina !== undefined) {
+        dx = vicina - (r.x + r.larghezza / 2);
+        guida = vicina;
+      }
+    }
+    dx = limita(
+      dx,
       -Math.min(...mossi.map((x) => x.x)),
       Math.min(...mossi.map((x) => p.sala.larghezza - x.larghezza - x.x)),
     );
@@ -272,7 +421,7 @@ export function Piantina(p: Props) {
       Math.min(...mossi.map((x) => p.sala.altezza - x.altezza - x.y)),
     );
     const mosso = t.mosso || Math.hypot(q.x - t.inizio.x, q.y - t.inizio.y) > 6;
-    if (dx !== t.dx || dy !== t.dy || mosso !== t.mosso) aggiorna({ ...t, dx, dy, mosso });
+    if (dx !== t.dx || dy !== t.dy || mosso !== t.mosso || guida !== t.guida) aggiorna({ ...t, dx, dy, mosso, guida });
   }
 
   function termina(e: PointerEvent) {
@@ -280,9 +429,18 @@ export function Piantina(p: Props) {
     if (!t || e.pointerId !== t.pointerId) return;
     aggiorna(null);
     if (t.mosso && (t.dx !== 0 || t.dy !== 0)) {
-      p.onSposta?.(
-        p.tavoli.filter((x) => t.ids.includes(x.id)).map((x) => ({ id: x.id, x: x.x + t.dx, y: x.y + t.dy })),
+      const sp = p.tavoli.filter((x) => t.ids.includes(x.id)).map((x) => ({ id: x.id, x: x.x + t.dx, y: x.y + t.dy }));
+      // Nessun tavolo sopra un altro (attaccati sì, come i doppi).
+      const nuovi = p.tavoli.filter((x) => t.ids.includes(x.id)).map((x) => ingombro({ ...x, x: x.x + t.dx, y: x.y + t.dy }));
+      const sotto = p.tavoli.find(
+        (x) => !t.ids.includes(x.id) && nuovi.some((r) => sovrapposizione(r, ingombro(x)) > SOVRAPPOSIZIONE_AMMESSA),
       );
+      if (sotto) {
+        p.onSovrapposto?.(sotto.nome);
+        return;
+      }
+      setAppenaSpostati(new Map(sp.map((x) => [x.id, x])));
+      p.onSposta?.(sp);
     } else if (!t.mosso) {
       p.onTocca?.(t.toccato);
     }
@@ -293,19 +451,23 @@ export function Piantina(p: Props) {
     p.onTocca?.(id);
   }
 
-  const vb = `${-MARGINE} ${-MARGINE} ${p.sala.larghezza + 2 * MARGINE} ${p.sala.altezza + 2 * MARGINE}`;
+  // In orizzontale la sala gira di 90° in senso antiorario: l'ingresso (in alto) va a sinistra.
+  const [larghezzaVista, altezzaVista] = orizzontale ? [p.sala.altezza, p.sala.larghezza] : [p.sala.larghezza, p.sala.altezza];
+  const vb = `${-MARGINE} ${-MARGINE} ${larghezzaVista + 2 * MARGINE} ${altezzaVista + 2 * MARGINE}`;
 
   return (
     <svg
       ref={svgRef}
-      class={`piantina${p.modifica ? ' piantina--modifica' : ''}`}
+      class={`piantina${p.modifica ? ' piantina--modifica' : ' piantina--grande'}${trascina || appenaSpostati ? ' piantina--trascina' : ''}${orizzontale ? ' piantina--orizzontale' : ''}`}
       viewBox={vb}
+      data-sala={p.sala.id}
       role="group"
       aria-label={p.etichetta}
       onPointerMove={muovi}
       onPointerUp={termina}
       onPointerCancel={() => aggiorna(null)}
     >
+      <g ref={contenutoRef} transform={orizzontale ? `translate(0 ${p.sala.larghezza}) rotate(-90)` : undefined}>
       {p.sala.forma === 'arco' ? (
         <path class="piantina__pavimento" d={pavimentoArco(p.sala.larghezza, p.sala.altezza)} />
       ) : p.sala.forma === 'ovale' ? (
@@ -331,6 +493,9 @@ export function Piantina(p: Props) {
           )}
           {el.etichetta && (
             <text
+              // In orizzontale le scritte si raddrizzano, tranne quelle degli elementi larghi (es. l'ingresso),
+              // che diventano verticali come l'elemento.
+              class={el.larghezza > el.altezza * 1.5 ? undefined : 'piantina__testo-raddrizza'}
               x={el.x + el.larghezza / 2}
               y={el.y + el.altezza / 2}
               transform={
@@ -345,31 +510,49 @@ export function Piantina(p: Props) {
         </g>
       ))}
 
-      {/* Contorno dei doppi interi */}
-      {doppiInteri.map((u) => {
-        const r = contorno(p.tavoli.filter((t) => u.tavoliIds.includes(t.id)).map((t) => ingombro(pos(t))));
-        return (
-          <rect
-            key={u.id}
-            class="piantina__doppio"
-            x={r.x - 4}
-            y={r.y - 4}
-            width={r.larghezza + 8}
-            height={r.altezza + 8}
-            rx={10}
+      {/* Linee guida delle file (solo nell'editor) */}
+      {p.modifica &&
+        p.guide?.map((g) => (
+          <line
+            key={`guida-${g}`}
+            class={`piantina__guida${trascina?.guida === g ? ' piantina__guida--attiva' : ''}`}
+            x1={g}
+            y1={0}
+            x2={g}
+            y2={p.sala.altezza}
           />
-        );
-      })}
+        ))}
+
+      {/* Sedie dei tavoli uniti per una prenotazione: tante quante le persone */}
+      {p.apparecchiatura?.sedieGruppi.map((s, i) => (
+        <g
+          key={`sg-${i}`}
+          class={`piantina__sedia piantina__sedia--${COLORE_TIPO[s.tipo]}`}
+          transform={(() => {
+            const q = ingrandito(s.x, s.y, s.tavoloId);
+            return `translate(${q.x} ${q.y}) scale(${scalaTavolo(s.tavoloId)}) rotate(${ANGOLO_LATO[s.lato]})`;
+          })()}
+          aria-hidden="true"
+        >
+          <Seduta />
+          <path class="piantina__schienale" d={s.tipo === 'verde-senza' ? SCHIENALE_SENZA_BRACCIOLI : SCHIENALE_CON_BRACCIOLI} />
+        </g>
+      ))}
 
       {p.tavoli.map((t0) => {
         const t = pos(t0);
         const st = stato(t0);
-        const cx = t.x + t.larghezza / 2;
-        const cy = t.y + t.altezza / 2;
+        // Coordinate locali del tavolo (la posizione è nella trasformazione del gruppo).
+        const cx = t.larghezza / 2;
+        const cy = t.altezza / 2;
         const disab = p.disabilitati?.has(t.id) ?? false;
-        const nascondiNome = inDoppioIntero.has(t.id) || inGruppo.has(t.id);
+        const nascondiNome = inDoppioIntero.has(t.id) || inGruppo.has(t.id) || inUnitaNumerata.has(t.id);
         const u = standardDi.get(t.id);
-        const nomeLeggibile = u && nascondiNome ? `${u.nome} (${t.nome})` : t.nome;
+        const nomeLeggibile = p.numeri?.has(t.id)
+          ? `${nomeDi(t)} (${t.nome})`
+          : u && nascondiNome
+            ? `${u.nome} (${t.nome})`
+            : t.nome;
         return (
           <g
             key={t.id}
@@ -380,6 +563,13 @@ export function Piantina(p: Props) {
             aria-disabled={disab || undefined}
             aria-pressed={st === 'selezionato'}
             aria-label={`Tavolo ${nomeLeggibile}, ${t.postiIdeali === t.postiMax ? t.postiMax : `${t.postiIdeali}–${t.postiMax}`} posti, ${NOMI_STATO[st]}${p.note?.get(t.id) ? `, ${p.note.get(t.id)}` : ''}${conSeggiolone.has(t.id) ? ', con seggiolone' : ''}`}
+            style={{
+              transform: (() => {
+                const q = ingrandito(t.x, t.y, t.id);
+                const k = scalaTavolo(t.id);
+                return `translate(${q.x}px, ${q.y}px)${k !== 1 ? ` scale(${k})` : ''}`;
+              })(),
+            }}
             onPointerDown={(e) => (p.modifica ? inizia(e, t0) : p.onPremi?.(t.id, e))}
             onClick={() => tocca(t.id)}
             onKeyDown={(e) => {
@@ -390,15 +580,15 @@ export function Piantina(p: Props) {
               }
             }}
           >
-            <g transform={`translate(${t.x} ${t.y}) rotate(${t.rotazione} ${t.larghezza / 2} ${t.altezza / 2})`}>
-              {sedie(t).map((s, i) => (
+            <g transform={`rotate(${t.rotazione} ${t.larghezza / 2} ${t.altezza / 2})`}>
+              {sedieDaDisegnare(t, p.apparecchiatura).filter((s) => !sediaCoperta(t, s, altri(t0))).map((s, i) => (
                 // Sedia bistrot vista dall'alto: seduta tonda e schienale ad arco sul lato lontano dal tavolo.
                 <g
                   key={i}
                   class={`piantina__sedia piantina__sedia--${s.colore ?? 'neutra'}${s.aggiuntiva ? ' piantina__sedia--aggiuntiva' : ''}`}
                   transform={`translate(${s.cx} ${s.cy}) rotate(${ANGOLO_LATO[s.lato]})`}
                 >
-                  <circle class="piantina__seduta" r={RAGGIO_SEDIA - 3.5} cy={1.5} />
+                  <Seduta />
                   <path
                     class="piantina__schienale"
                     d={s.braccioli ? SCHIENALE_CON_BRACCIOLI : SCHIENALE_SENZA_BRACCIOLI}
@@ -408,14 +598,16 @@ export function Piantina(p: Props) {
               <rect class="piantina__piano" width={t.larghezza} height={t.altezza} rx={8} />
             </g>
             {!nascondiNome && (
-              <text class="piantina__nome" x={cx} y={p.note?.get(t.id) ? cy - 6 : cy}>
-                {t.nome}
-              </text>
-            )}
-            {!nascondiNome && p.note?.get(t.id) && (
-              <text class="piantina__nota" x={cx} y={cy + 16}>
-                {p.note.get(t.id)}
-              </text>
+              <g class="piantina__etichetta">
+                <text class="piantina__nome" x={cx} y={p.note?.get(t.id) ? cy - 9 : cy}>
+                  {nomeDi(t)}
+                </text>
+                {p.note?.get(t.id) && (
+                  <text class="piantina__nota" x={cx} y={cy + 18}>
+                    {p.note.get(t.id)}
+                  </text>
+                )}
+              </g>
             )}
           </g>
         );
@@ -427,9 +619,9 @@ export function Piantina(p: Props) {
         const r = contorno(membri.map((t) => ingombro(pos(t))));
         const nota = membri.map((t) => p.note?.get(t.id)).find(Boolean);
         return (
-          <g key={`n-${u.id}`} class="piantina__etichetta-doppio" aria-hidden="true">
+          <g key={`n-${u.id}`} class={`piantina__etichetta-doppio tavolo--${stato(membri[0]!)}`} aria-hidden="true">
             <text class="piantina__nome" x={r.x + r.larghezza / 2} y={r.y + r.altezza / 2 - (nota ? 6 : 0)}>
-              {u.nome}
+              {p.numeri?.get(membri[0]?.id ?? '') ?? u.nome}
             </text>
             {nota && (
               <text class="piantina__nota" x={r.x + r.larghezza / 2} y={r.y + r.altezza / 2 + 16}>
@@ -440,15 +632,32 @@ export function Piantina(p: Props) {
         );
       })}
 
-      {/* Tavoli uniti: un tavolo solo, con il nome della combinazione e della prenotazione */}
+      {/* Numero dei tavoli attaccati (es. uniti per la serata), una volta sola */}
+      {unitaNumerate.map(([numero, membri]) => {
+        const r = contorno(membri.map((t) => ingombro(pos(t))));
+        const nota = membri.map((t) => p.note?.get(t.id)).find(Boolean);
+        return (
+          <g key={`u-${numero}`} class={`piantina__etichetta-doppio tavolo--${stato(membri[0]!)}`} aria-hidden="true">
+            <text class="piantina__nome" x={r.x + r.larghezza / 2} y={r.y + r.altezza / 2 - (nota ? 6 : 0)}>
+              {numero}
+            </text>
+            {nota && (
+              <text class="piantina__nota" x={r.x + r.larghezza / 2} y={r.y + r.altezza / 2 + 16}>
+                {nota}
+              </text>
+            )}
+          </g>
+        );
+      })}
+
+      {/* Tavoli uniti per una prenotazione: nome della combinazione e della prenotazione sopra i tavoli */}
       {gruppi.map((g) => {
         const membri = p.tavoli.filter((t) => g.ids.includes(t.id));
         const r = contorno(membri.map((t) => ingombro(pos(t))));
         const cx = r.x + r.larghezza / 2;
         const cy = r.y + r.altezza / 2;
         return (
-          <g key={`g-${g.ids.join('|')}`} class={`piantina__unione tavolo--${stato(membri[0]!)}`} aria-hidden="true">
-            <rect class="piantina__piano" x={r.x} y={r.y} width={r.larghezza} height={r.altezza} rx={8} />
+          <g key={`gn-${g.ids.join('|')}`} class={`piantina__unione piantina__unione--nome tavolo--${stato(membri[0]!)}`} aria-hidden="true">
             <text
               class={`piantina__nome${r.larghezza < 120 ? ' piantina__nome--stretto' : ''}`}
               x={cx}
@@ -469,11 +678,80 @@ export function Piantina(p: Props) {
       {[...icone].map(([chiave, { r, n }]) => (
         <IconaSeggiolone key={`s-${chiave}`} x={r.x + r.larghezza - LATO_ICONA + 6} y={r.y - 6} n={n} />
       ))}
+      </g>
     </svg>
   );
 }
 
 const LATO_ICONA = 34;
+
+/** Entro questa distanza (cm) dal centro del tavolo, la linea guida lo aggancia. */
+const DISTANZA_AGGANCIO_GUIDA = 45;
+
+/** Fuori dall'editor i tavoli si disegnano un po' più grandi del vero: sono la cosa da leggere e toccare. */
+const SCALA_TAVOLI = 1.25;
+
+/** Tavoli attaccati possono toccarsi: si accetta al massimo questa sovrapposizione (cm). */
+const SOVRAPPOSIZIONE_AMMESSA = 2;
+
+/** Di quanto si sovrappongono due rettangoli (il lato più corto dell'intersezione, 0 se non si toccano). */
+function sovrapposizione(a: Rettangolo, b: Rettangolo): number {
+  const ox = Math.min(a.x + a.larghezza, b.x + b.larghezza) - Math.max(a.x, b.x);
+  const oy = Math.min(a.y + a.altezza, b.y + b.altezza) - Math.max(a.y, b.y);
+  return ox > 0 && oy > 0 ? Math.min(ox, oy) : 0;
+}
+
+/** Quanto spazio occupano le sedie attorno a un tavolo (distanza dal bordo, raggio e bordo dello schienale). */
+const SPORGENZA_SEDIE = RAGGIO_SEDIA + 7 + RAGGIO_SEDIA + 3;
+/** Spazio libero che resta almeno tra le sedie di due gruppi vicini (cm, prima dell'ingrandimento). */
+const SPAZIO_TRA_SEDIE = 12;
+
+/**
+ * Ingrandimento massimo di due gruppi di tavoli (ognuno attorno al suo centro) perché, sedie comprese, non si
+ * sovrappongano: basta che restino separati in orizzontale o in verticale.
+ */
+function scalaMassima(a: Rettangolo, b: Rettangolo): number {
+  const dx = Math.abs(a.x + a.larghezza / 2 - (b.x + b.larghezza / 2));
+  const dy = Math.abs(a.y + a.altezza / 2 - (b.y + b.altezza / 2));
+  const mx = (a.larghezza + b.larghezza) / 2 + 2 * SPORGENZA_SEDIE + SPAZIO_TRA_SEDIE;
+  const my = (a.altezza + b.altezza) / 2 + 2 * SPORGENZA_SEDIE + SPAZIO_TRA_SEDIE;
+  return Math.max(dx / mx, dy / my);
+}
+
+/** Due ingombri si toccano o si sovrappongono (tolleranza di 2 cm). */
+function toccaBordo(a: Rettangolo, b: Rettangolo): boolean {
+  return a.x <= b.x + b.larghezza + 2 && b.x <= a.x + a.larghezza + 2 && a.y <= b.y + b.altezza + 2 && b.y <= a.y + a.altezza + 2;
+}
+
+/**
+ * Sedie di un tavolo nella serata: nessuna se è unito ad altri (le disegna il gruppo), le aggiuntive solo quelle
+ * in uso (e piene, perché ci sono davvero). Senza apparecchiatura: quelle configurate.
+ */
+function sedieDaDisegnare(t: Tavolo, a: Apparecchiatura | undefined): Sedia[] {
+  const tutte = sedie(t);
+  if (!a) return tutte;
+  if (a.tavoliInGruppo.has(t.id)) return [];
+  let usate = a.aggiuntiveUsate.get(t.id) ?? 0;
+  return tutte.flatMap((s) => {
+    if (!s.aggiuntiva) return [s];
+    if (usate <= 0) return [];
+    usate--;
+    return [{ ...s, aggiuntiva: false }];
+  });
+}
+
+const COLORE_TIPO: Record<TipoSedia, ColoreSedia> = { nera: 'nera', verde: 'verde', 'verde-senza': 'verde' };
+
+/** La sedia cadrebbe sopra un altro tavolo (tavoli attaccati): non si disegna. */
+function sediaCoperta(t: Tavolo, s: Sedia, altri: Rettangolo[]): boolean {
+  // Posizione della sedia sulla piantina: ruotata attorno al centro del tavolo.
+  const a = (t.rotazione * Math.PI) / 180;
+  const dx = s.cx - t.larghezza / 2;
+  const dy = s.cy - t.altezza / 2;
+  const x = t.x + t.larghezza / 2 + dx * Math.cos(a) - dy * Math.sin(a);
+  const y = t.y + t.altezza / 2 + dx * Math.sin(a) + dy * Math.cos(a);
+  return altri.some((r) => x > r.x && x < r.x + r.larghezza && y > r.y && y < r.y + r.altezza);
+}
 
 /** Pavimento con le pareti dritte e il lato in alto a semicerchio. */
 function pavimentoArco(l: number, h: number): string {
@@ -491,13 +769,15 @@ function IconaSeggiolone({ x, y, n }: { x: number; y: number; n: number }) {
   const m = LATO_ICONA / 2;
   return (
     <g class="piantina__seggiolone" transform={`translate(${x} ${y})`} aria-hidden="true">
-      <circle cx={m} cy={m} r={m} />
-      <path transform="scale(1.31)" d="M9 6 V14 H18 M14 10.5 H20 M10 14 L7.5 21 M17 14 L19.5 21 M8.6 18 H18.4" />
-      {n > 1 && (
-        <text x={LATO_ICONA + 3} y={m}>
-          {n}
-        </text>
-      )}
+      <g class="piantina__seggiolone-icona">
+        <circle cx={m} cy={m} r={m} />
+        <path transform="translate(3 3) scale(1.17)" d="M7.5 3.5h9M8 3.5l1 8h6l1-8M6.5 11.5h11M9.3 11.5 7.5 20.5M14.7 11.5l1.8 9M8.4 16.5h7.2" />
+        {n > 1 && (
+          <text x={LATO_ICONA + 3} y={m}>
+            {n}
+          </text>
+        )}
+      </g>
     </g>
   );
 }
@@ -507,6 +787,7 @@ const VOCI_LEGENDA: { stato: StatoTavolo; testo: string }[] = [
   { stato: 'occupato', testo: 'Occupato' },
   { stato: 'prenotato', testo: 'Prenotato' },
   { stato: 'arrivato', testo: 'Arrivati' },
+  { stato: 'ritardo', testo: 'In ritardo' },
   { stato: 'proposto', testo: 'Proposto' },
   { stato: 'selezionato', testo: 'Scelto' },
   { stato: 'inattivo', testo: 'Disattivato' },
@@ -525,19 +806,55 @@ export function Legenda({ stati }: { stati: StatoTavolo[] }) {
   );
 }
 
-/** Riquadro scorrevole con i comandi di zoom attorno a una piantina. */
+/**
+ * Riquadro scorrevole con i comandi di zoom attorno a una piantina, e il pulsante per vederla a schermo intero
+ * (si legge meglio; si chiude con "Chiudi" o con Esc).
+ */
 export function ContenitorePiantina({ children }: { children: ComponentChildren }) {
   const [zoom, setZoom] = useState(1);
+  const [schermoIntero, setSchermoIntero] = useState(false);
+
+  useEffect(() => {
+    if (!schermoIntero) return;
+    const tasto = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !document.querySelector('dialog[open]')) {
+        e.stopImmediatePropagation();
+        setSchermoIntero(false);
+      }
+    };
+    // In cattura: chiude prima questa vista, non quella sotto (es. "Modifica sale").
+    window.addEventListener('keydown', tasto, true);
+    return () => window.removeEventListener('keydown', tasto, true);
+  }, [schermoIntero]);
+
+  const comandi = (
+    <div class="contenitore-piantina__zoom">
+      <button type="button" aria-label="Riduci" disabled={zoom <= 1} onClick={() => setZoom((z) => Math.max(1, z - 0.5))}>
+        <Icona nome="zoomMeno" />
+      </button>
+      <button type="button" aria-label="Ingrandisci" disabled={zoom >= 3} onClick={() => setZoom((z) => Math.min(3, z + 0.5))}>
+        <Icona nome="zoomPiu" />
+      </button>
+      {schermoIntero ? (
+        <button type="button" class="primario" onClick={() => setSchermoIntero(false)}>
+          Chiudi
+        </button>
+      ) : (
+        <button type="button" aria-label="Piantina a schermo intero" title="Schermo intero" onClick={() => setSchermoIntero(true)}>
+          <Icona nome="intero" />
+        </button>
+      )}
+    </div>
+  );
+
   return (
-    <div class="contenitore-piantina">
-      <div class="contenitore-piantina__zoom">
-        <button type="button" aria-label="Riduci" disabled={zoom <= 1} onClick={() => setZoom((z) => Math.max(1, z - 0.5))}>
-          −
-        </button>
-        <button type="button" aria-label="Ingrandisci" disabled={zoom >= 3} onClick={() => setZoom((z) => Math.min(3, z + 0.5))}>
-          +
-        </button>
-      </div>
+    <div
+      class={`contenitore-piantina${schermoIntero ? ' contenitore-piantina--schermo-intero' : ''}`}
+      role={schermoIntero ? 'dialog' : undefined}
+      aria-modal={schermoIntero || undefined}
+      aria-label={schermoIntero ? 'Piantina a schermo intero' : undefined}
+    >
+      {comandi}
       <div class="contenitore-piantina__area" style={{ '--zoom': String(zoom) }} data-zoom={zoom > 1 ? 'si' : 'no'}>
         {children}
       </div>

@@ -83,6 +83,18 @@ describe('prenotazioni', () => {
     expect(await d.getPrenotazioni('2026-12-05')).toHaveLength(0);
   });
 
+  it('"andati via": tiene l\'orario di arrivo, segna l\'uscita e libera il tavolo', async () => {
+    const d = await dbNuovo();
+    const p = await d.creaPrenotazione(nuova());
+    const arrivato = await d.salvaPrenotazione({ ...p, stato: 'arrivato' });
+    const via = await d.salvaPrenotazione({ ...arrivato, stato: 'andato_via' });
+    expect(via.arrivatoAlle).toBe(arrivato.arrivatoAlle);
+    expect(via.andatoViaAlle).toBeTruthy();
+    const ritorno = await d.salvaPrenotazione({ ...via, stato: 'arrivato' });
+    expect(ritorno.andatoViaAlle).toBeUndefined();
+    expect(ritorno.arrivatoAlle).toBe(arrivato.arrivatoAlle);
+  });
+
   it('aggiorna stato e orario di arrivo, e toglie l\'arrivo se si annulla', async () => {
     const d = await dbNuovo();
     const p = await d.creaPrenotazione(nuova());
@@ -91,6 +103,25 @@ describe('prenotazioni', () => {
     const annullato = await d.salvaPrenotazione({ ...arrivato, stato: 'in_attesa' });
     expect(annullato.arrivatoAlle).toBeUndefined();
     expect((await d.getPrenotazioni(p.data))[0]?.stato).toBe('in_attesa');
+  });
+});
+
+describe('tag delle prenotazioni', () => {
+  it('salva i tag e il motivo, che resta solo con "da non riprendere"', async () => {
+    const d = await dbNuovo();
+    const p = await d.creaPrenotazione(nuova({ tag: ['senza-glutine', 'da-non-riprendere'], motivoBlocco: '  Scortesi  ' }));
+    expect(p.tag).toEqual(['senza-glutine', 'da-non-riprendere']);
+    expect(p.motivoBlocco).toBe('Scortesi');
+    const senza = await d.salvaPrenotazione({ ...p, tag: ['senza-glutine'] });
+    expect(senza.motivoBlocco).toBeUndefined();
+    const nessuno = await d.salvaPrenotazione({ ...senza, tag: [] });
+    expect('tag' in nessuno).toBe(false);
+  });
+
+  it('rifiuta tag sconosciuti o ripetuti', async () => {
+    const d = await dbNuovo();
+    await expect(d.creaPrenotazione(nuova({ tag: ['vip' as never] }))).rejects.toBeInstanceOf(ErroreValidazione);
+    await expect(d.creaPrenotazione(nuova({ tag: ['compleanno', 'compleanno'] }))).rejects.toBeInstanceOf(ErroreValidazione);
   });
 });
 
@@ -125,6 +156,32 @@ describe('tavoli e unioni', () => {
     await expect(
       d.salvaUnione({ id: 'u-x', nome: 'X', tipo: 'frequente', tavoliIds: ['t-1', 't-999'], postiMax: 5, postiIdeali: 4, divisibile: false }),
     ).rejects.toBeInstanceOf(ErroreValidazione);
+  });
+
+  it('disposizione solo per una serata: si salva, si annulla, e chi era su un tavolo tolto torna senza tavolo', async () => {
+    const d = await dbNuovo();
+    const saletta = await d.getTavoli('saletta');
+    const extra = { ...saletta[0]!, id: 'sera-22', nome: '22' };
+    const disposizione = { tavoli: [...saletta, extra], unioni: [] };
+    expect(await d.salvaDisposizioneSerata('2026-12-05', 'saletta', disposizione)).toEqual([]);
+    expect((await d.getSerata('2026-12-05')).disposizioni?.saletta?.tavoli).toHaveLength(5);
+    // Le altre serate e la piantina di sempre non cambiano.
+    expect((await d.getSerata('2026-12-06')).disposizioni).toBeUndefined();
+    expect(await d.getTavoli('saletta')).toHaveLength(4);
+
+    await d.creaPrenotazione(nuova({ nome: 'Sul 22', tavoliIds: ['sera-22'] }));
+    await d.creaPrenotazione(nuova({ nome: 'Sul 18', tavoliIds: ['t-saletta-18'] }));
+    expect(await d.salvaDisposizioneSerata('2026-12-05', 'saletta', null)).toEqual(['Sul 22']);
+    const prenotazioni = await d.getPrenotazioni('2026-12-05');
+    expect(prenotazioni.find((p) => p.nome === 'Sul 22')?.tavoliIds).toEqual([]);
+    expect(prenotazioni.find((p) => p.nome === 'Sul 18')?.tavoliIds).toEqual(['t-saletta-18']);
+    expect((await d.getSerata('2026-12-05')).disposizioni).toBeUndefined();
+  });
+
+  it("rifiuta una disposizione della serata con un tavolo di un'altra sala", async () => {
+    const d = await dbNuovo();
+    const [principale] = await d.getTavoli('sala-principale');
+    await expect(d.salvaDisposizioneSerata('2026-12-05', 'saletta', { tavoli: [principale!], unioni: [] })).rejects.toBeInstanceOf(ErroreValidazione);
   });
 
   it('salva le modifiche di un tavolo', async () => {

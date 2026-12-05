@@ -5,6 +5,7 @@ import {
   COLORI_SEDIA,
   FORME_SALA,
   STATI_PRENOTAZIONE,
+  TAG_PRENOTAZIONE,
   type ColoreSedia,
   TIPI_ELEMENTI,
   type ConfigTurni,
@@ -18,8 +19,12 @@ import {
 import { isData, isOra, minutiSerata } from './date';
 
 export const LIMITI = {
+  /** Tavoli (e unioni) al massimo in una sala disposta per una serata. */
+  tavoliPerSala: 200,
   nome: 80,
   note: 500,
+  /** Motivo di "da non riprendere": breve. */
+  motivoBlocco: 120,
   telefono: 25,
   nomeTavolo: 20,
   persone: 200,
@@ -106,11 +111,23 @@ export function erroriPrenotazione(p: Prenotazione): string[] {
     }
   }
   if (!testoValido(p.note, LIMITI.note, false)) e.push(`Le note possono avere al massimo ${LIMITI.note} caratteri.`);
+  if (p.tag !== undefined) {
+    if (!Array.isArray(p.tag) || !p.tag.every((t) => TAG_PRENOTAZIONE.includes(t)) || new Set(p.tag).size !== p.tag.length) {
+      e.push('Tag della prenotazione non validi.');
+    }
+  }
+  if (p.motivoBlocco !== undefined) {
+    if (!p.tag?.includes('da-non-riprendere')) e.push('Il motivo si scrive solo per chi è da non riprendere.');
+    if (!testoValido(p.motivoBlocco, LIMITI.motivoBlocco, false)) {
+      e.push(`Il motivo può avere al massimo ${LIMITI.motivoBlocco} caratteri.`);
+    }
+  }
   if (!elencoId(p.tavoliIds)) e.push('Elenco tavoli non valido.');
   if (p.salaId !== undefined && !idValido(p.salaId)) e.push('Sala non valida.');
   if (p.turno !== 1 && p.turno !== 2) e.push('Turno non valido.');
   if (!STATI_PRENOTAZIONE.includes(p.stato)) e.push('Stato non valido.');
   if (p.arrivatoAlle !== undefined && !isoValido(p.arrivatoAlle)) e.push('Orario di arrivo non valido.');
+  if (p.andatoViaAlle !== undefined && !isoValido(p.andatoViaAlle)) e.push('Orario di uscita non valido.');
   if (!isoValido(p.creataIl) || !isoValido(p.modificataIl)) e.push('Date di creazione/modifica non valide.');
   return e;
 }
@@ -175,7 +192,35 @@ export function erroriSerata(s: Serata): string[] {
   const e = erroriTurni(s);
   if (!isData(s.data)) e.push('Data della serata non valida.');
   if (typeof s.salaSottoAperta !== 'boolean') e.push('Impostazione della sala tavoloni non valida.');
+  if (s.disposizioni !== undefined) e.push(...erroriDisposizioni(s.disposizioni));
   return e;
+}
+
+/** Disposizioni delle sale per una serata: tavoli e unioni validi, ogni tavolo nella sua sala. */
+function erroriDisposizioni(d: unknown): string[] {
+  if (!isOggetto(d)) return ['Disposizione della serata non valida.'];
+  const voci = Object.entries(d);
+  if (voci.length > 50) return ['Troppe sale disposte per la serata.'];
+  for (const [salaId, disp] of voci) {
+    if (!idValido(salaId) || !isOggetto(disp) || !Array.isArray(disp.tavoli) || !Array.isArray(disp.unioni)) {
+      return ['Disposizione della serata non valida.'];
+    }
+    if (disp.tavoli.length > LIMITI.tavoliPerSala || disp.unioni.length > LIMITI.tavoliPerSala) {
+      return ['Troppi tavoli nella disposizione della serata.'];
+    }
+    const tavoli = disp.tavoli as Tavolo[];
+    for (const t of tavoli) {
+      if (!isOggetto(t) || erroriTavolo(t).length > 0 || t.salaId !== salaId) return ['Un tavolo della serata non è valido.'];
+    }
+    const ids = new Set(tavoli.map((t) => t.id));
+    if (ids.size !== tavoli.length) return ['Due tavoli della serata hanno lo stesso identificativo.'];
+    for (const u of disp.unioni as Unione[]) {
+      if (!isOggetto(u) || erroriUnione(u).length > 0 || !u.tavoliIds.every((id) => ids.has(id))) {
+        return ['Un\'unione della serata non è valida.'];
+      }
+    }
+  }
+  return [];
 }
 
 export function erroriImpostazioni(i: Impostazioni): string[] {

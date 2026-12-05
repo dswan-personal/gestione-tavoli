@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Prenotazione } from '../data/tipi';
-import { cercaClienti, chiaveCliente, clientiNoti, normalizzaNome, tavoliUltimaVolta } from './clienti';
+import { cercaClienti, chiaveCliente, clientiNoti, normalizzaNome, segnalazioneTelefono, tavoliUltimaVolta } from './clienti';
 
 let n = 0;
 function pren(over: Partial<Prenotazione> = {}): Prenotazione {
@@ -61,5 +61,24 @@ describe('clienti noti', () => {
     ];
     expect(tavoliUltimaVolta(oggi, storico)).toEqual(['t-12']);
     expect(tavoliUltimaVolta(pren({ nome: 'Nuovo' }), storico)).toEqual([]);
+  });
+});
+
+describe('numeri da non riprendere', () => {
+  const segnata = (over: Partial<Prenotazione> = {}) =>
+    pren({ telefono: '333 123 4567', tag: ['da-non-riprendere'], motivoBlocco: 'Scortesi con il personale', data: '2026-11-20', ...over });
+
+  it('riconosce lo stesso numero scritto in un altro modo, anche con +39', () => {
+    const storico = [segnata()];
+    expect(segnalazioneTelefono('+39 3331234567', storico)).toEqual({ data: '2026-11-20', nome: 'Marco', motivo: 'Scortesi con il personale' });
+    expect(segnalazioneTelefono('333-123-4567', storico)?.data).toBe('2026-11-20');
+  });
+
+  it('non segnala numeri diversi, troppo corti o la prenotazione stessa', () => {
+    const s = segnata();
+    expect(segnalazioneTelefono('333 999 0000', [s])).toBeUndefined();
+    expect(segnalazioneTelefono('123', [segnata({ telefono: '123' })])).toBeUndefined();
+    expect(segnalazioneTelefono('333 123 4567', [s], s.id)).toBeUndefined();
+    expect(segnalazioneTelefono('333 123 4567', [pren({ telefono: '333 123 4567' })])).toBeUndefined();
   });
 });

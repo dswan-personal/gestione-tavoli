@@ -98,3 +98,16 @@ describe('statistiche', () => {
     expect(s.tavoliPiuUsati[1]).toMatchObject({ etichetta: '4', prenotazioni: 1 });
   });
 });
+
+describe('statistiche con i clienti andati via', () => {
+  it('contano come venuti', () => {
+    const base = { data: '2026-12-05', ora: '20:00', nome: 'X', persone: 2, tavoliIds: [], turno: 1 as const, creataIl: '', modificataIl: '' };
+    const lista: Prenotazione[] = [
+      { ...base, id: 'a', stato: 'arrivato' },
+      { ...base, id: 'b', stato: 'andato_via' },
+      { ...base, id: 'c', stato: 'non_presentato' },
+    ];
+    const st = calcolaStatistiche(lista, TAVOLI_INIZIALI, UNIONI_INIZIALI);
+    expect(st).toMatchObject({ arrivate: 2, nonPresentati: 1 });
+  });
+});

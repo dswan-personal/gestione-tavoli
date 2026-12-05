@@ -14,11 +14,12 @@ import { isOra } from '../logic/date';
 import { LIMITI } from '../logic/validazione';
 import { messaggioErrore } from '../ui/errori';
 import { PulsanteConferma } from '../ui/PulsanteConferma';
+import { applicaTema } from '../ui/tema';
 
 const TEMI: { valore: Imp['tema']; etichetta: string }[] = [
   { valore: 'sistema', etichetta: 'Come il dispositivo' },
-  { valore: 'scuro', etichetta: 'Scuro' },
-  { valore: 'chiaro', etichetta: 'Chiaro' },
+  { valore: 'scuro', etichetta: 'Serata (scuro)' },
+  { valore: 'chiaro', etichetta: 'Giorno (chiaro)' },
 ];
 
 function testoUltimoBackup(iso: string | undefined): string {
@@ -69,7 +70,7 @@ export function Impostazioni() {
   }
 
   async function cambiaTema(tema: Imp['tema']) {
-    document.documentElement.dataset.tema = tema;
+    applicaTema(tema);
     await salva({ ...imp!, tema }, 'Tema salvato.');
   }
 

@@ -485,7 +485,101 @@ export const MIGRAZIONI: Migrazione[] = [
       })();
     },
   },
+  {
+    versione: 15,
+    descrizione: "Nuovo stato 'andato_via' e campo andatoViaAlle (nessun dato da convertire)",
+    applica() {
+      // Le prenotazioni salvate restano valide: lo stato nuovo si usa solo da ora in poi.
+    },
+  },
+  {
+    versione: 16,
+    descrizione: 'Disposizione delle sale per una sola serata (Serata.disposizioni; nessun dato da convertire)',
+    applica() {
+      // Le serate salvate restano valide: senza disposizioni vale la piantina di sempre.
+    },
+  },
+  {
+    versione: 17,
+    descrizione: 'Sedie: al 15 con i braccioli, al 16 quella di lato senza (correzione del titolare)',
+    applica(_db, tx) {
+      return (async () => {
+        const tavoli = tx.objectStore('tavoli');
+        // Solo se le sedute sono ancora quelle della versione 7 (non cambiate a mano).
+        const v7: Record<string, (s: Seduta) => boolean> = {
+          't-15': (s) => s.tipo === 'sedia' && s.lato === 'est' && s.senzaBraccioli === true,
+          't-16': (s) => s.tipo === 'sedia' && s.lato === 'nord' && !s.senzaBraccioli,
+        };
+        for (const nuovo of TAVOLI_INIZIALI.filter((t) => t.id in v7)) {
+          const t = await tavoli.get(nuovo.id);
+          if (!t || t.sedute.length !== nuovo.sedute.length || !t.sedute.some(v7[t.id]!)) continue;
+          const forma = (x: Seduta[]) => JSON.stringify(x.map(({ tipo, lato, quantita, colore }) => ({ tipo, lato, quantita, colore })));
+          if (forma(t.sedute) === forma(nuovo.sedute)) await tavoli.put({ ...t, sedute: nuovo.sedute });
+        }
+      })();
+    },
+  },
+  {
+    versione: 18,
+    descrizione: 'Colonna centrale più distanziata: le sedie di due tavoli vicini non si toccano',
+    applica(_db, tx) {
+      return (async () => {
+        const tavoli = tx.objectStore('tavoli');
+        for (const nuovo of TAVOLI_INIZIALI) {
+          const prima = Y_CENTRALI_V17[nuovo.nome];
+          if (prima === undefined) continue;
+          const t = await tavoli.get(nuovo.id);
+          // Solo i tavoli ancora dove li aveva messi la versione 7 (non spostati a mano).
+          if (t && t.x === 465 && t.y === prima) await tavoli.put({ ...t, y: nuovo.y });
+        }
+      })();
+    },
+  },
+  {
+    versione: 19,
+    descrizione: "Colonna centrale a 130 cm: l'ultimo tavolo non tocca il banco pizza",
+    applica(_db, tx) {
+      return (async () => {
+        const tavoli = tx.objectStore('tavoli');
+        for (const nuovo of TAVOLI_INIZIALI) {
+          const prima = Y_CENTRALI_V18[nuovo.nome];
+          if (prima === undefined) continue;
+          const t = await tavoli.get(nuovo.id);
+          if (t && t.x === 465 && t.y === prima) await tavoli.put({ ...t, y: nuovo.y });
+        }
+      })();
+    },
+  },
+  {
+    versione: 20,
+    descrizione: 'Tag delle prenotazioni e motivo di "da non riprendere" (nessun dato da convertire)',
+    applica() {
+      // Le prenotazioni salvate restano valide: senza tag.
+    },
+  },
 ];
+
+/** Altezze (y) dei tavoli centrali nella versione 18. */
+export const Y_CENTRALI_V18: Readonly<Record<string, number>> = {
+  '10': 235,
+  '9': 440,
+  '8': 645,
+  '7': 850,
+  '7b': 920,
+  '6': 1125,
+  '6b': 1195,
+};
+
+/** Altezze (y) dei tavoli centrali fino alla versione 17. */
+export const Y_CENTRALI_V17: Readonly<Record<string, number>> = {
+  '10': 250,
+  '9': 420,
+  '8': 590,
+  '7': 760,
+  '7b': 830,
+  '6': 1000,
+  '6b': 1070,
+};
 
 /** Posizioni [x, y, rotazione] dei tavoli della saletta nella versione 11 (sala ovale). */
 export const POSIZIONI_SALETTA_V11: Readonly<Record<string, [number, number, number]>> = {

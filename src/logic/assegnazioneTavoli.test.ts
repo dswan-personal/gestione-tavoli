@@ -336,3 +336,13 @@ describe('sala tavoloni (unioni libere)', () => {
     expect(p?.posti.max).toBeGreaterThanOrEqual(14);
   });
 });
+
+describe('clienti andati via', () => {
+  it("liberano il tavolo: si può dare a un'altra prenotazione nello stesso turno", () => {
+    const via = pren(['12'], { stato: 'andato_via' });
+    expect(tavoliOccupati([via], 1).has(T('12'))).toBe(false);
+    expect(conflitti([T('12')], [via], 1)).toEqual([]);
+    const occupato = pren(['12'], { stato: 'arrivato' });
+    expect(conflitti([T('12')], [occupato], 1)).toHaveLength(1);
+  });
+});
