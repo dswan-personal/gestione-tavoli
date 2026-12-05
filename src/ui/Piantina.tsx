@@ -109,6 +109,8 @@ interface Sedia {
   colore?: ColoreSedia;
   aggiuntiva: boolean;
   braccioli: boolean;
+  /** Al posto della sedia c'è un seggiolone. */
+  seggiolone?: boolean;
 }
 
 // Sedia vista dall'alto, dal design system: seduta squadrata e schienale ad arco lontano dal tavolo; con i braccioli
@@ -544,6 +546,12 @@ export function Piantina(p: Props) {
         </g>
       ))}
 
+      {/* Seggioloni dei gruppi, al posto di una sedia */}
+      {p.apparecchiatura?.seggioloniGruppi.filter((s) => idsSala.has(s.tavoloId)).map((s, i) => {
+        const q = ingrandito(s.x, s.y, s.tavoloId);
+        return <SeggiolonePosto key={`sgg-${i}`} x={q.x} y={q.y} scala={scalaTavolo(s.tavoloId)} />;
+      })}
+
       {p.tavoli.map((t0) => {
         const t = pos(t0);
         const st = stato(t0);
@@ -586,7 +594,9 @@ export function Piantina(p: Props) {
             }}
           >
             <g transform={`rotate(${t.rotazione} ${t.larghezza / 2} ${t.altezza / 2})`}>
-              {sedieDaDisegnare(t, p.apparecchiatura).filter((s) => !sediaCoperta(t, s, altri(t0))).map((s, i) => (
+              {sedieDaDisegnare(t, p.apparecchiatura).filter((s) => !sediaCoperta(t, s, altri(t0))).map((s, i) => s.seggiolone ? (
+                <SeggiolonePosto key={i} x={s.cx} y={s.cy} />
+              ) : (
                 // Sedia bistrot vista dall'alto: seduta tonda e schienale ad arco sul lato lontano dal tavolo.
                 <g
                   key={i}
@@ -679,16 +689,11 @@ export function Piantina(p: Props) {
         );
       })}
 
-      {/* Seggioloni: icona nell'angolo in alto a destra del tavolo */}
-      {[...icone].map(([chiave, { r, n }]) => (
-        <IconaSeggiolone key={`s-${chiave}`} x={r.x + r.larghezza - LATO_ICONA + 6} y={r.y - 6} n={n} />
-      ))}
       </g>
     </svg>
   );
 }
 
-const LATO_ICONA = 34;
 
 /** Entro questa distanza (cm) dal centro del tavolo, la linea guida lo aggancia. */
 const DISTANZA_AGGANCIO_GUIDA = 45;
@@ -737,12 +742,15 @@ function sedieDaDisegnare(t: Tavolo, a: Apparecchiatura | undefined): Sedia[] {
   if (!a) return tutte;
   if (a.tavoliInGruppo.has(t.id)) return [];
   let usate = a.aggiuntiveUsate.get(t.id) ?? 0;
-  return tutte.flatMap((s) => {
+  const out = tutte.flatMap((s) => {
     if (!s.aggiuntiva) return [s];
     if (usate <= 0) return [];
     usate--;
     return [{ ...s, aggiuntiva: false }];
   });
+  // Il seggiolone prende il posto delle ultime sedie (quelle aggiuntive, se ci sono).
+  const seggioloni = Math.min(out.length, a.seggioloniAlTavolo.get(t.id) ?? 0);
+  return out.map((s, i) => (i >= out.length - seggioloni ? { ...s, seggiolone: true } : s));
 }
 
 const COLORE_TIPO: Record<TipoSedia, ColoreSedia> = { nera: 'nera', verde: 'verde', 'verde-senza': 'verde' };
@@ -769,23 +777,19 @@ function siToccano(a: Rettangolo, b: Rettangolo): boolean {
   return a.x < b.x + b.larghezza && b.x < a.x + a.larghezza && a.y < b.y + b.altezza && b.y < a.y + a.altezza;
 }
 
-/** Seggiolone visto di lato, dentro un tondino: indica che al tavolo c'è un bambino. */
-function IconaSeggiolone({ x, y, n }: { x: number; y: number; n: number }) {
-  const m = LATO_ICONA / 2;
+/** Seggiolone al posto di una sedia: l'icona del set dentro un tondino, sempre dritta. */
+function SeggiolonePosto({ x, y, scala = 1 }: { x: number; y: number; scala?: number }) {
   return (
-    <g class="piantina__seggiolone" transform={`translate(${x} ${y})`} aria-hidden="true">
+    <g class="piantina__seggiolone" transform={`translate(${x} ${y})${scala !== 1 ? ` scale(${scala})` : ''}`} aria-hidden="true">
       <g class="piantina__seggiolone-icona">
-        <circle cx={m} cy={m} r={m} />
-        <path transform="translate(3 3) scale(1.17)" d="M7.5 3.5h9M8 3.5l1 8h6l1-8M6.5 11.5h11M9.3 11.5 7.5 20.5M14.7 11.5l1.8 9M8.4 16.5h7.2" />
-        {n > 1 && (
-          <text x={LATO_ICONA + 3} y={m}>
-            {n}
-          </text>
-        )}
+        <circle r={RAGGIO_SEGGIOLONE} />
+        <path transform="translate(-8.4 -8.4) scale(0.7)" d="M7.5 3.5h9M8 3.5l1 8h6l1-8M6.5 11.5h11M9.3 11.5 7.5 20.5M14.7 11.5l1.8 9M8.4 16.5h7.2" />
       </g>
     </g>
   );
 }
+
+const RAGGIO_SEGGIOLONE = 11;
 
 const VOCI_LEGENDA: { stato: StatoTavolo; testo: string }[] = [
   { stato: 'libero', testo: 'Libero' },

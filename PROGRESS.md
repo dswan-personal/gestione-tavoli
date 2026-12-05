@@ -453,3 +453,19 @@ Decisioni dell'utente:
 - Prova con il sabato di prova: giù Bianchi 10, Caruso 8, Gallo 7, Barbieri 6, Ferrara 6; sopra nessuno stretto.
 - Da chiedere: per un gruppo da 4 sopra l'app unisce 10 + 9 (unione frequente); il titolare nel suo esempio ha
   unito 9 + 8 lasciando libero il 10. Capire se il 10 va tenuto libero di preferenza.
+
+## Sedie una per persona, seggioloni e ordine delle sale (2026-12-05, regole del titolare)
+
+- A ogni tavolo senza divanetto (centrali, doppi, saletta, sala tavoloni) tante sedie quante persone: quando le
+  sedie del tavolo non tornano, il tavolo si disegna come gruppo (`apparecchia` in `logic/sedie.ts`) e quelle in
+  più si contano tra le sedie che avanzano. Solo ai tavoli a muro con il divanetto ci possono essere meno sedie.
+- Bug Caruso (8 persone, 6 sedie disegnate): le sedie ora si disegnano sempre tutte; se nella zona non bastano si
+  prendono dall'altra (su/giù) e solo dopo l'avviso dice quante mancano.
+- Seggiolone: prende il posto di una sedia (capotavola nei gruppi, l'ultima sedia ai tavoli singoli o doppi) e
+  sulla piantina c'è la sua icona lì, non più nell'angolo del tavolo. La sedia che lascia va tra quelle che avanzano.
+- Assegnazione: con il seggiolone, nella sala principale prima i tavoli centrali; a parità di posti chi ha il
+  seggiolone viene sistemato prima. Ordine delle sale: gruppi grandi giù (sala tavoloni aperta), poi sala
+  principale, poi saletta.
+- Contatore "Sedie che avanzano" (sopra e sala tavoloni) accanto alla piantina della Serata (`ContatoreSedie`).
+- Prova del sabato: De Santis 2 + 1 all'8 (centrale); Pellegrini 2 + 1 a muro perché i centrali erano già tutti
+  presi da gruppi più grandi. Sala tavoloni 37 sedie, 2 portate giù da sopra.

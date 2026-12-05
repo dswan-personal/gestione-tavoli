@@ -9,7 +9,7 @@ import { messaggioErrore } from '../ui/errori';
 import { caricaGiorno, decorazioniPiantina, nomeTavoli, NOMI_STATO, NOMI_TAG, postoPrenotazione, testoPersone, titoloData, type DatiGiorno } from '../ui/giorno';
 import { ModuloPrenotazione } from '../ui/ModuloPrenotazione';
 import { SaleSerata } from '../ui/SaleSerata';
-import { AvvisoSedie } from '../ui/SedieFuori';
+import { AvvisoSedie, ContatoreSedie } from '../ui/SedieFuori';
 import { Icona } from '../ui/Icone';
 import { IconeTag } from '../ui/IconeTag';
 import { salaDispostaPerSerata } from '../logic/disposizione';
@@ -343,6 +343,7 @@ export function Serata() {
               <Legenda stati={['libero', 'prenotato', 'arrivato', 'ritardo', 'selezionato']} />
             </div>
             <aside class="piantina-serata__dettaglio" aria-live="polite">
+              <ContatoreSedie apparecchiatura={decorazioni.apparecchiatura} />
               {dettaglio && <ul class="lista-schede">{scheda(dettaglio)}</ul>}
               {tavoloLibero && (
                 <div class="scheda">

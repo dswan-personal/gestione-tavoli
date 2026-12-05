@@ -104,11 +104,17 @@ Regole grafiche dell'app. Valgono per ogni pagina nuova e per ogni modifica alla
   non si può lasciare sopra un altro.
 - **Sedie viste dall'alto** (design system): seduta squadrata del colore della sedia e schienale ad arco lontano
   dal tavolo; con i braccioli lo schienale scende lungo i fianchi. Nere ai tavoli 7–10 e in saletta, verdi ai
-  tavoli a muro, al 6 e nella sala tavoloni. Le sedie "da aggiungere" nella serata compaiono solo se servono. Nella **sala tavoloni** ogni tavolo occupato ha
-  solo le sedie di chi si siede (le altre si contano tra quelle fuori); ogni piantina disegna solo le sedie dei suoi tavoli.
+  tavoli a muro, al 6 e nella sala tavoloni. Le sedie "da aggiungere" nella serata compaiono solo se servono. **A ogni tavolo senza divanetto** (centrali,
+  saletta, sala tavoloni) tante sedie quante persone, né una di più né una di meno: le altre si contano tra quelle
+  che avanzano. Solo ai tavoli a muro con il divanetto ci possono essere meno sedie. Le sedie si disegnano sempre
+  tutte, anche quando non bastano (l'avviso dice quante mancano); prima si prendono dall'altra sala. Ogni piantina
+  disegna solo le sedie dei suoi tavoli.
 - **Tavoli uniti:** si vedono come più tavoli attaccati (come il 5 + 5b); unendoli nell'editor si accostano da
   soli con una transizione. Niente tratteggi, cornici o fondi. Dove due tavoli si toccano non ci sono sedie.
-- **Seggiolone:** icona del set nel tondino, sull'angolo del tavolo.
+- **Seggiolone:** prende il posto di una sedia (a capotavola, se c'è): al suo posto l'icona del set nel tondino,
+  sempre dritta. La sedia che lascia si conta tra quelle che avanzano.
+- **Sedie che avanzano:** riquadro accanto alla piantina della serata, con il numero grande per sopra (sala e
+  saletta) e per la sala tavoloni, e sotto quali sono.
 - **Divanetti** lungo i muri tra le colonne; **colonne** dei due lati alla stessa altezza; **forma della sala**
   come quella vera (la saletta ha il fondo ad arco); niente piante.
 - **Orientamento:** quando lo spazio è più largo che alto, le sale lunghe si mostrano in orizzontale; le scritte

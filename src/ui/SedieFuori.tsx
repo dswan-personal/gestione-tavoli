@@ -44,3 +44,30 @@ export function SedieFuori({ apparecchiatura, titolo = 'Sedie fuori' }: { appare
     </div>
   );
 }
+
+const NOMI_ZONA_CONTATORE: Record<Zona, string> = { sopra: 'Sopra (sala e saletta)', tavoloni: 'Sala tavoloni' };
+
+/** Contatore accanto alla piantina: quante sedie avanzano, sopra e giù, e quali. */
+export function ContatoreSedie({ apparecchiatura }: { apparecchiatura: Apparecchiatura }) {
+  return (
+    <div class="scheda contatore-sedie" aria-live="polite">
+      <h2 class="contatore-sedie__titolo">Sedie che avanzano</h2>
+      <dl class="contatore-sedie__zone">
+        {(['sopra', 'tavoloni'] as const).map((z) => {
+          const c = apparecchiatura.fuori[z];
+          const n = TIPI_SEDIA.reduce((s, k) => s + Math.max(0, c[k]), 0);
+          return (
+            <div key={z} class="contatore-sedie__zona">
+              <dt>{NOMI_ZONA_CONTATORE[z]}</dt>
+              <dd>
+                <span class="contatore-sedie__numero">{n}</span>
+                <span class="contatore-sedie__tipi">{elenco(c)}</span>
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+      <AvvisoSedie apparecchiatura={apparecchiatura} />
+    </div>
+  );
+}

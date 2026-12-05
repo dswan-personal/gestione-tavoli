@@ -278,6 +278,18 @@ describe('seggioloni e colore delle sedie', () => {
     expect(primo(richiesta(postiRichiesti({ persone: 3, seggioloni: 1 })))?.posti.ideali).toBeGreaterThanOrEqual(4);
   });
 
+  it('con il seggiolone sopra prima i tavoli centrali', () => {
+    const centrali = new Set(TAVOLI_INIZIALI.filter((t) => t.unibile).map((t) => t.id));
+    for (const persone of [2, 3]) {
+      const p = primo(richiesta(persone + 1, { seggioloni: 1 }));
+      expect(p?.tavoliIds.every((id) => centrali.has(id))).toBe(true);
+    }
+    // Se i centrali sono occupati si va a muro.
+    const occupati = [pren(TAVOLI_INIZIALI.filter((t) => t.unibile).map((t) => t.nome))];
+    const ripiego = primo(richiesta(4, { seggioloni: 1, prenotazioni: occupati }));
+    expect(ripiego?.tavoliIds.some((id) => centrali.has(id))).toBe(false);
+  });
+
   it('conta i seggioloni impegnati nel turno dalle prenotazioni attive', () => {
     const lista = [
       pren(['1'], { seggioloni: 1 }),

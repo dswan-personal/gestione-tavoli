@@ -73,6 +73,15 @@ describe('assegnaTutte', () => {
     expect(esito.senzaTavolo).toEqual([]);
   });
 
+  it('a parità di posti chi ha il seggiolone prende il tavolo centrale', () => {
+    // Liberi solo l'8 (centrale, 3 posti) e il 13 (a muro): il 2 + 1 va all'8 anche se prenotato dopo.
+    const occupati = pren({ tavoliIds: TAVOLI_INIZIALI.filter((t) => !['8', '13'].includes(t.nome)).map((t) => t.id) });
+    const tre = pren({ persone: 3, ora: '19:30' });
+    const famiglia = pren({ persone: 2, seggioloni: 1, ora: '20:30' });
+    const esito = assegnaTutte(richiesta([occupati, tre, famiglia]));
+    expect(esito.assegnate.find((a) => a.id === famiglia.id)?.tavoliIds).toEqual([T('8')]);
+  });
+
   it("il cliente abituale riprende il tavolo dell'ultima volta se è libero e adatto", () => {
     const marco = pren({ nome: 'Marco' });
     const esito = assegnaTutte(richiesta([marco], { ultimaVolta: new Map([[marco.id, [T('12')]]]) }));
@@ -125,6 +134,13 @@ describe('assegnaTutte', () => {
       const quattro = pren({ persone: 4 });
       const esito = assegnaTutte(tutteLeSale([quattro]));
       expect(esito.assegnate[0]!.tavoliIds.some((id) => giu.has(id))).toBe(false);
+    });
+
+    it('prima si riempie la sala principale, poi la saletta', () => {
+      const coppie = Array.from({ length: 4 }, () => pren({ persone: 2 }));
+      const esito = assegnaTutte(tutteLeSale(coppie));
+      const saletta = new Set(TAVOLI_SALETTA.map((t) => t.id));
+      expect(esito.assegnate.flatMap((a) => a.tavoliIds).some((id) => saletta.has(id))).toBe(false);
     });
 
     it('meno di 4 persone non scendono mai', () => {

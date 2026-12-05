@@ -13,11 +13,13 @@
 // - Sala tavoloni: mai meno di MIN_PERSONE_TAVOLONI (4) persone a un tavolo; i gruppi più piccoli stanno sopra (2026-12-05).
 // - Sala tavoloni: unioni libere tra tutti i suoi tavoli, posti = somma − 2 per giunzione, prima i più vicini.
 // - Ogni seggiolone occupa un posto ("3+1" = 4 posti). Al massimo i seggioloni del locale per turno.
+//   Con il seggiolone, sopra si preferiscono i tavoli centrali della sala principale (2026-12-05).
+// - Ordine delle sale: gruppi grandi giù se la sala tavoloni è aperta; poi sala principale, poi saletta.
 // - Unendo tavoli, a parità di posti si preferiscono sedie dello stesso colore.
-// - "Assegna tavoli" (assegnaTutte): prima i gruppi più grandi, poi per orario; il cliente abituale
+// - "Assegna tavoli" (assegnaTutte): prima i gruppi più grandi (a parità, chi ha il seggiolone), poi per orario; il cliente abituale
 //   riprende il tavolo dell'ultima volta se è libero, basta e non spreca più di 2 posti.
 
-import { ID_SALA_SOTTERRANEA } from '../data/datiIniziali';
+import { ID_SALA_PRINCIPALE, ID_SALA_SOTTERRANEA } from '../data/datiIniziali';
 import type { ColoreSedia, Id, Prenotazione, Sala, Tavolo, Unione } from '../data/tipi';
 import { minutiSerata } from './date';
 import { inFila, vicini } from './piantina';
@@ -163,6 +165,8 @@ export interface RichiestaAssegnazione {
   sale: Sala[];
   tavoli: Tavolo[];
   unioni: Unione[];
+  /** Seggioloni della prenotazione: se ce ne sono, sopra si preferiscono i tavoli centrali. */
+  seggioloni?: number;
   /** Prenotazioni della stessa data. */
   prenotazioni: Prenotazione[];
   /** Prenotazione che si sta modificando: i suoi tavoli contano come liberi. */
@@ -232,6 +236,8 @@ function candidateSala(sala: Sala, rangoSala: number, r: RichiestaAssegnazione, 
       chiave: [
         usaPostiMassimi ? 1 : 0,
         rangoSala,
+        // Con il seggiolone, nella sala principale prima i tavoli centrali: c'è spazio attorno (2026-12-05).
+        (r.seggioloni ?? 0) > 0 && sala.id === ID_SALA_PRINCIPALE && !usati.every((t) => t.unibile) ? 1 : 0,
         spreco,
         posti.max - r.persone,
         divideDoppio ? 1 : 0,
@@ -255,7 +261,7 @@ function candidateSala(sala: Sala, rangoSala: number, r: RichiestaAssegnazione, 
       posti: { ideali: r.persone, max: r.persone },
       usaPostiMassimi: false,
       divideDoppio: false,
-      chiave: [rangoSala, 0, 0, 0, 0, 0, RANGO_TIPO.sala, 0, 0, 0, 0],
+      chiave: [0, rangoSala, 0, 0, 0, 0, 0, RANGO_TIPO.sala, 0, 0, 0, 0],
     });
     return out;
   }
@@ -394,6 +400,8 @@ export function assegnaTutte(r: RichiestaAssegnaTutte): EsitoAssegnaTutte {
     .sort(
       (a, b) =>
         postiRichiesti(b) - postiRichiesti(a) ||
+        // A parità di posti prima chi ha il seggiolone: così trova libero un tavolo centrale.
+        Math.min(1, b.seggioloni ?? 0) - Math.min(1, a.seggioloni ?? 0) ||
         minutiSerata(a.ora) - minutiSerata(b.ora) ||
         a.creataIl.localeCompare(b.creataIl),
     );
@@ -426,6 +434,7 @@ export function assegnaTutte(r: RichiestaAssegnaTutte): EsitoAssegnaTutte {
     } else {
       const [migliore] = suggerisciTavoli({
         persone: posti,
+        seggioloni: p.seggioloni ?? 0,
         turno: p.turno,
         sale,
         tavoli: r.tavoli,

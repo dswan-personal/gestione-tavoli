@@ -81,10 +81,66 @@ describe('sedie della serata', () => {
 
   it('se le sedie fuori finiscono, avvisa per chi', () => {
     const tre = ['t-8', 't-9'].map((id) => pren([id], 3, { nome: `Su ${id}` }));
-    const grande = pren(['t-10', 't-7', 't-7b'], 12, { nome: 'Grande' });
+    const grande = pren(['t-10', 't-7', 't-7b'], 16, { nome: 'Grande' });
     const a = apparecchia(richiesta([...tre, grande], [{ ids: grande.tavoliIds, prenotazioneId: grande.id }]));
     expect(a.mancanti.length).toBeGreaterThan(0);
     expect(a.mancanti.flatMap((m) => m.perChi)).toContain('Grande');
+    // Le sedie si disegnano comunque tutte: una per persona.
+    expect(a.sedieGruppi.filter((s) => s.tavoloId === 't-10')).toHaveLength(16);
+  });
+
+  it("prima di dire che mancano, le sedie si prendono dall'altra sala", () => {
+    const r = richiesta([pren(['t-8'], 3)]);
+    r.totali.sopra['verde-senza'] = 0;
+    const a = apparecchia(r);
+    expect(a.mancanti).toEqual([]);
+    expect(a.fuori.tavoloni['verde-senza']).toBe(2);
+  });
+
+  it('ai tavoli senza divanetto tante sedie quante persone', () => {
+    // Una persona sola all'8 e in saletta: una sedia, l'altra va fuori.
+    const uno = pren(['t-8'], 1);
+    const saletta = pren(['t-saletta-18'], 1);
+    const a = apparecchia(richiesta([uno, saletta]));
+    expect(a.sedieGruppi.filter((s) => s.tavoloId === 't-8')).toHaveLength(1);
+    expect(a.sedieGruppi.filter((s) => s.tavoloId === 't-saletta-18')).toHaveLength(1);
+    expect(a.fuori.sopra.nera).toBe(2);
+    // Due persone al 6 + 6b (4 sedie): due sedie.
+    const due = pren(['t-6', 't-6b'], 2);
+    expect(apparecchia(richiesta([due])).sedieGruppi).toHaveLength(2);
+  });
+
+  it('ai tavoli a muro con il divanetto le sedie restano quelle del tavolo', () => {
+    const coppia = pren(['t-1'], 2);
+    const a = apparecchia(richiesta([coppia]));
+    expect(a.tavoliInGruppo.has('t-1')).toBe(false);
+    expect(a.sedieGruppi).toHaveLength(0);
+  });
+
+  it('il seggiolone prende il posto di una sedia', () => {
+    // 3 + 1 al 6 + 6b (6 sedie): 3 sedie e il seggiolone; le altre 3 vanno fuori.
+    const famiglia = pren(['t-6', 't-6b'], 3, { seggioloni: 1 });
+    const a = apparecchia(richiesta([famiglia]));
+    expect(a.sedieGruppi).toHaveLength(3);
+    expect(a.seggioloniGruppi).toHaveLength(1);
+    const fuoriSopra = (x: typeof a) => x.fuori.sopra.nera + x.fuori.sopra.verde + x.fuori.sopra['verde-senza'];
+    expect(fuoriSopra(a)).toBe(2 + 3);
+    // 5 + 1 al 6 + 6b: le 6 sedie tornano, il seggiolone ne sostituisce una che va fuori.
+    const sei = apparecchia(richiesta([pren(['t-6', 't-6b'], 5, { seggioloni: 1 })]));
+    expect(sei.seggioloniAlTavolo.size).toBe(1);
+    expect(fuoriSopra(sei)).toBe(2 + 1);
+    // 2 + 1 all'8: 2 sedie e il seggiolone a capotavola, niente aggiuntiva da fuori.
+    const piccola = pren(['t-8'], 2, { seggioloni: 1 });
+    const b = apparecchia(richiesta([piccola]));
+    expect(b.aggiuntiveUsate.get('t-8')).toBe(1);
+    expect(b.seggioloniAlTavolo.get('t-8')).toBe(1);
+    expect(fuoriSopra(b)).toBe(2);
+    // In un gruppo: 7 persone e un seggiolone su 10 + 9 + 8: 7 sedie e il seggiolone a capotavola.
+    const grande = pren(['t-10', 't-9', 't-8'], 7, { seggioloni: 1 });
+    const c = apparecchia(richiesta([grande], [{ ids: grande.tavoliIds, prenotazioneId: grande.id }]));
+    expect(c.sedieGruppi).toHaveLength(7);
+    expect(c.seggioloniGruppi).toHaveLength(1);
+    expect(['nord', 'sud']).toContain(c.seggioloniGruppi[0]!.lato);
   });
 
   it('i posti attorno a 3 tavoli in colonna: prima i lati, poi i capotavola', () => {

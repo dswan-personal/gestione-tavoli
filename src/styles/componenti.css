@@ -2144,3 +2144,48 @@ button.chip--blocco[aria-pressed='true'] {
 .dialogo--piccolo .dialogo__corpo p {
   margin: 0 0 var(--spazio-4);
 }
+
+/* Contatore delle sedie che avanzano, accanto alla piantina della serata. */
+.contatore-sedie {
+  display: grid;
+  gap: var(--spazio-2);
+}
+
+.contatore-sedie__titolo {
+  margin: 0;
+  font-size: var(--testo-etichetta, 13px);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--testo-secondario);
+}
+
+.contatore-sedie__zone {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 0;
+}
+
+.contatore-sedie__zona dt {
+  font-size: var(--testo-piccolo, 14px);
+  color: var(--testo-secondario);
+}
+
+.contatore-sedie__zona dd {
+  display: grid;
+  margin: 0;
+}
+
+.contatore-sedie__numero {
+  font-family: var(--font-numeri);
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.contatore-sedie__tipi {
+  font-size: var(--testo-piccolo, 14px);
+  color: var(--testo-secondario);
+}
