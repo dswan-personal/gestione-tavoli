@@ -242,6 +242,11 @@ describe('sala sotterranea', () => {
     expect(saleDaConsiderare(sale, { persone: 7, sogliaGruppoGrande: 8, salaSottoAperta: true })[0]?.id).toBe(ID_SALA_PRINCIPALE);
   });
 
+  it('aperta: meno di 4 persone non vanno mai nella sala tavoloni', () => {
+    expect(saleDaConsiderare(sale, { persone: 3, sogliaGruppoGrande: 8, salaSottoAperta: true }).map((s) => s.id)).not.toContain(ID_SALA_SOTTERRANEA);
+    expect(saleDaConsiderare(sale, { persone: 4, sogliaGruppoGrande: 8, salaSottoAperta: true }).map((s) => s.id)).toContain(ID_SALA_SOTTERRANEA);
+  });
+
   it('senza piantina propone la sala con il tavolo da decidere', () => {
     const r = richiesta(12, { sale: [SALA_SOTTERRANEA, SALA_PRINCIPALE] });
     const ps = suggerisciTavoli(r);

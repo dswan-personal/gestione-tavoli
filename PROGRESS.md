@@ -431,3 +431,14 @@ Decisioni dell'utente:
   mezzanotte contano come fine della serata precedente (`minutiSerata`). Durante il servizio vero è corretto.
 - Regole di lavoro nuove: Opus delega i compiti semplici a sub-agenti economici; i commit li fa Claude da solo
   quando serve (mai il push senza chiedere).
+
+## Correzioni sala tavoloni e sedie (2026-12-05)
+
+- Bug: le sedie dei tavoli uniti comparivano in tutte le sale (es. quelle di 10+9+8 nella sala tavoloni). Ora
+  ogni piantina disegna solo le sedie dei suoi tavoli.
+- Sala tavoloni: un tavolo occupato ha tante sedie quante persone (2 per lato con 4 persone, capotavola solo
+  oltre 6); le sedie che avanzano vanno "fuori" e si contano (avviso e Modifica sale).
+- Sala tavoloni: mai meno di 4 persone a un tavolo (`MIN_PERSONE_TAVOLONI`): i gruppi più piccoli restano sopra.
+- Sala tavoloni: non si gira più in orizzontale, così resta come la vede chi scende le scale.
+- Da decidere: unendo 43 (orizzontale) e 45 (verticale) per Bianchi in 10 si forma una "T"; forse meglio unire
+  tavoli nello stesso verso o preferire altri abbinamenti.

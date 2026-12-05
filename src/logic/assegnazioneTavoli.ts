@@ -9,6 +9,7 @@
 // - I tavoli a muro non si dividono e non si uniscono in automatico (solo a mano).
 // - I tavoli centrali ("unibili") si uniscono in automatico se sono vicini e in fila.
 // - Gruppi grandi: se la sala tavoloni (ex sotterranea) è aperta vanno prima lì, altrimenti si uniscono i centrali.
+// - Sala tavoloni: mai meno di MIN_PERSONE_TAVOLONI (4) persone a un tavolo; i gruppi più piccoli stanno sopra (2026-12-05).
 // - Sala tavoloni: unioni libere tra tutti i suoi tavoli, posti = somma − 2 per giunzione, prima i più vicini.
 // - Ogni seggiolone occupa un posto ("3+1" = 4 posti). Al massimo i seggioloni del locale per turno.
 // - Unendo tavoli, a parità di posti si preferiscono sedie dello stesso colore.
@@ -168,6 +169,9 @@ export interface RichiestaAssegnazione {
   massimoProposte?: number;
 }
 
+/** Nella sala tavoloni un tavolo si dà solo a gruppi da almeno 4 persone: i più piccoli stanno sopra. */
+export const MIN_PERSONE_TAVOLONI = 4;
+
 /**
  * Sale in cui cercare, in ordine di preferenza. La sala tavoloni conta solo se aperta:
  * i gruppi grandi vanno prima lì, gli altri solo quando di sopra non c'è posto.
@@ -179,7 +183,7 @@ export function saleDaConsiderare(
   const ordinate = [...sale].sort((a, b) => a.ordine - b.ordine);
   const sotto = ordinate.find((s) => s.id === ID_SALA_SOTTERRANEA);
   const altre = ordinate.filter((s) => s.id !== ID_SALA_SOTTERRANEA);
-  if (!sotto || !opzioni.salaSottoAperta) return altre;
+  if (!sotto || !opzioni.salaSottoAperta || opzioni.persone < MIN_PERSONE_TAVOLONI) return altre;
   return opzioni.persone >= opzioni.sogliaGruppoGrande ? [sotto, ...altre] : [...altre, sotto];
 }
 

@@ -104,14 +104,16 @@ Regole grafiche dell'app. Valgono per ogni pagina nuova e per ogni modifica alla
   non si può lasciare sopra un altro.
 - **Sedie viste dall'alto** (design system): seduta squadrata del colore della sedia e schienale ad arco lontano
   dal tavolo; con i braccioli lo schienale scende lungo i fianchi. Nere ai tavoli 7–10 e in saletta, verdi ai
-  tavoli a muro, al 6 e nella sala tavoloni. Le sedie "da aggiungere" nella serata compaiono solo se servono.
+  tavoli a muro, al 6 e nella sala tavoloni. Le sedie "da aggiungere" nella serata compaiono solo se servono. Nella **sala tavoloni** ogni tavolo occupato ha
+  solo le sedie di chi si siede (le altre si contano tra quelle fuori); ogni piantina disegna solo le sedie dei suoi tavoli.
 - **Tavoli uniti:** si vedono come più tavoli attaccati (come il 5 + 5b); unendoli nell'editor si accostano da
   soli con una transizione. Niente tratteggi, cornici o fondi. Dove due tavoli si toccano non ci sono sedie.
 - **Seggiolone:** icona del set nel tondino, sull'angolo del tavolo.
 - **Divanetti** lungo i muri tra le colonne; **colonne** dei due lati alla stessa altezza; **forma della sala**
   come quella vera (la saletta ha il fondo ad arco); niente piante.
 - **Orientamento:** quando lo spazio è più largo che alto, le sale lunghe si mostrano in orizzontale; le scritte
-  restano dritte. Ogni piantina si apre a schermo intero.
+  restano dritte. La **sala tavoloni non si gira mai**: scale in basso a sinistra, 41 in basso a sinistra e numeri
+  che salgono verso destra, fila per fila. Ogni piantina si apre a schermo intero.
 - **I dati della sala vengono dal titolare:** se le foto non bastano a capire un dettaglio, chiedere prima.
 
 ## Da evitare

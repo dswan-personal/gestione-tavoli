@@ -47,6 +47,23 @@ describe('sedie della serata', () => {
     expect(a.mancanti).toEqual([]);
   });
 
+  it('sala tavoloni: al 42 per 4 persone solo 4 sedie, 2 per lato; le altre 2 fisse vanno fuori', () => {
+    const rizzo = pren(['t-tavoloni-42'], 4, { nome: 'Rizzo' });
+    const a = apparecchia(richiesta([rizzo]));
+    expect(a.tavoliInGruppo.has('t-tavoloni-42')).toBe(true);
+    expect(a.sedieGruppi).toHaveLength(4);
+    expect(a.sedieGruppi.every((s) => s.tavoloId === 't-tavoloni-42')).toBe(true);
+    expect(a.fuori.tavoloni['verde-senza']).toBe(3 + 2);
+  });
+
+  it('sala tavoloni: 8 persone al 41 usano le 6 fisse e i 2 capotavola presi da fuori', () => {
+    const caruso = pren(['t-tavoloni-41'], 8, { nome: 'Caruso' });
+    const a = apparecchia(richiesta([caruso]));
+    expect(a.sedieGruppi).toHaveLength(8);
+    expect(a.fuori.tavoloni['verde-senza']).toBe(1);
+    expect(a.mancanti).toEqual([]);
+  });
+
   it('i tavoli uniti per meno persone lasciano fuori le sedie che non servono', () => {
     const coppia = pren(['t-10', 't-9'], 2);
     const a = apparecchia(richiesta([coppia], [{ ids: coppia.tavoliIds, prenotazioneId: coppia.id }]));

@@ -76,6 +76,10 @@ function sedieFisse(t: Tavolo): ConteggioSedie {
   return c;
 }
 
+/** Sedie fisse sul lato più lungo del tavolo: quante ne stanno in fila (almeno una). */
+const sediePerLato = (t: Tavolo) =>
+  Math.max(1, ...(['nord', 'sud', 'est', 'ovest'] as Lato[]).map((l) => t.sedute.filter((x) => x.lato === l && x.tipo === 'sedia' && !x.aggiuntiva).reduce((n, x) => n + x.quantita, 0)));
+
 const postiDivanetto = (t: Tavolo) => t.sedute.filter((s) => s.tipo === 'divanetto').reduce((n, s) => n + s.quantita, 0);
 const totale = (c: ConteggioSedie) => TIPI_SEDIA.reduce((n, k) => n + c[k], 0);
 /** Tipi in ordine di preferenza: prima quello più presente. */
@@ -131,11 +135,20 @@ export function apparecchia(r: RichiestaApparecchiatura): Apparecchiatura {
   const sedieGruppi: SediaDisegnata[] = [];
   const aggiuntiveUsate = new Map<Id, number>();
 
+  // Nella sala tavoloni anche un tavolo da solo ha tante sedie quante persone (2026-12-05): si tratta come un
+  // gruppo di un tavolo, così le sedie che avanzano vanno fuori e si contano.
+  const gruppi = [...r.gruppi];
+  const giaInGruppo = new Set(r.gruppi.flatMap((g) => g.ids));
+  for (const p of prenotazioni.values()) {
+    const t = p.tavoliIds.length === 1 ? perId.get(p.tavoliIds[0]!) : undefined;
+    if (t && !giaInGruppo.has(t.id) && r.zonaDi(t.salaId) === 'tavoloni') gruppi.push({ ids: [t.id], prenotazioneId: p.id });
+  }
+
   // Tavoli uniti: tante sedie quante persone; quelle dei tavoli che avanzano vanno fuori.
-  for (const g of r.gruppi) {
+  for (const g of gruppi) {
     const p = prenotazioni.get(g.prenotazioneId);
     const membri = g.ids.map((id) => perId.get(id)).filter((t): t is Tavolo => t !== undefined);
-    if (!p || membri.length < 2) continue;
+    if (!p || membri.length === 0) continue;
     const zona = r.zonaDi(membri[0]!.salaId);
     const fisse = vuoto();
     for (const t of membri) {
@@ -157,7 +170,7 @@ export function apparecchia(r: RichiestaApparecchiatura): Apparecchiatura {
 
     const sp = accostaTavoli(membri);
     const blocco = contorno(membri.map((t) => ingombro({ ...t, ...sp.find((x) => x.id === t.id) })));
-    const posti = postiAttorno(blocco, servono, membri.length);
+    const posti = postiAttorno(blocco, servono, membri.reduce((n, t) => n + sediePerLato(t), 0));
     const disegna = (tutti: TipoSedia[]) =>
       posti.forEach((q, i) => tutti[i] && sedieGruppi.push({ ...q, tipo: tutti[i]!, tavoloId: membri[0]!.id }));
     if (tipi.length < servono) {

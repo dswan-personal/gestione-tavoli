@@ -3,6 +3,7 @@
 
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { ID_SALA_TAVOLONI } from '../data/datiIniziali';
 import type { ColoreSedia, ElementoPianta, Id, Lato, Sala, Tavolo, Unione } from '../data/tipi';
 import { accostaTavoli, aggancia, contorno, ingombro, type Rettangolo } from '../logic/piantina';
 import type { Apparecchiatura, TipoSedia } from '../logic/sedie';
@@ -220,7 +221,9 @@ export function Piantina(p: Props) {
   const contenutoRef = useRef<SVGGElement>(null);
   // Sala lunga e stretta su uno schermo largo (tablet in orizzontale): la piantina si gira, così è più grande.
   const [orizzontale, setOrizzontale] = useState(false);
-  const salaVerticale = p.sala.altezza > p.sala.larghezza * 1.1;
+  // La sala tavoloni non si gira mai: chi scende le scale (in basso a sinistra) la riconosce così, con il 41
+  // in basso a sinistra e i numeri che salgono verso destra (2026-12-05).
+  const salaVerticale = p.sala.altezza > p.sala.larghezza * 1.1 && p.sala.id !== ID_SALA_TAVOLONI;
   useEffect(() => {
     const area = svgRef.current?.parentElement;
     if (!area || !salaVerticale || typeof ResizeObserver === 'undefined') {
@@ -235,6 +238,8 @@ export function Piantina(p: Props) {
   }, [salaVerticale]);
   const [trascina, setTrascina] = useState<Trascinamento | null>(null);
 
+  /** Tavoli di questa sala: le sedie dei gruppi di altre sale non si disegnano qui. */
+  const idsSala = new Set(p.tavoli.map((t) => t.id));
   const standardDi = new Map<Id, Unione>();
   for (const u of p.unioni) if (u.tipo === 'standard') for (const id of u.tavoliIds) standardDi.set(id, u);
 
@@ -524,7 +529,7 @@ export function Piantina(p: Props) {
         ))}
 
       {/* Sedie dei tavoli uniti per una prenotazione: tante quante le persone */}
-      {p.apparecchiatura?.sedieGruppi.map((s, i) => (
+      {p.apparecchiatura?.sedieGruppi.filter((s) => idsSala.has(s.tavoloId)).map((s, i) => (
         <g
           key={`sg-${i}`}
           class={`piantina__sedia piantina__sedia--${COLORE_TIPO[s.tipo]}`}
