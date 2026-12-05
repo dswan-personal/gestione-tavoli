@@ -3,7 +3,7 @@ import { getDati, type Id, type Prenotazione, type StatoPrenotazione } from '../
 import { ID_SALA_SOTTERRANEA } from '../data/datiIniziali';
 import { conflitti, seggioloniUsati, tavoliOccupati } from '../logic/assegnazioneTavoli';
 import { dataDaIndirizzo, dataLocale, spostaGiorno, turnoPerOra } from '../logic/date';
-import { serveBackup } from '../logic/backup';
+import { assegnaESalva } from '../ui/assegnaAutomatica';
 import { minutiRitardo, oraArrotondata, oraAttuale, riepilogoSerata } from '../logic/serata';
 import { messaggioErrore } from '../ui/errori';
 import { caricaGiorno, decorazioniPiantina, nomeTavoli, NOMI_STATO, NOMI_TAG, postoPrenotazione, testoPersone, titoloData, type DatiGiorno } from '../ui/giorno';
@@ -32,6 +32,10 @@ export function Serata() {
   const [apertaId, setApertaId] = useState<Id | null>(null);
   /** "Modifica sale": piantina a tutto schermo per disporre le sale solo per questa serata. */
   const [saleAperte, setSaleAperte] = useState(false);
+  /** "Piantina": la piantina della serata a tutto schermo (la lista resta la vista principale). */
+  const [piantinaAperta, setPiantinaAperta] = useState(false);
+  const [messaggio, setMessaggio] = useState<string | null>(null);
+  const [assegnando, setAssegnando] = useState(false);
   const richiesta = useRef(data);
 
   async function carica(giorno: string) {
@@ -48,7 +52,34 @@ export function Serata() {
     void carica(data);
     setTavoloScelto(null);
     setTurnoScelto(null);
+    setMessaggio(null);
   }, [data]);
+
+  // Esc chiude la piantina a tutto schermo (se non c'è un dialogo aperto sopra).
+  useEffect(() => {
+    if (!piantinaAperta) return;
+    const tasto = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !document.querySelector('dialog[open]')) setPiantinaAperta(false);
+    };
+    window.addEventListener('keydown', tasto);
+    return () => window.removeEventListener('keydown', tasto);
+  }, [piantinaAperta]);
+
+  async function assegnaTavoli() {
+    if (!dati) return;
+    setAssegnando(true);
+    setErrore(null);
+    setMessaggio(null);
+    try {
+      const esito = await assegnaESalva(dati);
+      if (esito.incompleto) setErrore(esito.messaggio);
+      else setMessaggio(esito.messaggio);
+    } catch (e) {
+      setErrore(messaggioErrore(e));
+    }
+    await carica(data);
+    setAssegnando(false);
+  }
 
   // L'ora attuale serve per i ritardi e per il turno in corso.
   useEffect(() => {
@@ -128,29 +159,48 @@ export function Serata() {
 
   const oraNuova = oggi ? oraArrotondata() : turno === 2 ? serata.inizioTurno2 : serata.inizioTurno1;
 
-  const scheda = (p: Prenotazione, sempreAperta = false) => (
+  /** Apre la piantina a tutto schermo; con una prenotazione, sulla sala del suo tavolo e con il tavolo evidenziato. */
+  function apriPiantina(p?: Prenotazione) {
+    setTavoloScelto(null);
+    setApertaId(p?.id ?? null);
+    const salaTavolo = p ? dati!.tavoli.find((t) => t.id === p.tavoliIds[0])?.salaId : undefined;
+    if (salaTavolo) setSalaId(salaTavolo);
+    setPiantinaAperta(true);
+  }
+
+  const scheda = (p: Prenotazione) => (
     <SchedaPrenotazione
       key={p.id}
       p={p}
       posto={postoPrenotazione(p, dati)}
       ritardo={oggi ? minutiRitardo(p, adesso) : 0}
-      aperta={sempreAperta || apertaId === p.id}
-      onApri={
-        sempreAperta
-          ? undefined
-          : () => {
-              const nuova = apertaId === p.id ? null : p.id;
-              setApertaId(nuova);
-              setTavoloScelto(null);
-              // La piantina passa alla sala del suo tavolo.
-              const salaTavolo = nuova ? dati.tavoli.find((t) => t.id === p.tavoliIds[0])?.salaId : undefined;
-              if (salaTavolo) setSalaId(salaTavolo);
-            }
-      }
+      onTavolo={p.tavoliIds.length > 0 ? () => apriPiantina(p) : undefined}
       onStato={(s) => void cambiaStato(p, s)}
       onModifica={() => setModulo({ iniziale: p })}
     />
   );
+
+  const piantina = sala && tavoliSala.length > 0 && (
+    <ContenitorePiantina>
+      <Piantina
+        sala={sala}
+        tavoli={tavoliSala}
+        unioni={dati.unioni}
+        stati={stati}
+        note={note}
+        gruppi={decorazioni.gruppi}
+        seggioloni={decorazioni.seggioloni}
+        numeri={decorazioni.numeri}
+        apparecchiatura={decorazioni.apparecchiatura}
+        onTocca={(id) => {
+          setApertaId(null);
+          setTavoloScelto(id === tavoloScelto ? null : id);
+        }}
+        etichetta={`Sala: ${sala.nome}`}
+      />
+    </ContenitorePiantina>
+  );
+  const dettaglio = aperta && !tavoloScelto ? aperta : prenotazioneScelta;
 
   return (
     <section class="pagina-serata">
@@ -174,6 +224,9 @@ export function Serata() {
           <button type="button" aria-label="Giorno successivo" onClick={() => setData(spostaGiorno(data, 1))}>
             <Icona nome="avanti" />
           </button>
+          <button type="button" disabled={!pronti} onClick={() => apriPiantina()}>
+            <Icona nome="tavoli" dimensione={20} /> Piantina
+          </button>
           <button type="button" disabled={!pronti} onClick={() => setSaleAperte(true)}>
             Modifica sale
           </button>
@@ -195,7 +248,7 @@ export function Serata() {
 
       <AvvisoSedie apparecchiatura={decorazioni.apparecchiatura} />
 
-      {/* Contatori in una riga sottile: lo spazio va alla lista e alla piantina. */}
+      {/* Contatori in una riga sottile: lo spazio va alle liste. */}
       <div class="contatori-serata" aria-live="polite">
         <Contatore valore={r.personeAttese} etichetta="persone attese" />
         <Contatore valore={r.personeArrivate} etichetta="arrivate" />
@@ -211,111 +264,109 @@ export function Serata() {
           {errore}
         </p>
       )}
-      {oggi && serveBackup(dati.impostazioni.ultimoBackup) && (
-        <p class="avviso avviso--azione">
-          <span>
-            {dati.impostazioni.ultimoBackup ? 'È passata più di una settimana dall\'ultimo backup.' : 'Non hai ancora fatto un backup dei dati.'}
-          </span>
-          <a href="#/impostazioni">Vai al backup</a>
+      {messaggio && !errore && (
+        <p class="avviso-ok" role="status">
+          {messaggio}
         </p>
       )}
       {r.daAssegnare > 0 && (
-        <p class="avviso">
-          {r.daAssegnare === 1 ? '1 prenotazione non ha' : `${r.daAssegnare} prenotazioni non hanno`} ancora un tavolo.
+        <p class="avviso avviso--azione">
+          <span>{r.daAssegnare === 1 ? '1 prenotazione non ha' : `${r.daAssegnare} prenotazioni non hanno`} ancora un tavolo.</span>
+          <button type="button" class="primario" disabled={!pronti || assegnando} onClick={() => void assegnaTavoli()}>
+            Assegna tavoli ({r.daAssegnare})
+          </button>
         </p>
       )}
 
-      <div class="layout-serata">
-        <div class="colonna-liste">
-          <section aria-labelledby="titolo-da-arrivare">
-            <h2 id="titolo-da-arrivare" class="titolo-sezione">
-              Da arrivare <span class="conteggio">{daArrivare.length}</span>
-            </h2>
-            {daArrivare.length === 0 ? (
-              <p class="sottotitolo">Nessuno da aspettare.</p>
-            ) : (
-              <ul class="lista-schede">{daArrivare.map((p) => scheda(p))}</ul>
-            )}
-          </section>
-          <section aria-labelledby="titolo-arrivati">
-            <h2 id="titolo-arrivati" class="titolo-sezione">
-              Arrivati <span class="conteggio">{arrivati.length}</span>
-            </h2>
-            {arrivati.length === 0 ? <p class="sottotitolo">Ancora nessuno.</p> : <ul class="lista-schede">{arrivati.map((p) => scheda(p))}</ul>}
-          </section>
-          {andatiVia.length > 0 && (
-            <section aria-labelledby="titolo-andati-via">
-              <h2 id="titolo-andati-via" class="titolo-sezione">
-                Andati via <span class="conteggio">{andatiVia.length}</span>
-              </h2>
-              <ul class="lista-schede">{andatiVia.map((p) => scheda(p))}</ul>
-            </section>
-          )}
-          {altre.length > 0 && (
-            <section aria-labelledby="titolo-non-presentati">
-              <h2 id="titolo-non-presentati" class="titolo-sezione">
-                Non presentati <span class="conteggio">{altre.length}</span>
-              </h2>
-              <ul class="lista-schede">{altre.map((p) => scheda(p))}</ul>
-            </section>
-          )}
-        </div>
-
-        <div class="colonna-piantina-serata">
-          {sala && (
-            <SchedeSale
-              sale={sale}
-              attiva={sala.id}
-              note={new Map(sale.filter((x) => salaDispostaPerSerata(serata, x.id)).map((x) => [x.id, 'solo stasera']))}
-              onCambia={(id) => {
-                setSalaId(id);
-                setTavoloScelto(null);
-              }}
-            />
-          )}
-          {sala && tavoliSala.length === 0 && <p class="segnaposto">La piantina di questa sala non è ancora disegnata.</p>}
-          {sala && tavoliSala.length > 0 && (
-            <ContenitorePiantina>
-              <Piantina
-                sala={sala}
-                tavoli={tavoliSala}
-                unioni={dati.unioni}
-                stati={stati}
-                note={note}
-                gruppi={decorazioni.gruppi}
-                seggioloni={decorazioni.seggioloni}
-                numeri={decorazioni.numeri}
-                apparecchiatura={decorazioni.apparecchiatura}
-                onTocca={(id) => setTavoloScelto(id === tavoloScelto ? null : id)}
-                etichetta={`Sala: ${sala.nome}`}
-              />
-            </ContenitorePiantina>
-          )}
-          <Legenda stati={['libero', 'prenotato', 'arrivato', 'ritardo', 'selezionato']} />
-
-          <div aria-live="polite" class="dettaglio-tavolo">
-            {prenotazioneScelta && <ul class="lista-schede">{scheda(prenotazioneScelta, true)}</ul>}
-            {tavoloLibero && (
-              <div class="scheda">
-                <h2>Tavolo {nomeTavoli(tavoliPer(tavoloLibero.id), dati, turno)} libero</h2>
-                <div class="azioni">
-                  <button
-                    type="button"
-                    class="primario"
-                    onClick={() => setModulo({ predefiniti: { ora: oraArrotondata(), stato: 'arrivato', tavoliIds: tavoliPer(tavoloLibero.id) } })}
-                    disabled={!oggi}
-                  >
-                    Clienti senza prenotazione
-                  </button>
-                  <button type="button" onClick={() => setModulo({ predefiniti: { ora: oraNuova, tavoliIds: tavoliPer(tavoloLibero.id) } })}>
-                    Prenota questo tavolo
-                  </button>
-                </div>
-              </div>
+      {/* Layout A: due colonne a tutta pagina, ognuna scorre per conto suo. */}
+      <div class="colonne-serata">
+        <section class="colonna-serata" aria-labelledby="titolo-da-arrivare">
+          <h2 id="titolo-da-arrivare" class="titolo-sezione">
+            Da arrivare <span class="conteggio">{daArrivare.length}</span>
+          </h2>
+          <div class="colonna-serata__lista">
+            {daArrivare.length === 0 ? <p class="sottotitolo">Nessuno da aspettare.</p> : <ul class="lista-schede">{daArrivare.map(scheda)}</ul>}
+            {altre.length > 0 && (
+              <details class="gruppo-chiuso">
+                <summary class="titolo-sezione">
+                  Non presentati <span class="conteggio">{altre.length}</span>
+                </summary>
+                <ul class="lista-schede">{altre.map(scheda)}</ul>
+              </details>
             )}
           </div>
-        </div>
+        </section>
+        <section class="colonna-serata" aria-labelledby="titolo-arrivati">
+          <h2 id="titolo-arrivati" class="titolo-sezione">
+            Arrivati <span class="conteggio">{arrivati.length}</span>
+          </h2>
+          <div class="colonna-serata__lista">
+            {arrivati.length === 0 ? <p class="sottotitolo">Ancora nessuno.</p> : <ul class="lista-schede">{arrivati.map(scheda)}</ul>}
+            {andatiVia.length > 0 && (
+              <details class="gruppo-chiuso">
+                <summary class="titolo-sezione">
+                  Andati via <span class="conteggio">{andatiVia.length}</span>
+                </summary>
+                <ul class="lista-schede">{andatiVia.map(scheda)}</ul>
+              </details>
+            )}
+          </div>
+        </section>
       </div>
+
+      {piantinaAperta && pronti && (
+        <div class="sale-serata piantina-serata" role="dialog" aria-modal="true" aria-labelledby="titolo-piantina-serata">
+          <header class="sale-serata__testa">
+            <div>
+              <h1 id="titolo-piantina-serata">Piantina</h1>
+              <span class="sottotitolo">{titoloData(data)}{serata.doppioTurno ? ` · ${turno}° turno` : ''}</span>
+            </div>
+            <button type="button" class="primario" onClick={() => setPiantinaAperta(false)}>
+              Fine
+            </button>
+          </header>
+          <div class="piantina-serata__corpo">
+            <div class="colonna-piantina-serata">
+              {sala && (
+                <SchedeSale
+                  sale={sale}
+                  attiva={sala.id}
+                  note={new Map(sale.filter((x) => salaDispostaPerSerata(serata, x.id)).map((x) => [x.id, 'solo stasera']))}
+                  onCambia={(id) => {
+                    setSalaId(id);
+                    setTavoloScelto(null);
+                  }}
+                />
+              )}
+              {sala && tavoliSala.length === 0 && <p class="segnaposto">La piantina di questa sala non è ancora disegnata.</p>}
+              {piantina}
+              <Legenda stati={['libero', 'prenotato', 'arrivato', 'ritardo', 'selezionato']} />
+            </div>
+            <aside class="piantina-serata__dettaglio" aria-live="polite">
+              {dettaglio && <ul class="lista-schede">{scheda(dettaglio)}</ul>}
+              {tavoloLibero && (
+                <div class="scheda">
+                  <h2>Tavolo {nomeTavoli(tavoliPer(tavoloLibero.id), dati, turno)} libero</h2>
+                  <div class="azioni">
+                    <button
+                      type="button"
+                      class="primario"
+                      onClick={() => setModulo({ predefiniti: { ora: oraArrotondata(), stato: 'arrivato', tavoliIds: tavoliPer(tavoloLibero.id) } })}
+                      disabled={!oggi}
+                    >
+                      Clienti senza prenotazione
+                    </button>
+                    <button type="button" onClick={() => setModulo({ predefiniti: { ora: oraNuova, tavoliIds: tavoliPer(tavoloLibero.id) } })}>
+                      Prenota questo tavolo
+                    </button>
+                  </div>
+                </div>
+              )}
+              {!dettaglio && !tavoloLibero && <p class="sottotitolo">Tocca un tavolo per vedere chi c'è o per dare un tavolo libero.</p>}
+            </aside>
+          </div>
+        </div>
+      )}
 
       {saleAperte && pronti && (
         <SaleSerata
@@ -360,67 +411,67 @@ interface PropsScheda {
   p: Prenotazione;
   posto: string | null;
   ritardo: number;
-  /** Mostra persone, note e pulsanti; chiusa è una riga sola (orario, nome, tavolo). */
-  aperta: boolean;
-  /** Tocco sulla riga: apre o chiude. Senza, la scheda resta sempre aperta. */
-  onApri?: () => void;
+  /** Tocco sul numero del tavolo: apre la piantina con quel tavolo evidenziato. */
+  onTavolo?: () => void;
   onStato: (s: StatoPrenotazione) => void;
   onModifica: () => void;
 }
 
-function SchedaPrenotazione({ p, posto, ritardo, aperta, onApri, onStato, onModifica }: PropsScheda) {
+/** Riga della serata, sempre aperta: orario, nome e tavolo grandi, poi persone e note, poi i tasti. */
+function SchedaPrenotazione({ p, posto, ritardo, onTavolo, onStato, onModifica }: PropsScheda) {
   const telefono = p.telefono?.replace(/[^\d+]/g, '');
-  const riga = (
-    <>
-      <span class="voce-prenotazione__ora">{p.ora}</span>
-      <span class="scheda-prenotazione__nome">
-        {p.nome}
-        <IconeTag tag={p.tag} />
-        {ritardo > 0 && (
-          <span class="scheda-prenotazione__stato scheda-prenotazione__stato--ritardo">
-            <Icona nome="ritardo" dimensione={18} titolo="In ritardo" />+{ritardo}′
-          </span>
-        )}
-        {p.stato === 'arrivato' && (
-          <span class="scheda-prenotazione__stato scheda-prenotazione__stato--arrivato">
-            <Icona nome="arrivato" dimensione={18} titolo="Arrivati" />
-          </span>
-        )}
-      </span>
-      <span class={`voce-prenotazione__tavolo${posto ? '' : ' voce-prenotazione__tavolo--manca'}`}>{posto ?? 'Da assegnare'}</span>
-    </>
-  );
+  const tavolo = posto ?? 'Da assegnare';
+  const classeTavolo = `voce-prenotazione__tavolo${posto ? '' : ' voce-prenotazione__tavolo--manca'}`;
   return (
-    <li
-      class={`scheda-prenotazione scheda-prenotazione--${p.stato}${ritardo ? ' scheda-prenotazione--ritardo' : ''}${aperta ? ' scheda-prenotazione--aperta' : ''}`}
-    >
-      {onApri ? (
-        <button type="button" class="scheda-prenotazione__testa" aria-expanded={aperta} onClick={onApri}>
-          {riga}
-        </button>
-      ) : (
-        <div class="scheda-prenotazione__testa">{riga}</div>
-      )}
-      {aperta && (
-        <div class="scheda-prenotazione__corpo">
-          <p class="scheda-prenotazione__note">
-            {testoPersone(p)}
-            {ritardo > 0 && <span class="testo-attenzione"> · in ritardo di {ritardo} min</span>}
-            {p.tag?.length ? ` · ${p.tag.map((t) => NOMI_TAG[t]).join(', ')}` : ''}
-            {p.motivoBlocco && ` (${p.motivoBlocco})`}
-            {p.note && ` · ${p.note}`}
-            {telefono && (
-              <>
-                {' · '}
-                <a href={`tel:${telefono}`}>{p.telefono}</a>
-              </>
-            )}
-          </p>
-          <AzioniScheda p={p} onStato={onStato} onModifica={onModifica} />
-        </div>
-      )}
+    <li class={`scheda-prenotazione scheda-prenotazione--${p.stato}${ritardo ? ' scheda-prenotazione--ritardo' : ''}`}>
+      <div class="scheda-prenotazione__testa">
+        <span class="voce-prenotazione__ora">{p.ora}</span>
+        <span class="scheda-prenotazione__nome">
+          {p.nome}
+          <IconeTag tag={p.tag} />
+          {ritardo > 0 && (
+            <span class="scheda-prenotazione__stato scheda-prenotazione__stato--ritardo">
+              <Icona nome="ritardo" dimensione={18} titolo="In ritardo" />+{ritardo}′
+            </span>
+          )}
+          {p.stato === 'arrivato' && (
+            <span class="scheda-prenotazione__stato scheda-prenotazione__stato--arrivato">
+              <Icona nome="arrivato" dimensione={18} titolo="Arrivati" />
+            </span>
+          )}
+        </span>
+        {onTavolo ? (
+          <button type="button" class={`${classeTavolo} scheda-prenotazione__tavolo`} aria-label={`Tavolo ${tavolo}: vedi sulla piantina`} onClick={onTavolo}>
+            {tavolo}
+          </button>
+        ) : (
+          <span class={classeTavolo}>{tavolo}</span>
+        )}
+      </div>
+      <div class="scheda-prenotazione__corpo">
+        <p class="scheda-prenotazione__note">
+          <strong>{testoPersone(p)}</strong>
+          {p.stato === 'arrivato' && p.arrivatoAlle && ` · arrivati alle ${oraDi(p.arrivatoAlle)}`}
+          {p.tag?.length ? ` · ${p.tag.map((t) => NOMI_TAG[t]).join(', ')}` : ''}
+          {p.motivoBlocco && ` (${p.motivoBlocco})`}
+          {p.note && ` · ${p.note}`}
+          {telefono && (
+            <>
+              {' · '}
+              <a href={`tel:${telefono}`}>{p.telefono}</a>
+            </>
+          )}
+        </p>
+        <AzioniScheda p={p} onStato={onStato} onModifica={onModifica} />
+      </div>
     </li>
   );
+}
+
+/** Ora locale (HH:MM) di un istante ISO. */
+function oraDi(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? '' : `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
 function AzioniScheda({ p, onStato, onModifica }: Pick<PropsScheda, 'p' | 'onStato' | 'onModifica'>) {

@@ -6,14 +6,13 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { getDati, type Id, type Prenotazione } from '../data';
 import {
-  assegnaTutte,
   daAssegnare,
   occupaTavoli,
   postiCombinazione,
   postiRichiesti,
   tavoliOccupati,
 } from '../logic/assegnazioneTavoli';
-import { tavoliUltimaVolta } from '../logic/clienti';
+import { calcolaAssegnazione } from './assegnaAutomatica';
 import { messaggioErrore } from './errori';
 import { decorazioniPiantina, postoPrenotazione, testoPersone, type DatiGiorno } from './giorno';
 import { ContenitorePiantina, Legenda, Piantina, type StatoTavolo } from './Piantina';
@@ -183,36 +182,9 @@ export function AssegnazioneTavoli({ dati, onCambiato, onModifica }: Props) {
   }
 
   async function assegnaAutomaticamente() {
-    const storico = await (await getDati()).getTuttePrenotazioni().catch(() => [] as Prenotazione[]);
-    const ultimaVolta = new Map<Id, Id[]>();
-    for (const p of tutteDaAssegnare) {
-      const prima = tavoliUltimaVolta(p, storico);
-      if (prima.length > 0) ultimaVolta.set(p.id, prima);
-    }
-    const esito = assegnaTutte({
-      prenotazioni: dati.prenotazioni,
-      sale: dati.sale,
-      tavoli: dati.tavoli,
-      unioni: dati.unioni,
-      salaSottoAperta: serata.salaSottoAperta,
-      sogliaGruppoGrande: dati.impostazioni.sogliaGruppoGrande,
-      ultimaVolta,
-    });
-    const perId = new Map(dati.prenotazioni.map((p) => [p.id, p]));
-    const aggiornate = esito.assegnate.map((a) => ({
-      ...perId.get(a.id)!,
-      tavoliIds: a.tavoliIds,
-      salaId: a.salaId,
-    }));
-    const parti: string[] = [];
-    const n = esito.assegnate.length;
-    if (n > 0) parti.push(n === 1 ? 'Assegnata 1 prenotazione' : `Assegnate ${n} prenotazioni`);
-    const abituali = esito.assegnate.filter((a) => a.comeUltimaVolta).length;
-    if (abituali > 0) parti.push(`${abituali} al tavolo dell'ultima volta`);
-    const senza = esito.senzaTavolo.map((id) => perId.get(id)?.nome).filter(Boolean);
-    if (senza.length > 0) parti.push(`nessun tavolo adatto per: ${senza.join(', ')}`);
-    await salvaTutte(aggiornate, `${parti.join('; ')}.`);
-    if (senza.length > 0) setMessaggio({ tipo: 'errore', testo: `${parti.join('; ')}.` });
+    const esito = await calcolaAssegnazione(dati);
+    await salvaTutte(esito.aggiornate, esito.messaggio);
+    if (esito.incompleto) setMessaggio({ tipo: 'errore', testo: esito.messaggio });
   }
 
   // ---- Trascinamento (mouse e dita), con gli eventi del puntatore sulla finestra ----

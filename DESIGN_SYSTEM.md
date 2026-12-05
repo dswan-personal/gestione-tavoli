@@ -70,12 +70,20 @@ Regole grafiche dell'app. Valgono per ogni pagina nuova e per ogni modifica alla
 
 ## Componenti
 
-- **Liste della serata compatte:** si usa su un tablet, non su un televisore. Ogni prenotazione è una riga
-  sottile (orario, nome con le icone dei tag, tavolo); toccandola si apre con persone, note e pulsanti.
+- **Serata, layout A (scelto dal titolare):** due colonne a tutta pagina, "Da arrivare" e "Arrivati", che
+  scorrono ognuna per conto suo; "Non presentati" e "Andati via" chiusi in fondo alle colonne. La piantina
+  non sta più accanto (troppo piccola per leggerla): si apre a schermo intero con "Piantina" o toccando il
+  numero del tavolo di una riga, con a destra il dettaglio del tavolo scelto. Si chiude con "Fine" o Esc.
+- **Righe della serata sempre aperte:** orario, nome (con le icone dei tag) e numero del tavolo grandi; sotto
+  persone, note e telefono; poi i tasti (Arrivati / Non presentati, poi Andati via; Modifica sempre).
   In attesa: riga neutra. Arrivati: riga salvia tenue con la spunta. In ritardo: riga corallo tenue con
-  l'orologio e i minuti.
+  l'orologio e i minuti. Il numero di persone si cambia da Modifica.
 - **Contatori della Serata:** una riga sottile; i contatori grandi restano nelle Statistiche.
-- **La Serata sta tutta nello schermo** del tablet: la lista scorre per conto suo, la piantina è sempre intera.
+- **"Assegna tavoli (N)"** compare come avviso con il tasto in cima alla Serata e alla lista Prenotazioni
+  quando ci sono prenotazioni senza tavolo.
+- **Backup:** niente riquadri fissi nelle pagine; un dialogo all'apertura dell'app se l'ultimo backup ha più
+  di 7 giorni ("Fai il backup" / "Più tardi").
+- **La Serata sta tutta nello schermo** del tablet: le colonne scorrono, la pagina no.
 - **Tag della prenotazione:** chip a pillola con icona (menu fisso, giro pizza, senza glutine, compleanno, da non
   riprendere). Attivo: salvia tenue; "da non riprendere" in corallo. Avviso del numero segnato: riquadro corallo
   tenue con icona, data e motivo; non blocca il salvataggio.

@@ -6,6 +6,7 @@ import { dataDaIndirizzo, dataLocale, isData, isOra, spostaGiorno } from '../log
 import { messaggioErrore } from '../ui/errori';
 import { caricaGiorno, NOMI_STATO, postoPrenotazione, testoPersone, titoloData, type DatiGiorno } from '../ui/giorno';
 import { AssegnazioneTavoli } from '../ui/AssegnazioneTavoli';
+import { assegnaESalva } from '../ui/assegnaAutomatica';
 import { IconeTag } from '../ui/IconeTag';
 import { ModuloPrenotazione } from '../ui/ModuloPrenotazione';
 import { Icona } from '../ui/Icone';
@@ -19,6 +20,8 @@ export function Prenotazioni() {
   const [errore, setErrore] = useState<string | null>(null);
   const [modulo, setModulo] = useState<Modulo>(null);
   const [vista, setVista] = useState<Vista>('elenco');
+  const [messaggio, setMessaggio] = useState<string | null>(null);
+  const [assegnando, setAssegnando] = useState(false);
   /** Ultima data richiesta: le letture arrivate in ritardo per un altro giorno vengono ignorate. */
   const richiesta = useRef(data);
 
@@ -34,7 +37,24 @@ export function Prenotazioni() {
 
   useEffect(() => {
     void carica(data);
+    setMessaggio(null);
   }, [data]);
+
+  async function assegnaTavoli() {
+    if (!dati) return;
+    setAssegnando(true);
+    setErrore(null);
+    setMessaggio(null);
+    try {
+      const esito = await assegnaESalva(dati);
+      if (esito.incompleto) setErrore(esito.messaggio);
+      else setMessaggio(esito.messaggio);
+    } catch (e) {
+      setErrore(messaggioErrore(e));
+    }
+    await carica(data);
+    setAssegnando(false);
+  }
 
   async function salvaSerata(s: Serata) {
     setErrore(null);
@@ -176,6 +196,20 @@ export function Prenotazioni() {
           onCambiato={() => carica(data)}
           onModifica={(p) => setModulo({ tipo: 'modifica', prenotazione: p })}
         />
+      )}
+
+      {pronti && vista === 'elenco' && messaggio && !errore && (
+        <p class="avviso-ok" role="status">
+          {messaggio}
+        </p>
+      )}
+      {pronti && vista === 'elenco' && daAssegnareTot > 0 && (
+        <p class="avviso avviso--azione">
+          <span>{daAssegnareTot === 1 ? '1 prenotazione non ha' : `${daAssegnareTot} prenotazioni non hanno`} ancora un tavolo.</span>
+          <button type="button" class="primario" disabled={assegnando} onClick={() => void assegnaTavoli()}>
+            Assegna tavoli ({daAssegnareTot})
+          </button>
+        </p>
       )}
 
       {pronti && vista === 'elenco' && dati.prenotazioni.length === 0 && <p class="segnaposto">Nessuna prenotazione per questa data.</p>}

@@ -2004,3 +2004,143 @@ button.chip--blocco[aria-pressed='true'] {
 .icone-tag .icona--blocco {
   color: var(--pericolo);
 }
+
+/* ---- Serata, layout A: due colonne a tutta pagina e piantina a schermo intero ---- */
+.pagina-serata .avviso,
+.pagina-serata .avviso-ok,
+.pagina-serata .avviso-errore {
+  margin: 0 0 var(--spazio-2);
+}
+
+.pagina-serata .avviso--azione button {
+  min-height: 40px;
+  padding: var(--spazio-1) var(--spazio-4);
+}
+
+.colonne-serata {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: var(--spazio-4);
+}
+
+.colonna-serata {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.colonna-serata > .titolo-sezione {
+  flex: none;
+  margin-bottom: var(--spazio-2);
+}
+
+.colonna-serata__lista {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: var(--spazio-1);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-4);
+}
+
+.gruppo-chiuso > summary {
+  cursor: pointer;
+  list-style: none;
+  min-height: var(--tocco-minimo);
+  margin-bottom: 0;
+}
+
+.gruppo-chiuso > summary::-webkit-details-marker {
+  display: none;
+}
+
+.gruppo-chiuso > summary::before {
+  content: '▸';
+  font-size: var(--testo);
+}
+
+.gruppo-chiuso[open] > summary::before {
+  content: '▾';
+}
+
+.gruppo-chiuso[open] > summary {
+  margin-bottom: var(--spazio-2);
+}
+
+/* Righe della serata: sempre aperte, con orario, nome e tavolo ben leggibili. */
+.colonne-serata .scheda-prenotazione__testa,
+.piantina-serata .scheda-prenotazione__testa {
+  padding: var(--spazio-2) var(--spazio-3) var(--spazio-1);
+}
+
+.colonne-serata .scheda-prenotazione__testa .voce-prenotazione__ora,
+.piantina-serata .scheda-prenotazione__testa .voce-prenotazione__ora {
+  font-size: var(--testo-grande);
+}
+
+.colonne-serata .scheda-prenotazione__nome,
+.piantina-serata .scheda-prenotazione__nome {
+  font-size: 18px;
+  white-space: normal;
+}
+
+.scheda-prenotazione__tavolo {
+  min-height: var(--tocco-minimo);
+  min-width: var(--tocco-minimo);
+  padding: 0 var(--spazio-3);
+  border: 1px solid var(--bordo-forte);
+  border-radius: var(--raggio);
+  background: var(--superficie-alta);
+  color: var(--testo-primario);
+}
+
+.scheda-prenotazione__note strong {
+  color: var(--testo-primario);
+  font-weight: 500;
+}
+
+.piantina-serata__corpo {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+  grid-template-rows: minmax(0, 1fr);
+  gap: var(--spazio-4);
+}
+
+.piantina-serata__dettaglio {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.piantina-serata__dettaglio h2 {
+  font-size: var(--testo-grande);
+  margin-bottom: var(--spazio-3);
+}
+
+/* Telefono: una colonna sola che scorre con la pagina; la piantina sopra il dettaglio. */
+@media (max-width: 700px) {
+  .colonne-serata {
+    grid-template-columns: 1fr;
+    grid-template-rows: none;
+  }
+  .colonna-serata__lista {
+    overflow: visible;
+  }
+  .piantina-serata__corpo {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+}
+
+.dialogo--piccolo {
+  width: min(480px, 100vw - 32px);
+}
+
+.dialogo--piccolo .dialogo__corpo p {
+  margin: 0 0 var(--spazio-4);
+}

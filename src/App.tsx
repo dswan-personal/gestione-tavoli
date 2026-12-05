@@ -9,6 +9,7 @@ import { Serata } from './pages/Serata';
 import { Statistiche } from './pages/Statistiche';
 import { Tavoli } from './pages/Tavoli';
 import { Apertura } from './ui/Apertura';
+import { PromemoriaBackup } from './ui/PromemoriaBackup';
 import { applicaTema } from './ui/tema';
 import {
   IconaCalendario,
@@ -80,7 +81,8 @@ export function App() {
       <main class="contenuto">
         <Attiva key={indirizzo} />
       </main>
-      {apertura && <Apertura onFine={chiudiApertura} />}
+      {/* Il promemoria del backup arriva dopo l'animazione d'apertura, una volta sola. */}
+      {apertura ? <Apertura onFine={chiudiApertura} /> : <PromemoriaBackup />}
     </div>
   );
 }

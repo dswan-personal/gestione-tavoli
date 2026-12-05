@@ -417,3 +417,17 @@ Decisioni dell'utente:
 - **Dati di prova (2026-12-05):** nel browser di prova ci sono 48 prenotazioni finte, tutte senza tavolo: 24 sabato
   5/12 (98 persone), 10 il 6/12, 8 l'11/12 e 6 già andate via il 28/11 (due clienti tornano il 5/12, per provare
   i clienti noti). Hanno id fissi: si possono cancellare tutte insieme quando non servono più.
+
+## Serata layout A (2026-12-05)
+
+- Scelto dal titolare tra tre proposte: due colonne "Da arrivare" / "Arrivati" a tutta pagina con righe sempre
+  aperte (orario, nome, tavolo grandi, tasti di stato e Modifica); "Non presentati" e "Andati via" chiusi in
+  fondo. Piantina a schermo intero ("Piantina" o tocco sul numero del tavolo) con il dettaglio a destra.
+- "Assegna tavoli (N)" anche in cima alla Serata e alla lista Prenotazioni (`ui/assegnaAutomatica.ts`, usata
+  anche dalla piantina di assegnazione).
+- Backup: tolto il riquadro dalla Serata; dialogo all'apertura se l'ultimo backup ha più di 7 giorni
+  (`ui/PromemoriaBackup.tsx`).
+- Nota: provando di notte (es. alle 4) le prenotazioni della sera risultano "in ritardo", perché le ore dopo
+  mezzanotte contano come fine della serata precedente (`minutiSerata`). Durante il servizio vero è corretto.
+- Regole di lavoro nuove: Opus delega i compiti semplici a sub-agenti economici; i commit li fa Claude da solo
+  quando serve (mai il push senza chiedere).
