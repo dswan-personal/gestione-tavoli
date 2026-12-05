@@ -414,8 +414,8 @@ Decisioni dell'utente:
 - Decisioni prese in autonomia nelle fasi 3–4 (da confermare con l'utente): ritardo dopo 15 minuti, promemoria
   backup dopo 7 giorni, periodi delle statistiche, Calendario come voce di menu a sé.
 - Fase 6: aggiungere `vite-plugin-pwa` (nuova dipendenza: chiedere conferma) e pubblicare su GitHub Pages.
-- **Dati di prova (2026-12-05):** nel browser di prova ci sono 48 prenotazioni finte, tutte senza tavolo: 24 sabato
-  5/12 (98 persone), 10 il 6/12, 8 l'11/12 e 6 già andate via il 28/11 (due clienti tornano il 5/12, per provare
+- **Dati di prova (2026-12-05):** nel browser di prova ci sono 48 prenotazioni finte, tutte senza tavolo: 23 sabato
+  5/12 (89 persone, sala tavoloni aperta: tutte trovano posto), 10 il 6/12, 8 l'11/12 e 6 già andate via il 28/11 (due clienti tornano il 5/12, per provare
   i clienti noti). Hanno id fissi: si possono cancellare tutte insieme quando non servono più.
 
 ## Serata layout A (2026-12-05)
