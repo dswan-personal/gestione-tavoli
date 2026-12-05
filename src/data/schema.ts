@@ -6,7 +6,7 @@ import type { Impostazioni, Prenotazione, Sala, Serata, Tavolo, Unione } from '.
  * Va aumentata di 1 a ogni cambiamento, aggiungendo la migrazione corrispondente in migrazioni.ts.
  * È salvata nel database (versione IndexedDB + record "schema") e verrà scritta in ogni backup.
  */
-export const VERSIONE_SCHEMA = 20;
+export const VERSIONE_SCHEMA = 21;
 
 export const NOME_DATABASE = 'gestionale-tavoli';
 

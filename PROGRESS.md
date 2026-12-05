@@ -442,3 +442,14 @@ Decisioni dell'utente:
 - Sala tavoloni: non si gira più in orizzontale, così resta come la vede chi scende le scale.
 - Da decidere: unendo 43 (orizzontale) e 45 (verticale) per Bianchi in 10 si forma una "T"; forse meglio unire
   tavoli nello stesso verso o preferire altri abbinamenti.
+
+## Assegnazione: i gruppi grandi giù per primi (2026-12-05, confermato dal titolare)
+
+- Con la sala tavoloni aperta i gruppi da 5 in su (impostazione "gruppi grandi", portata da 8 a 5 con la
+  migrazione 21, se non cambiata a mano) provano prima giù, dal più grande: sopra restano liberi tavoli per chi
+  arriva senza prenotare. I gruppi da 4 scendono solo se sopra non c'è posto; sotto i 4 mai.
+- I posti massimi (stringersi, es. 5 al tavolo 4) solo se non c'è altro in nessuna sala: nella chiave di
+  confronto "posti massimi" viene prima della sala.
+- Prova con il sabato di prova: giù Bianchi 10, Caruso 8, Gallo 7, Barbieri 6, Ferrara 6; sopra nessuno stretto.
+- Da chiedere: per un gruppo da 4 sopra l'app unisce 10 + 9 (unione frequente); il titolare nel suo esempio ha
+  unito 9 + 8 lasciando libero il 10. Capire se il 10 va tenuto libero di preferenza.

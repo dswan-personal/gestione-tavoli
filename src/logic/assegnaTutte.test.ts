@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SALA_PRINCIPALE, TAVOLI_INIZIALI, UNIONI_INIZIALI } from '../data/datiIniziali';
+import { SALA_PRINCIPALE, SALA_TAVOLONI, SALETTA, SOGLIA_GRUPPO_GRANDE, TAVOLI_INIZIALI, TAVOLI_SALETTA, TAVOLI_TAVOLONI, UNIONI_INIZIALI } from '../data/datiIniziali';
 import type { Prenotazione } from '../data/tipi';
 import { assegnaTutte, daAssegnare, nomeCombinazione, type RichiestaAssegnaTutte } from './assegnazioneTavoli';
 
@@ -93,6 +93,44 @@ describe('assegnaTutte', () => {
     const coppia = pren();
     const grande = assegnaTutte(richiesta([coppia], { ultimaVolta: new Map([[coppia.id, [T('7'), T('7b')]]]) }));
     expect(grande.assegnate[0]!.comeUltimaVolta).toBe(false);
+  });
+
+  describe('sala tavoloni aperta', () => {
+    const tutteLeSale = (prenotazioni: Prenotazione[]) =>
+      richiesta(prenotazioni, {
+        sale: [SALA_PRINCIPALE, SALETTA, SALA_TAVOLONI],
+        tavoli: [...TAVOLI_INIZIALI, ...TAVOLI_SALETTA, ...TAVOLI_TAVOLONI],
+        salaSottoAperta: true,
+        sogliaGruppoGrande: SOGLIA_GRUPPO_GRANDE,
+      });
+    const giu = new Set(TAVOLI_TAVOLONI.map((t) => t.id));
+
+    it('giù i gruppi più grandi, sopra nessuno stretto e il 10 resta libero', () => {
+      // Il sabato del titolare (2026-12-05): Gallo in 7 non deve occupare 10 + 9 + 8 sopra.
+      const gruppi = [10, 8, 7, 6, 6, 5, 5, 4, 4, 4].map((persone) => pren({ persone }));
+      const coppie = Array.from({ length: 6 }, () => pren({ persone: 2 }));
+      const tutte = [...gruppi, ...coppie];
+      const esito = assegnaTutte(tutteLeSale(tutte));
+      expect(esito.senzaTavolo).toEqual([]);
+      const tavoliDi = (p: Prenotazione) => esito.assegnate.find((a) => a.id === p.id)!.tavoliIds;
+      const scesi = tutte.filter((p) => tavoliDi(p).every((id) => giu.has(id)));
+      expect(scesi.map((p) => p.persone).sort((a, b) => b - a)).toEqual([10, 8, 7, 6, 6]);
+      // Sopra nessun gruppo da 5 stretto al 4.
+      expect(gruppi.filter((p) => p.persone === 5).some((p) => tavoliDi(p).includes(T('4')))).toBe(false);
+      // Nessuno sopra usa il 10, 9 e 8 uniti.
+      expect(esito.assegnate.some((a) => [T('10'), T('9'), T('8')].every((id) => a.tavoliIds.includes(id)))).toBe(false);
+    });
+
+    it('un gruppo da 4 scende solo se sopra non c\'è posto', () => {
+      const quattro = pren({ persone: 4 });
+      const esito = assegnaTutte(tutteLeSale([quattro]));
+      expect(esito.assegnate[0]!.tavoliIds.some((id) => giu.has(id))).toBe(false);
+    });
+
+    it('meno di 4 persone non scendono mai', () => {
+      const esito = assegnaTutte(tutteLeSale([pren({ persone: 3 })]));
+      expect(esito.assegnate[0]!.tavoliIds.some((id) => giu.has(id))).toBe(false);
+    });
   });
 
   it('segnala chi resta senza tavolo', () => {

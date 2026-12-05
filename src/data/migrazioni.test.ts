@@ -68,7 +68,8 @@ describe('migrazioni dalla versione 1', () => {
     expect(unioni.find((u) => u.id === 'u-4')?.divisibile).toBe(false);
     expect(unioni.find((u) => u.id === 'u-6')?.divisibile).toBe(true);
     expect(await d.getSerata('2026-11-28')).toMatchObject({ doppioTurno: true, salaSottoAperta: false });
-    expect(await d.getImpostazioni()).toMatchObject({ sogliaGruppoGrande: 8, seggioloni: 3, tema: 'scuro' });
+    // Soglia: 8 fino alla versione 20, poi 5 (migrazione 21).
+    expect(await d.getImpostazioni()).toMatchObject({ sogliaGruppoGrande: 5, seggioloni: 3, tema: 'scuro' });
     d.chiudi();
   });
 });

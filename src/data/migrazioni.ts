@@ -9,6 +9,7 @@ import {
   SEDUTE_ANGOLI,
   SEGGIOLONI,
   SOGLIA_GRUPPO_GRANDE,
+  SOGLIA_GRUPPO_GRANDE_V20,
   idTavolo,
   TAVOLI_INIZIALI,
   TAVOLI_SALETTA,
@@ -154,7 +155,7 @@ export const MIGRAZIONI: Migrazione[] = [
         const meta = tx.objectStore('meta');
         const imp = await meta.get('impostazioni');
         if (imp?.chiave === 'impostazioni' && typeof imp.valore.sogliaGruppoGrande !== 'number') {
-          await meta.put({ chiave: 'impostazioni', valore: { ...imp.valore, sogliaGruppoGrande: SOGLIA_GRUPPO_GRANDE } });
+          await meta.put({ chiave: 'impostazioni', valore: { ...imp.valore, sogliaGruppoGrande: SOGLIA_GRUPPO_GRANDE_V20 } });
         }
       })();
     },
@@ -555,6 +556,19 @@ export const MIGRAZIONI: Migrazione[] = [
     descrizione: 'Tag delle prenotazioni e motivo di "da non riprendere" (nessun dato da convertire)',
     applica() {
       // Le prenotazioni salvate restano valide: senza tag.
+    },
+  },
+  {
+    versione: 21,
+    descrizione: 'Sala tavoloni: i gruppi da 5 in su vanno prima giù (soglia da 8 a 5, se non cambiata a mano)',
+    applica(_db, tx) {
+      return (async () => {
+        const meta = tx.objectStore('meta');
+        const imp = await meta.get('impostazioni');
+        if (imp?.chiave === 'impostazioni' && imp.valore.sogliaGruppoGrande === SOGLIA_GRUPPO_GRANDE_V20) {
+          await meta.put({ chiave: 'impostazioni', valore: { ...imp.valore, sogliaGruppoGrande: SOGLIA_GRUPPO_GRANDE } });
+        }
+      })();
     },
   },
 ];

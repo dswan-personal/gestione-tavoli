@@ -2,13 +2,14 @@
 //
 // Regole concordate (fase 2):
 // - Un tavolo è occupato solo nel turno della sua prenotazione (in attesa o arrivata).
-// - Prima le soluzioni che bastano con i posti ideali; i posti massimi solo se non c'è altro.
+// - Prima le soluzioni che bastano con i posti ideali; i posti massimi solo se non c'è altro, in nessuna sala.
 // - A parità: meno posti sprecati, poi niente tavoli doppi divisi, poi tavolo doppio → tavolo singolo →
 //   unione frequente → unione libera (prima i tavoli da 6, poi il 10 + 9; cambiato il 2026-12-03), poi i tavoli a muro (i centrali restano liberi per le unioni),
 //   infine l'ordine dei camerieri.
 // - I tavoli a muro non si dividono e non si uniscono in automatico (solo a mano).
 // - I tavoli centrali ("unibili") si uniscono in automatico se sono vicini e in fila.
-// - Gruppi grandi: se la sala tavoloni (ex sotterranea) è aperta vanno prima lì, altrimenti si uniscono i centrali.
+// - Gruppi grandi (da 5 in su, impostabile): se la sala tavoloni è aperta vanno prima lì, dal più grande, così sopra
+//   restano tavoli liberi per chi arriva senza prenotare; i gruppi da 4 scendono solo se sopra non c'è posto.
 // - Sala tavoloni: mai meno di MIN_PERSONE_TAVOLONI (4) persone a un tavolo; i gruppi più piccoli stanno sopra (2026-12-05).
 // - Sala tavoloni: unioni libere tra tutti i suoi tavoli, posti = somma − 2 per giunzione, prima i più vicini.
 // - Ogni seggiolone occupa un posto ("3+1" = 4 posti). Al massimo i seggioloni del locale per turno.
@@ -226,9 +227,11 @@ function candidateSala(sala: Sala, rangoSala: number, r: RichiestaAssegnazione, 
       posti,
       usaPostiMassimi,
       divideDoppio,
+      // Stringersi (posti massimi) solo se non c'è altro, in nessuna sala: prima di stringere al 4 un gruppo
+      // da 5 si prova giù (2026-12-05).
       chiave: [
-        rangoSala,
         usaPostiMassimi ? 1 : 0,
+        rangoSala,
         spreco,
         posti.max - r.persone,
         divideDoppio ? 1 : 0,

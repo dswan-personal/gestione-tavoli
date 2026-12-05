@@ -6,7 +6,13 @@ import type { ColoreSedia, ElementoPianta, Impostazioni, Lato, Sala, Seduta, Tav
 
 export const ID_SALA_PRINCIPALE = 'sala-principale';
 export const ID_SALA_SOTTERRANEA = 'sala-sotterranea';
-export const SOGLIA_GRUPPO_GRANDE = 8;
+/**
+ * Con la sala tavoloni aperta, i gruppi da tanti in su vanno prima giù (dal più grande): sopra restano liberi i
+ * tavoli per chi arriva senza prenotare. Era 8, portata a 5 dal titolare il 2026-12-05 (versione 21).
+ */
+export const SOGLIA_GRUPPO_GRANDE = 5;
+/** Soglia delle versioni fino alla 20. */
+export const SOGLIA_GRUPPO_GRANDE_V20 = 8;
 /** Seggioloni nel locale. */
 export const SEGGIOLONI = 3;
 
