@@ -259,13 +259,13 @@ export const TAVOLI_SALETTA: Tavolo[] = righeSaletta.map(([nome, x, y, rotazione
 }));
 
 // ---- Sala tavoloni (ex sala sotterranea; foto dell'utente, 2026-12-03) ----
-// Sala lunga con le volte, sotto la sala principale (si scende dalle scale). 4 tavoli grandi da 8 (41–44) e
-// 2 piccoli da 6, sedie verdi senza braccioli. Ogni sera le unioni cambiano: tutti i tavoli
+// Sala lunga con le volte, sotto la sala principale (si scende dalle scale). 4 tavoli grandi da 8 e
+// 2 piccoli da 6 (42 e 44), sedie verdi senza braccioli. Ogni sera le unioni cambiano: tutti i tavoli
 // si possono unire tra loro (`unioniLibere`), i posti sono la somma meno i capotavola persi a ogni giunzione.
 // In tutto il locale le sedie verdi senza braccioli sono 48: i capotavola qui sono "aggiuntivi" (si portano solo
 // se servono), così le sedie fisse non superano quelle che ci sono. Disposizione sistemata dall'utente nell'app
 // (versione 13): scale nell'angolo in basso a sinistra, due colonne sui muri all'altezza del tavolo 43 come nella
-// sala principale. Numeri dal 41 vicino alle scale, fila per fila dal basso, ogni fila da sinistra a destra.
+// sala principale. Numeri: vedi TAVOLI_TAVOLONI (corretti dal titolare nella versione 22).
 
 export const ID_SALA_TAVOLONI = ID_SALA_SOTTERRANEA;
 
@@ -313,13 +313,27 @@ const tavolone = (nome: string, x: number, y: number, grande: boolean, rotazione
   };
 };
 
+/**
+ * Numeri dati dal titolare (2026-12-05): il 41 è il primo in fondo a sinistra guardando dalle scale, poi verso
+ * destra (42, 43); il piccolo in mezzo è il 44; nella fila vicino alle scale il 45 a destra e il 46 a sinistra.
+ */
 export const TAVOLI_TAVOLONI: Tavolo[] = [
-  // In basso, vicino alle scale
+  // In fondo, da sinistra a destra
+  tavolone('41', 0, 155, true, 90, 0),
+  tavolone('42', 295, 110, false, 90, 1),
+  tavolone('43', 495, 155, true, 90, 2),
+  // In mezzo, all'altezza delle colonne
+  tavolone('44', 415, 450, false, 180, 3),
+  // Vicino alle scale, da destra a sinistra
+  tavolone('45', 460, 730, true, 90, 4),
+  tavolone('46', 225, 725, true, 270, 5),
+];
+
+/** Fotografia dei tavoli della sala tavoloni fino alla versione 21 (serve alla migrazione 12: non modificare). */
+export const TAVOLI_TAVOLONI_V21: Tavolo[] = [
   tavolone('41', 225, 725, true, 270, 0),
   tavolone('42', 460, 730, true, 90, 1),
-  // In mezzo, all'altezza delle colonne
   tavolone('43', 415, 450, false, 180, 2),
-  // In alto
   tavolone('44', 0, 155, true, 90, 3),
   tavolone('45', 295, 110, false, 90, 4),
   tavolone('46', 495, 155, true, 90, 5),

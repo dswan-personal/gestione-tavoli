@@ -118,8 +118,9 @@ Regole grafiche dell'app. Valgono per ogni pagina nuova e per ogni modifica alla
 - **Divanetti** lungo i muri tra le colonne; **colonne** dei due lati alla stessa altezza; **forma della sala**
   come quella vera (la saletta ha il fondo ad arco); niente piante.
 - **Orientamento:** quando lo spazio è più largo che alto, le sale lunghe si mostrano in orizzontale; le scritte
-  restano dritte. La **sala tavoloni non si gira mai**: scale in basso a sinistra, 41 in basso a sinistra e numeri
-  che salgono verso destra, fila per fila. Ogni piantina si apre a schermo intero.
+  restano dritte. La **sala tavoloni non si gira mai**: scale in basso a sinistra. Numeri (dal titolare): 41 in
+  fondo a sinistra guardando dalle scale, poi 42 e 43 verso destra; 44 il piccolo in mezzo; nella fila vicino alle
+  scale 45 a destra e 46 a sinistra. Ogni piantina si apre a schermo intero.
 - **I dati della sala vengono dal titolare:** se le foto non bastano a capire un dettaglio, chiedere prima.
 
 ## Da evitare

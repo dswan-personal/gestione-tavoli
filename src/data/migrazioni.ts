@@ -13,7 +13,7 @@ import {
   idTavolo,
   TAVOLI_INIZIALI,
   TAVOLI_SALETTA,
-  TAVOLI_TAVOLONI,
+  TAVOLI_TAVOLONI_V21,
   ELEMENTI_TAVOLONI,
   TAVOLI_UNIBILI_INIZIALI,
   UNIONI_DIVISIBILI_INIZIALI,
@@ -424,7 +424,7 @@ export const MIGRAZIONI: Migrazione[] = [
           await sale.put({ ...principale, elementi });
         }
         const tavoli = tx.objectStore('tavoli');
-        for (const t of TAVOLI_TAVOLONI) if (!(await tavoli.get(t.id))) await tavoli.put(t);
+        for (const t of TAVOLI_TAVOLONI_V21) if (!(await tavoli.get(t.id))) await tavoli.put(t);
       })();
     },
   },
@@ -571,6 +571,49 @@ export const MIGRAZIONI: Migrazione[] = [
       })();
     },
   },
+  {
+    versione: 22,
+    descrizione: 'Sala tavoloni: numeri corretti dal titolare (il 41 in fondo a sinistra guardando dalle scale)',
+    applica(_db, tx) {
+      return (async () => {
+        // Solo se i sei tavoli hanno ancora i numeri 41–46 (non rinominati a mano). Cambiano numero e id insieme,
+        // così prenotazioni, unioni e disposizioni restano sullo stesso tavolo vero.
+        const tavoli = tx.objectStore('tavoli');
+        const nostri = (await tavoli.getAll()).filter((t) => t.id.startsWith('t-tavoloni-'));
+        const nomi = nostri.map((t) => t.nome).sort();
+        if (nomi.join() !== Object.keys(NUMERI_TAVOLONI_V22).sort().join()) return;
+        const nuovoId = new Map(nostri.map((t) => [t.id, `t-tavoloni-${NUMERI_TAVOLONI_V22[t.nome]}`]));
+        const cambia = (ids: string[]) => ids.map((id) => nuovoId.get(id) ?? id);
+        const rinomina = (t: Tavolo): Tavolo => {
+          const nome = NUMERI_TAVOLONI_V22[t.nome];
+          return nome && nuovoId.has(t.id) ? { ...t, id: nuovoId.get(t.id)!, nome, ordine: 200 + Number(nome) - 41 } : t;
+        };
+
+        for (const t of nostri) await tavoli.delete(t.id);
+        for (const t of nostri) await tavoli.put(rinomina(t));
+
+        const unioni = tx.objectStore('unioni');
+        for (const u of await unioni.getAll()) {
+          if (u.tavoliIds.some((id) => nuovoId.has(id))) await unioni.put({ ...u, tavoliIds: cambia(u.tavoliIds) });
+        }
+        const prenotazioni = tx.objectStore('prenotazioni');
+        for (const p of await prenotazioni.getAll()) {
+          if (p.tavoliIds.some((id) => nuovoId.has(id))) await prenotazioni.put({ ...p, tavoliIds: cambia(p.tavoliIds) });
+        }
+        const serate = tx.objectStore('serate');
+        for (const s of await serate.getAll()) {
+          if (!s.disposizioni) continue;
+          const disposizioni = Object.fromEntries(
+            Object.entries(s.disposizioni).map(([salaId, d]) => [
+              salaId,
+              { tavoli: d.tavoli.map(rinomina), unioni: d.unioni.map((u) => ({ ...u, tavoliIds: cambia(u.tavoliIds) })) },
+            ]),
+          );
+          await serate.put({ ...s, disposizioni });
+        }
+      })();
+    },
+  },
 ];
 
 /** Altezze (y) dei tavoli centrali nella versione 18. */
@@ -601,6 +644,16 @@ export const POSIZIONI_SALETTA_V11: Readonly<Record<string, [number, number, num
   '19': [345, 130, 0],
   '20': [195, 25, 0],
   '21': [25, 290, 90],
+};
+
+/** Versione 22: numero vecchio → numero giusto dei tavoli della sala tavoloni (detto dal titolare, 2026-12-05). */
+export const NUMERI_TAVOLONI_V22: Readonly<Record<string, string>> = {
+  '44': '41',
+  '45': '42',
+  '46': '43',
+  '43': '44',
+  '42': '45',
+  '41': '46',
 };
 
 /** Tavoli della sala tavoloni nella stessa fila: centri a meno di questa distanza in altezza (cm). */

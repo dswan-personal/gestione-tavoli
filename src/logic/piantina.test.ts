@@ -26,10 +26,10 @@ describe('accostare i tavoli da unire', () => {
   });
 
   it('tavoli ruotati: si accostano per il loro ingombro vero', () => {
-    const big = TAVOLI_TAVOLONI.filter((x) => x.nome === '41' || x.nome === '42');
+    const big = TAVOLI_TAVOLONI.filter((x) => x.nome === '45' || x.nome === '46');
     const mossi = applica(big);
     const [a, b] = mossi.map(ingombro).sort((p, q) => p.x - q.x);
-    // 41 e 42 sono affiancati (girati per lungo): si toccano di fianco, alla stessa altezza.
+    // 45 e 46 sono affiancati (girati per lungo): si toccano di fianco, alla stessa altezza.
     expect(a!.x + a!.larghezza).toBe(b!.x);
     expect(a!.y).toBe(b!.y);
     expect(accostati(mossi)).toBe(true);

@@ -470,3 +470,13 @@ Decisioni dell'utente:
 - Contatore "Sedie che avanzano" (sopra e sala tavoloni) accanto alla piantina della Serata (`ContatoreSedie`).
 - Prova del sabato: De Santis 2 + 1 all'8 (centrale); Pellegrini 2 + 1 a muro perché i centrali erano già tutti
   presi da gruppi più grandi. Sala tavoloni 37 sedie, 2 portate giù da sopra.
+
+## Numeri della sala tavoloni corretti (2026-12-05, dal titolare)
+
+- La migrazione 13 aveva numerato dalle scale verso il fondo: sbagliato. Numeri giusti: 41 in fondo a sinistra
+  (guardando dalle scale), 42 e 43 verso destra, 44 il piccolo in mezzo, 45 vicino alle scale a destra, 46 a
+  sinistra. I piccoli da 6 sono il 42 e il 44.
+- Migrazione 22 (schema 22): cambia numero e id insieme (vecchio 44→41, 45→42, 46→43, 43→44, 42→45, 41→46) e
+  aggiorna prenotazioni, unioni e disposizioni della serata, così restano sullo stesso tavolo vero. Solo se i tavoli
+  hanno ancora i numeri 41–46. La migrazione 12 usa la fotografia `TAVOLI_TAVOLONI_V21` (comportamento invariato).
+- Nel messaggio del titolare "il 45 è il 44" compariva due volte: il secondo era il 43 (l'unico rimasto).

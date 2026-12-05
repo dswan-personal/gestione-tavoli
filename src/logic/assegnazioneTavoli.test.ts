@@ -329,9 +329,9 @@ describe('sala tavoloni (unioni libere)', () => {
     richiesta(persone, { sale: [SALA_TAVOLONI], tavoli: TAVOLI_TAVOLONI, unioni: [], ...over });
 
   it('i posti di tavoli uniti sono la somma meno i due capotavola persi a ogni giunzione', () => {
-    expect(postiUnioneTavoloni([tav('41'), tav('45')])).toEqual({ ideali: 12, max: 12 });
-    expect(postiUnioneTavoloni([tav('41'), tav('42'), tav('44')])).toEqual({ ideali: 20, max: 20 });
-    expect(postiCombinazione([tav('41').id, tav('42').id], TAVOLI_TAVOLONI, [], [SALA_TAVOLONI])).toEqual({ ideali: 14, max: 14 });
+    expect(postiUnioneTavoloni([tav('41'), tav('42')])).toEqual({ ideali: 12, max: 12 });
+    expect(postiUnioneTavoloni([tav('41'), tav('43'), tav('45')])).toEqual({ ideali: 20, max: 20 });
+    expect(postiCombinazione([tav('41').id, tav('43').id], TAVOLI_TAVOLONI, [], [SALA_TAVOLONI])).toEqual({ ideali: 14, max: 14 });
     // Senza le sale si usa la regola della sala principale.
     expect(postiCombinazione([tav('41').id, tav('42').id], TAVOLI_TAVOLONI, [])).toEqual(postiUnioneLibera(2));
   });
@@ -351,13 +351,13 @@ describe('sala tavoloni (unioni libere)', () => {
   it('14 persone: due grandi, i più vicini tra loro; si uniscono anche tavoli non in fila', () => {
     const p = primo(nella(14));
     expect(p).toMatchObject({ tipo: 'libera', posti: { ideali: 14, max: 14 } });
-    expect(p?.nome).toBe('41 + 42');
+    expect(p?.nome).toBe('45 + 46');
   });
 
   it('usa i tavoli rimasti liberi in quel turno', () => {
-    const occupati = [pren([], { tavoliIds: [tav('41').id, tav('42').id] })];
+    const occupati = [pren([], { tavoliIds: [tav('45').id, tav('46').id] })];
     const p = primo(nella(14, { prenotazioni: occupati }));
-    expect(p?.tavoliIds).not.toContain(tav('41').id);
+    expect(p?.tavoliIds).not.toContain(tav('45').id);
     expect(p?.posti.max).toBeGreaterThanOrEqual(14);
   });
 });
