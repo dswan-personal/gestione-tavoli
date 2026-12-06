@@ -27,10 +27,14 @@ import {
 
 export const ID_APP = 'gestionale-tavoli';
 
-/** Dimensione massima del file accettato (byte). */
-export const DIMENSIONE_MASSIMA = 20 * 1024 * 1024;
+/**
+ * Dimensione massima del file accettato (byte). Una prenotazione pesa circa 0,4 kB: con ~40 prenotazioni a sera
+ * un anno fa ~5 MB, quindi 100 MB bastano per circa 20 anni.
+ */
+export const DIMENSIONE_MASSIMA = 100 * 1024 * 1024;
 
-const MASSIMO_RECORD = 200_000;
+/** Elementi al massimo per elenco: più di quelli che stanno in 100 MB, così il limite vero resta la dimensione. */
+const MASSIMO_RECORD = 500_000;
 
 export interface DatiBackup {
   sale: Sala[];

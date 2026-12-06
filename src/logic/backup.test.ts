@@ -168,3 +168,13 @@ describe('esportazione e importazione', () => {
     expect(await d.getTavoli()).toHaveLength(30);
   });
 });
+
+describe('dimensione del backup', () => {
+  it('accetta file oltre i vecchi 20 MB e rifiuta solo oltre i 100 MB', () => {
+    const grande = leggiBackup(' '.repeat(30 * 1024 * 1024) + 'x');
+    expect(grande.ok).toBe(false);
+    expect(!grande.ok && grande.errori.join()).not.toMatch(/troppo grande/);
+    const troppo = leggiBackup(' '.repeat(100 * 1024 * 1024 + 1));
+    expect(!troppo.ok && troppo.errori.join()).toMatch(/troppo grande/);
+  });
+});

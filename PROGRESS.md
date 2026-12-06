@@ -102,7 +102,7 @@ src/
   grandezza dei gruppi, orari (mezz'ore), serate più piene, tavoli più usati. Barre in HTML/CSS, nessuna libreria.
 - Impostazioni: tema (applicato subito), turni predefiniti, soglia dei gruppi grandi, backup.
 - Backup: file JSON `tavoli-backup-AAAA-MM-GG.json` con `app`, `versioneSchema`, `esportatoIl`, `dati`.
-  Importazione: file ≤ 20 MB, JSON valido, solo campi conosciuti (gli altri scartati), ogni record validato,
+  Importazione: file ≤ 100 MB (alzato da 20 il 2026-12-06: ~5 MB l'anno, quindi ~20 anni), JSON valido, solo campi conosciuti (gli altri scartati), ogni record validato,
   sedute ed elementi della piantina compresi, niente duplicati, riferimenti coerenti, al massimo 10 errori mostrati.
   Riepilogo e conferma prima di sostituire; scrittura in un'unica transazione (se fallisce non cambia nulla);
   il repository ricontrolla tutto prima di scrivere. Dopo il ripristino l'app si ricarica.
