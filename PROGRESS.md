@@ -513,3 +513,20 @@ Decisioni dell'utente:
   quel tavolo è il "41" e gli altri scendono di uno. Nell'editor i doppi della colonna centrale (7 + 7b) mostrano
   il numero dei camerieri; il nome fisico resta nel pannello del tavolo. Trascinando un tavolo unito e attaccato
   si sposta tutto il gruppo (`tavoliDaSpostareInsieme`).
+
+## Importazione dalla foto dell'agenda (2026-12-06, richiesta del titolare)
+
+- Flusso: foto della pagina dell'agenda → Gemini (gratuito) con il prompt di `PROMPT_AGENDA.md` → Gemini trascrive in
+  tabella ed elenca i dubbi → chi ha fatto la foto corregge e scrive CONFERMO → Gemini dà un blocco JSON → si incolla
+  in Prenotazioni → **Importa dall'agenda** (anche da file .json/.txt).
+- Formato: `{ formato: "agenda-prenotazioni", versione: 1, data, prenotazioni: [{ ora, nome, persone, seggioloni,
+  telefono, note, tag, dubbio? }] }`. Il prompt è l'unica copia: l'app lo importa (`?raw`) per "Copia il prompt", e
+  un test controlla che l'esempio del prompt sia accettato. Se si cambia il formato: aumentare `versione` in entrambi.
+- Logica pura `src/logic/importaAgenda.ts` (+ test): testo non fidato, solo campi conosciuti; sistema con avviso
+  "20.30", "8:30" (→ 20:30), "3+1" (3 persone + 1 seggiolone), tag scritti in modi diversi; telefono non valido e
+  "da non riprendere" scartati con avviso; righe senza nome/ora/persone non importabili. Doppioni (stesso nome lo
+  stesso giorno) segnalati e non selezionati; numeri "da non riprendere" segnalati.
+- Data: se quella scritta sulla pagina è diversa dal giorno aperto, si sceglie quale usare (nessuna predefinita).
+- Anteprima con una casella per riga; inserimento in un'unica transazione (`creaPrenotazioni` nel repository);
+  "Assegna subito i tavoli in automatico" (attiva di serie) usa l'assegnazione automatica esistente.
+- Nessun cambio di schema. Nota privacy: con Gemini gratuito la foto (nomi e telefoni) va a Google.

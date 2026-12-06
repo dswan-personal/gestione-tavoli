@@ -50,6 +50,18 @@ describe('database nuovo', () => {
 });
 
 describe('prenotazioni', () => {
+  it('crea più prenotazioni insieme, o nessuna se una non è valida', async () => {
+    const d = await dbNuovo();
+    const create = await d.creaPrenotazioni([nuova({ nome: 'A', tavoliIds: [] }), nuova({ nome: ' B ', tavoliIds: [], seggioloni: 0 })]);
+    expect(create.map((p) => p.nome)).toEqual(['A', 'B']);
+    expect(new Set(create.map((p) => p.id)).size).toBe(2);
+    expect(create[1]).not.toHaveProperty('seggioloni');
+    await expect(d.creaPrenotazioni([nuova({ nome: 'C', tavoliIds: [] }), nuova({ nome: '', tavoliIds: [] })])).rejects.toBeInstanceOf(
+      ErroreValidazione,
+    );
+    expect((await d.getPrenotazioni('2026-12-05')).map((p) => p.nome).sort()).toEqual(['A', 'B']);
+  });
+
   it('crea con id, stato e date, e pulisce i campi vuoti', async () => {
     const d = await dbNuovo();
     const p = await d.creaPrenotazione(nuova({ nome: '  Bianchi ', telefono: '  ', note: '' }));

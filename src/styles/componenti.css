@@ -2204,3 +2204,119 @@ button.chip--blocco[aria-pressed='true'] {
   font-size: var(--testo-piccolo, 14px);
   color: var(--testo-secondario);
 }
+
+/* ---- Importa dall'agenda ---- */
+
+.modulo-agenda {
+  gap: 0;
+  max-height: calc(100dvh - 34px);
+}
+
+.passi-agenda {
+  margin: 0;
+  padding-left: 1.4em;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-2);
+}
+
+.passi-agenda a {
+  color: var(--accento);
+}
+
+.modulo-agenda textarea {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: var(--testo-piccolo);
+}
+
+.scelta-giorno {
+  border: 1px solid var(--bordo);
+  border-radius: var(--raggio);
+  padding: var(--spazio-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-2);
+}
+
+.scelta-giorno legend {
+  padding: 0 var(--spazio-1);
+  color: var(--attenzione);
+}
+
+.anteprima-agenda {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-2);
+}
+
+.riga-agenda__scelta {
+  display: grid;
+  grid-template-columns: 24px 3.2em minmax(0, 1fr);
+  gap: var(--spazio-3);
+  align-items: start;
+  min-height: 48px;
+  padding: var(--spazio-2) var(--spazio-3);
+  border: 1px solid var(--bordo);
+  border-radius: var(--raggio);
+  background: var(--superficie-alta);
+  cursor: pointer;
+}
+
+.riga-agenda__scelta input {
+  width: 22px;
+  height: 22px;
+  margin: 2px 0 0;
+  accent-color: var(--accento);
+}
+
+.riga-agenda--errore .riga-agenda__scelta {
+  border-color: var(--pericolo);
+  background: var(--pericolo-tenue);
+  cursor: default;
+}
+
+.riga-agenda__ora {
+  font-family: var(--font-numeri);
+  font-weight: 500;
+  font-size: var(--testo-grande);
+  font-variant-numeric: tabular-nums;
+}
+
+.riga-agenda__corpo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.riga-agenda__nome {
+  font-weight: 600;
+}
+
+.riga-agenda__avviso,
+.riga-agenda__errore {
+  display: flex;
+  gap: var(--spazio-1);
+  align-items: flex-start;
+  font-size: var(--testo-piccolo);
+}
+
+.riga-agenda__avviso .icona,
+.riga-agenda__errore .icona {
+  flex: none;
+  margin-top: 1px;
+}
+
+.riga-agenda__avviso {
+  color: var(--attenzione);
+}
+
+
+.riga-agenda__errore {
+  color: var(--pericolo);
+  font-weight: 600;
+}
+

@@ -60,6 +60,8 @@ export interface Dati {
   /** Tutte le prenotazioni salvate (per riconoscere i clienti già noti). */
   getTuttePrenotazioni(): Promise<Prenotazione[]>;
   creaPrenotazione(campi: NuovaPrenotazione): Promise<Prenotazione>;
+  /** Crea più prenotazioni insieme (importazione dall'agenda): o tutte o nessuna. */
+  creaPrenotazioni(elenco: NuovaPrenotazione[]): Promise<Prenotazione[]>;
   salvaPrenotazione(p: Prenotazione): Promise<Prenotazione>;
   eliminaPrenotazione(id: Id): Promise<void>;
 
@@ -272,6 +274,20 @@ export async function creaDati(nome?: string): Promise<Dati> {
       verifica(erroriPrenotazione(p));
       await db.add('prenotazioni', p);
       return p;
+    },
+    async creaPrenotazioni(elenco) {
+      const ora = new Date().toISOString();
+      const nuove = elenco.map((campi) =>
+        normalizzaPrenotazione({ ...campi, id: nuovoId(), stato: campi.stato ?? 'in_attesa', creataIl: ora, modificataIl: ora }),
+      );
+      // Si controlla tutto prima di scrivere; la scrittura è un'unica transazione.
+      nuove.forEach((p, i) => {
+        const errori = erroriPrenotazione(p);
+        if (errori.length > 0) throw new ErroreValidazione(errori.map((e) => `Prenotazione ${i + 1} (${p.nome}): ${e}`));
+      });
+      const tx = db.transaction('prenotazioni', 'readwrite');
+      await Promise.all([...nuove.map((p) => tx.store.add(p)), tx.done]);
+      return nuove;
     },
     async salvaPrenotazione(p) {
       const agg = normalizzaPrenotazione({ ...p, modificataIl: new Date().toISOString() });

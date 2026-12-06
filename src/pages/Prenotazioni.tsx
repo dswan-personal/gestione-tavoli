@@ -8,6 +8,7 @@ import { caricaGiorno, NOMI_STATO, postoPrenotazione, testoPersone, titoloData, 
 import { AssegnazioneTavoli } from '../ui/AssegnazioneTavoli';
 import { assegnaESalva } from '../ui/assegnaAutomatica';
 import { IconeTag } from '../ui/IconeTag';
+import { ImportaAgenda } from '../ui/ImportaAgenda';
 import { ModuloPrenotazione } from '../ui/ModuloPrenotazione';
 import { Icona } from '../ui/Icone';
 
@@ -22,6 +23,9 @@ export function Prenotazioni() {
   const [vista, setVista] = useState<Vista>('elenco');
   const [messaggio, setMessaggio] = useState<string | null>(null);
   const [assegnando, setAssegnando] = useState(false);
+  const [importa, setImporta] = useState(false);
+  /** Esito di un'importazione finita in un altro giorno: si mostra dopo il cambio di data. */
+  const esitoDopoCambio = useRef<{ testo: string; incompleto: boolean } | null>(null);
   /** Ultima data richiesta: le letture arrivate in ritardo per un altro giorno vengono ignorate. */
   const richiesta = useRef(data);
 
@@ -37,8 +41,24 @@ export function Prenotazioni() {
 
   useEffect(() => {
     void carica(data);
-    setMessaggio(null);
+    const esito = esitoDopoCambio.current;
+    esitoDopoCambio.current = null;
+    setMessaggio(esito && !esito.incompleto ? esito.testo : null);
+    if (esito?.incompleto) setErrore(esito.testo);
   }, [data]);
+
+  function dopoImportazione(giorno: string, testo: string, incompleto: boolean) {
+    setImporta(false);
+    setVista('elenco');
+    if (giorno !== data) {
+      esitoDopoCambio.current = { testo, incompleto };
+      setData(giorno);
+      return;
+    }
+    setErrore(incompleto ? testo : null);
+    setMessaggio(incompleto ? null : testo);
+    void carica(data);
+  }
 
   async function assegnaTavoli() {
     if (!dati) return;
@@ -86,9 +106,14 @@ export function Prenotazioni() {
             {pronti ? `${attive.length} ${attive.length === 1 ? 'prenotazione' : 'prenotazioni'} · ${persone} ${persone === 1 ? 'persona' : 'persone'}` : '…'}
           </span>
         </div>
-        <button type="button" class="primario" disabled={!pronti} onClick={() => setModulo({ tipo: 'nuova' })}>
-          Nuova prenotazione
-        </button>
+        <div class="azioni">
+          <button type="button" disabled={!pronti} onClick={() => setImporta(true)}>
+            Importa dall'agenda
+          </button>
+          <button type="button" class="primario" disabled={!pronti} onClick={() => setModulo({ tipo: 'nuova' })}>
+            Nuova prenotazione
+          </button>
+        </div>
       </header>
 
       <div class="barra-data">
@@ -257,6 +282,10 @@ export function Prenotazioni() {
           </section>
         );
       })}
+
+      {importa && pronti && (
+        <ImportaAgenda data={data} onChiudi={() => setImporta(false)} onImportato={dopoImportazione} />
+      )}
 
       {modulo && pronti && (
         <ModuloPrenotazione

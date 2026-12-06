@@ -32,7 +32,7 @@ export const LIMITI = {
   posti: 100,
 } as const;
 
-const RE_TELEFONO = /^\+?[\d\s./-]{3,}$/;
+export const RE_TELEFONO = /^\+?[\d\s./-]{3,}$/;
 
 function testoValido(v: unknown, max: number, obbligatorio: boolean): boolean {
   if (v === undefined || v === null) return !obbligatorio;
