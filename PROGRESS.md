@@ -11,7 +11,7 @@ Da leggere all'inizio di ogni sessione. Aggiornare alla fine di ogni fase.
 | 3 | Vista serata | ✅ completata (2026-12-01) |
 | 4 | Statistiche, calendario e backup | ✅ completata (2026-12-01) |
 | 5 | Rifinitura UI | ⏳ |
-| 6 | Offline (PWA), pubblicazione su GitHub Pages, revisione di sicurezza | 🔄 preparata (2026-12-06), manca l'attivazione di Pages |
+| 6 | Offline (PWA), pubblicazione su GitHub Pages, revisione di sicurezza | ✅ completata (2026-12-06) |
 
 ## Stack
 
@@ -545,7 +545,9 @@ Decisioni dell'utente:
   finestra), service worker Workbox con tutto in cache (offline verificato a server spento).
   `skipWaiting` + `clientsClaim`: la versione nuova subentra da sola, la pagina aperta non si ricarica.
 - Pubblicazione: `.github/workflows/pubblica.yml` a ogni push su `main` → test, tipi, build, GitHub Pages.
-  Va attivato una volta: Settings → Pages → Source "GitHub Actions".
+  Pages attivato dal titolare (Source "GitHub Actions"); prima pubblicazione riuscita il 2026-12-06 e verificata
+  (app, service worker, manifest e icone all'indirizzo pubblico).
+- Rami: `fasi-2-5` unito in `main` (avanzamento rapido). **Da ora si lavora su `main`**: ogni push pubblica l'app.
 - Sicurezza: Content Security Policy nel meta (solo in build, plugin `sicurezzaContenuti` in `vite.config.ts`, con
   l'impronta dello script del tema; se si cambia quello script l'impronta si ricalcola da sola), `referrer`
   no-referrer, nessun `innerHTML`/`eval`, nessuna chiamata di rete, nessun segreto nel repository, `tel:` solo con
