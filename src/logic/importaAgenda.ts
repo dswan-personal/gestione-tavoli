@@ -17,7 +17,7 @@ export const MASSIMO_TESTO = 200_000;
 export const MASSIMO_RIGHE = 150;
 
 /** Tag che si possono importare: "da non riprendere" si decide solo nell'app, mai da una foto. */
-const TAG_IMPORTABILI: readonly TagPrenotazione[] = TAG_PRENOTAZIONE.filter((t) => t !== 'da-non-riprendere');
+export const TAG_IMPORTABILI: readonly TagPrenotazione[] = TAG_PRENOTAZIONE.filter((t) => t !== 'da-non-riprendere');
 
 export interface CampiAgenda {
   ora: string;
@@ -29,13 +29,26 @@ export interface CampiAgenda {
   tag: TagPrenotazione[];
 }
 
+/** Valori di una riga come testo, per mostrarli e correggerli a mano nell'anteprima. */
+export interface ValoriAgenda {
+  ora: string;
+  nome: string;
+  persone: string;
+  seggioloni: string;
+  telefono: string;
+  note: string;
+  tag: TagPrenotazione[];
+}
+
 export interface RigaAgenda {
   /** Posizione nel testo, da 1. */
   numero: number;
   /** Presenti solo se la riga non ha errori. */
   campi?: CampiAgenda;
-  /** Ciò che si è letto, per mostrare anche le righe sbagliate. */
-  letto: { ora: string; nome: string; persone: string };
+  /** Ciò che si è letto (già sistemato, se la riga è valida): si mostra e si corregge. */
+  valori: ValoriAgenda;
+  /** Corretta a mano nell'anteprima. */
+  corretta?: boolean;
   /** Impediscono l'importazione della riga. */
   errori: string[];
   /** Da guardare, ma la riga si può importare. */
@@ -92,19 +105,20 @@ function chiaveTag(v: string): string {
   return normalizzaNome(v).replace(/[\s_]+/g, '-');
 }
 
-function testoBreve(v: unknown): string {
-  if (typeof v === 'string') return v.trim().slice(0, 80);
+function testoBreve(v: unknown, max = 80): string {
+  if (typeof v === 'string') return v.trim().slice(0, max);
   if (typeof v === 'number') return String(v);
   return '';
 }
+
+const VALORI_VUOTI: ValoriAgenda = { ora: '', nome: '', persone: '', seggioloni: '', telefono: '', note: '', tag: [] };
 
 function leggiRiga(grezza: unknown, numero: number): RigaAgenda {
   const errori: string[] = [];
   const avvisi: string[] = [];
   if (!isOggetto(grezza)) {
-    return { numero, letto: { ora: '', nome: '', persone: '' }, errori: ['Riga non leggibile.'], avvisi };
+    return { numero, valori: VALORI_VUOTI, errori: ['Riga non leggibile.'], avvisi };
   }
-  const letto = { ora: testoBreve(grezza.ora), nome: testoBreve(grezza.nome), persone: testoBreve(grezza.persone) };
 
   // Nome
   const nome = typeof grezza.nome === 'string' ? grezza.nome.replace(/\s+/g, ' ').trim() : '';
@@ -169,14 +183,40 @@ function leggiRiga(grezza: unknown, numero: number): RigaAgenda {
     avvisi.push(`Dubbio: ${grezza.dubbio.replace(/\s+/g, ' ').trim().slice(0, 200)}`);
   }
 
-  if (errori.length > 0 || !ora || persone === undefined) return { numero, letto, errori, avvisi };
+  const valori: ValoriAgenda = {
+    ora: ora ?? testoBreve(grezza.ora, 20),
+    nome: nome.slice(0, LIMITI.nome) || testoBreve(grezza.nome),
+    persone: persone !== undefined ? String(persone) : testoBreve(grezza.persone, 20),
+    seggioloni: seggioloni ? String(seggioloni) : '',
+    telefono: telefono ?? '',
+    note: note ?? '',
+    tag,
+  };
+  if (errori.length > 0 || !ora || persone === undefined) return { numero, valori, errori, avvisi };
   return {
     numero,
-    letto,
+    valori,
     errori,
     avvisi,
     campi: { ora, nome, persone, seggioloni: seggioloni ?? 0, ...(telefono ? { telefono } : {}), ...(note ? { note } : {}), tag },
   };
+}
+
+/**
+ * Riga corretta a mano nell'anteprima: si ricontrolla come se venisse dal testo. L'eventuale dubbio dell'AI
+ * si considera risolto.
+ */
+export function correggiRiga(numero: number, valori: ValoriAgenda): RigaAgenda {
+  const grezza: Record<string, unknown> = {
+    ora: valori.ora,
+    nome: valori.nome,
+    persone: valori.persone,
+    seggioloni: valori.seggioloni,
+    telefono: valori.telefono,
+    note: valori.note,
+    tag: valori.tag,
+  };
+  return { ...leggiRiga(grezza, numero), corretta: true };
 }
 
 /** Legge il testo incollato (o il contenuto del file). */

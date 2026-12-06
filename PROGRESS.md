@@ -527,6 +527,10 @@ Decisioni dell'utente:
   "da non riprendere" scartati con avviso; righe senza nome/ora/persone non importabili. Doppioni (stesso nome lo
   stesso giorno) segnalati e non selezionati; numeri "da non riprendere" segnalati.
 - Data: se quella scritta sulla pagina è diversa dal giorno aperto, si sceglie quale usare (nessuna predefinita).
+- Correzione a mano nell'anteprima (richiesta del titolare, 2026-12-06): matita su ogni riga → nome, orario, persone,
+  seggioloni, telefono, note e tag. La riga viene ricontrollata come se venisse dal testo (`correggiRiga`), anche i
+  doppioni; il dubbio dell'AI si considera risolto; se diventa valida si seleziona. Etichetta "Corretta a mano".
+  Così si sistemano anche le righe non importabili (es. orario mancante).
 - Anteprima con una casella per riga; inserimento in un'unica transazione (`creaPrenotazioni` nel repository);
   "Assegna subito i tavoli in automatico" (attiva di serie) usa l'assegnazione automatica esistente.
 - Nessun cambio di schema. Nota privacy: con Gemini gratuito la foto (nomi e telefoni) va a Google.

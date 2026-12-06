@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Prenotazione } from '../data/tipi';
-import { confrontaAgenda, leggiAgenda, normalizzaOra, prenotazioniDaAgenda, type RigaAgenda } from './importaAgenda';
+import { confrontaAgenda, correggiRiga, leggiAgenda, normalizzaOra, prenotazioniDaAgenda, type RigaAgenda } from './importaAgenda';
 
 const turni = { doppioTurno: true, inizioTurno1: '20:00', inizioTurno2: '21:30' };
 
@@ -189,5 +189,24 @@ describe('PROMPT_AGENDA.md', () => {
     const e = leggiAgenda(prompt.slice(prompt.indexOf('```json')));
     expect(e.ok).toBe(true);
     expect(e.ok && e.righe.every((r) => r.errori.length === 0 && r.avvisi.length === 0)).toBe(true);
+  });
+});
+
+describe('correggiRiga', () => {
+  it('parte dai valori letti e ricontrolla la riga corretta a mano', () => {
+    const [r] = righe('[{"nome":"Terisa","ora":"8.30","persone":"3+1","telefono":"333 1234567","tag":["compleanno"],"dubbio":"forse Teresa"}]');
+    expect(r!.valori).toEqual({ ora: '20:30', nome: 'Terisa', persone: '3', seggioloni: '1', telefono: '333 1234567', note: '', tag: ['compleanno'] });
+    const c = correggiRiga(r!.numero, { ...r!.valori, nome: 'Teresa', persone: '5' });
+    expect(c.corretta).toBe(true);
+    expect(c.campi).toMatchObject({ nome: 'Teresa', persone: 5, seggioloni: 1, ora: '20:30', tag: ['compleanno'] });
+    expect(c.avvisi).toEqual([]); // il dubbio è risolto
+  });
+
+  it('una riga sbagliata diventa importabile dopo la correzione, e viceversa', () => {
+    const [r] = righe('[{"nome":"Senza ora","persone":2}]');
+    expect(r!.campi).toBeUndefined();
+    expect(r!.valori.persone).toBe('2');
+    expect(correggiRiga(1, { ...r!.valori, ora: '21:00' }).campi?.ora).toBe('21:00');
+    expect(correggiRiga(1, { ...r!.valori, ora: '21:00', nome: ' ' }).errori).toContain('Manca il nome.');
   });
 });

@@ -3,7 +3,17 @@
 
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { getDati, type Prenotazione, type Serata } from '../data';
-import { confrontaAgenda, leggiAgenda, MASSIMO_TESTO, prenotazioniDaAgenda, type RigaAgenda } from '../logic/importaAgenda';
+import {
+  confrontaAgenda,
+  correggiRiga,
+  leggiAgenda,
+  MASSIMO_TESTO,
+  prenotazioniDaAgenda,
+  TAG_IMPORTABILI,
+  type RigaAgenda,
+  type ValoriAgenda,
+} from '../logic/importaAgenda';
+import { LIMITI } from '../logic/validazione';
 import { turnoPerOra } from '../logic/date';
 import prompt from '../../PROMPT_AGENDA.md?raw';
 import { assegnaESalva } from './assegnaAutomatica';
@@ -30,6 +40,9 @@ interface Confronto {
   righe: RigaAgenda[];
   serata: Serata;
   scelte: Set<number>;
+  /** Per ricontrollare le righe corrette a mano. */
+  delGiorno: Prenotazione[];
+  storico: Prenotazione[];
 }
 
 export function ImportaAgenda({ data, onChiudi, onImportato }: Props) {
@@ -41,6 +54,8 @@ export function ImportaAgenda({ data, onChiudi, onImportato }: Props) {
   const [errori, setErrori] = useState<string[]>([]);
   const [copiato, setCopiato] = useState<string | null>(null);
   const [occupato, setOccupato] = useState(false);
+  /** Numero della riga che si sta correggendo. */
+  const [inModifica, setInModifica] = useState<number | null>(null);
 
   useEffect(() => {
     const d = dialogo.current;
@@ -78,7 +93,7 @@ export function ImportaAgenda({ data, onChiudi, onImportato }: Props) {
       ]);
       const confrontate = confrontaAgenda(righe, delGiorno, storico);
       const scelte = new Set(confrontate.filter((r) => r.campi && !r.giaPresente).map((r) => r.numero));
-      setConfronto({ giorno, righe: confrontate, serata, scelte });
+      setConfronto({ giorno, righe: confrontate, serata, scelte, delGiorno, storico });
     } catch (e) {
       setErrori([messaggioErrore(e)]);
     }
@@ -87,6 +102,7 @@ export function ImportaAgenda({ data, onChiudi, onImportato }: Props) {
 
   async function controlla(contenuto: string = testo) {
     setErrori([]);
+    setInModifica(null);
     setConfronto(null);
     const esito = leggiAgenda(contenuto);
     if (!esito.ok) {
@@ -98,6 +114,20 @@ export function ImportaAgenda({ data, onChiudi, onImportato }: Props) {
     setLetto(nuovo);
     // Con una data diversa da quella aperta si chiede quale usare; altrimenti si confronta subito.
     if (!esito.data || esito.data === data) await confronta(esito.righe, data);
+  }
+
+  /** Riga corretta a mano: si ricontrolla tutto (anche i doppioni) e, se ora è valida, si seleziona. */
+  function salvaCorrezione(numero: number, valori: ValoriAgenda) {
+    if (!letto || !confronto) return;
+    const nuova = correggiRiga(numero, valori);
+    const righe = letto.righe.map((r) => (r.numero === numero ? nuova : r));
+    setLetto({ ...letto, righe });
+    const confrontate = confrontaAgenda(righe, confronto.delGiorno, confronto.storico);
+    const scelte = new Set(confronto.scelte);
+    if (nuova.campi) scelte.add(numero);
+    else scelte.delete(numero);
+    setConfronto({ ...confronto, righe: confrontate, scelte });
+    setInModifica(null);
   }
 
   function cambiaScelta(numero: number, scelta: boolean) {
@@ -243,38 +273,59 @@ export function ImportaAgenda({ data, onChiudi, onImportato }: Props) {
                       const turno = c && confronto.serata.doppioTurno ? turnoPerOra(c.ora, confronto.serata) : null;
                       return (
                         <li key={r.numero} class={`riga-agenda${c ? '' : ' riga-agenda--errore'}`}>
-                          <label class="riga-agenda__scelta">
-                            <input
-                              type="checkbox"
-                              disabled={!c || occupato}
-                              checked={!!c && confronto.scelte.has(r.numero)}
-                              aria-label={`Importa la riga ${r.numero}`}
-                              onChange={(e) => cambiaScelta(r.numero, e.currentTarget.checked)}
+                          {inModifica === r.numero ? (
+                            <ModificaRiga
+                              numero={r.numero}
+                              iniziali={r.valori}
+                              onAnnulla={() => setInModifica(null)}
+                              onSalva={(v) => salvaCorrezione(r.numero, v)}
                             />
-                            <span class="riga-agenda__ora">{c?.ora ?? (r.letto.ora || '—')}</span>
-                            <span class="riga-agenda__corpo">
-                              <span class="riga-agenda__nome">{c?.nome ?? (r.letto.nome || `Riga ${r.numero}`)}</span>
-                              <span class="sottotitolo">
-                                {c ? testoPersone(c) : r.letto.persone ? `${r.letto.persone} persone?` : ''}
-                                {turno ? ` · ${turno}° turno` : ''}
-                                {c?.telefono ? ` · ${c.telefono}` : ''}
-                                {c && c.tag.length > 0 ? ` · ${c.tag.map((t) => NOMI_TAG[t]).join(', ')}` : ''}
-                                {c?.note ? ` · ${c.note}` : ''}
+                          ) : (
+                            <>
+                            <label class="riga-agenda__scelta">
+                              <input
+                                type="checkbox"
+                                disabled={!c || occupato}
+                                checked={!!c && confronto.scelte.has(r.numero)}
+                                aria-label={`Importa la riga ${r.numero}`}
+                                onChange={(e) => cambiaScelta(r.numero, e.currentTarget.checked)}
+                              />
+                              <span class="riga-agenda__ora">{c?.ora ?? (r.valori.ora || '—')}</span>
+                              <span class="riga-agenda__corpo">
+                                <span class="riga-agenda__nome">{c?.nome ?? (r.valori.nome || `Riga ${r.numero}`)}</span>
+                                <span class="sottotitolo">
+                                  {c ? testoPersone(c) : r.valori.persone ? `${r.valori.persone} persone?` : ''}
+                                  {turno ? ` · ${turno}° turno` : ''}
+                                  {c?.telefono ? ` · ${c.telefono}` : ''}
+                                  {c && c.tag.length > 0 ? ` · ${c.tag.map((t) => NOMI_TAG[t]).join(', ')}` : ''}
+                                  {c?.note ? ` · ${c.note}` : ''}
+                                </span>
+                                {r.corretta && <span class="riga-agenda__corretta">Corretta a mano</span>}
+                                {r.errori.map((e, i) => (
+                                  <span key={`e${i}`} class="riga-agenda__errore">
+                                    <Icona nome="assente" dimensione={16} />
+                                    {e}
+                                  </span>
+                                ))}
+                                {r.avvisi.map((a, i) => (
+                                  <span key={`a${i}`} class="riga-agenda__avviso">
+                                    <Icona nome="cerca" dimensione={16} />
+                                    {a}
+                                  </span>
+                                ))}
                               </span>
-                              {r.errori.map((e, i) => (
-                                <span key={`e${i}`} class="riga-agenda__errore">
-                                  <Icona nome="assente" dimensione={16} />
-                                  {e}
-                                </span>
-                              ))}
-                              {r.avvisi.map((a, i) => (
-                                <span key={`a${i}`} class="riga-agenda__avviso">
-                                  <Icona nome="cerca" dimensione={16} />
-                                  {a}
-                                </span>
-                              ))}
-                            </span>
-                          </label>
+                            </label>
+                            <button
+                              type="button"
+                              class="riga-agenda__modifica"
+                              disabled={occupato || inModifica !== null}
+                              aria-label={`Correggi la riga ${r.numero}`}
+                              onClick={() => setInModifica(r.numero)}
+                            >
+                              <Icona nome="modifica" dimensione={20} />
+                            </button>
+                            </>
+                          )}
                         </li>
                       );
                     })}
@@ -310,6 +361,7 @@ export function ImportaAgenda({ data, onChiudi, onImportato }: Props) {
                 type="button"
                 disabled={occupato}
                 onClick={() => {
+                  setInModifica(null);
                   setLetto(null);
                   setConfronto(null);
                   setErrori([]);
@@ -318,7 +370,7 @@ export function ImportaAgenda({ data, onChiudi, onImportato }: Props) {
                 Torna al testo
               </button>
               <span class="spazio" />
-              <button type="button" class="primario" disabled={occupato || nScelte === 0} onClick={() => void inserisci()}>
+              <button type="button" class="primario" disabled={occupato || nScelte === 0 || inModifica !== null} onClick={() => void inserisci()}>
                 {!confronto ? 'Scegli il giorno' : nScelte === 1 ? 'Inserisci 1 prenotazione' : `Inserisci ${nScelte} prenotazioni`}
               </button>
             </>
@@ -336,5 +388,82 @@ export function ImportaAgenda({ data, onChiudi, onImportato }: Props) {
         </footer>
       </div>
     </dialog>
+  );
+}
+
+interface PropsModifica {
+  numero: number;
+  iniziali: ValoriAgenda;
+  onAnnulla: () => void;
+  onSalva: (valori: ValoriAgenda) => void;
+}
+
+/** Correzione a mano di una riga letta male (nome, orario, persone…). */
+function ModificaRiga({ numero, iniziali, onAnnulla, onSalva }: PropsModifica) {
+  const [v, setV] = useState<ValoriAgenda>(iniziali);
+  const cambia = (campo: Exclude<keyof ValoriAgenda, 'tag'>) => (e: { currentTarget: HTMLInputElement | HTMLTextAreaElement }) =>
+    setV((prima) => ({ ...prima, [campo]: e.currentTarget.value }));
+  const id = (campo: string) => `agenda-${numero}-${campo}`;
+
+  return (
+    <div class="riga-agenda__modulo" role="group" aria-label={`Correggi la riga ${numero}`}>
+      <div class="campo">
+        <label for={id('nome')}>Nome</label>
+        <input id={id('nome')} value={v.nome} maxLength={LIMITI.nome} autoComplete="off" autoFocus onInput={cambia('nome')} />
+      </div>
+      <div class="riga-campi">
+        <div class="campo">
+          <label for={id('ora')}>Orario</label>
+          <input id={id('ora')} type="time" value={v.ora} onInput={cambia('ora')} />
+        </div>
+        <div class="campo">
+          <label for={id('persone')}>Persone</label>
+          <input id={id('persone')} type="number" inputMode="numeric" min={1} max={LIMITI.persone} value={v.persone} onInput={cambia('persone')} />
+        </div>
+        <div class="campo">
+          <label for={id('seggioloni')}>Seggioloni</label>
+          <input
+            id={id('seggioloni')}
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={LIMITI.seggioloni}
+            value={v.seggioloni}
+            placeholder="0"
+            onInput={cambia('seggioloni')}
+          />
+        </div>
+      </div>
+      <div class="campo">
+        <label for={id('telefono')}>Telefono</label>
+        <input id={id('telefono')} type="tel" value={v.telefono} maxLength={LIMITI.telefono} autoComplete="off" onInput={cambia('telefono')} />
+      </div>
+      <div class="campo">
+        <label for={id('note')}>Note</label>
+        <textarea id={id('note')} rows={2} value={v.note} maxLength={LIMITI.note} onInput={cambia('note')} />
+      </div>
+      <div class="azioni" role="group" aria-label="Tag">
+        {TAG_IMPORTABILI.map((t) => (
+          <button
+            key={t}
+            type="button"
+            class="chip"
+            aria-pressed={v.tag.includes(t)}
+            onClick={() => setV((prima) => ({ ...prima, tag: prima.tag.includes(t) ? prima.tag.filter((x) => x !== t) : [...prima.tag, t] }))}
+          >
+            {NOMI_TAG[t]}
+          </button>
+        ))}
+      </div>
+      <div class="azioni">
+        <span class="spazio" />
+        <button type="button" onClick={onAnnulla}>
+          Annulla
+        </button>
+        <button type="button" class="primario" onClick={() => onSalva(v)}>
+          Fatto
+        </button>
+      </div>
+    </div>
   );
 }

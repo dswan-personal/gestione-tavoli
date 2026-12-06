@@ -2252,17 +2252,47 @@ button.chip--blocco[aria-pressed='true'] {
   gap: var(--spazio-2);
 }
 
+.riga-agenda {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--spazio-2);
+  padding: var(--spazio-2) var(--spazio-2) var(--spazio-2) var(--spazio-3);
+  border: 1px solid var(--bordo);
+  border-radius: var(--raggio);
+  background: var(--superficie-alta);
+}
+
 .riga-agenda__scelta {
+  flex: 1;
+  min-width: 0;
   display: grid;
   grid-template-columns: 24px 3.2em minmax(0, 1fr);
   gap: var(--spazio-3);
   align-items: start;
   min-height: 48px;
-  padding: var(--spazio-2) var(--spazio-3);
-  border: 1px solid var(--bordo);
-  border-radius: var(--raggio);
-  background: var(--superficie-alta);
   cursor: pointer;
+}
+
+button.riga-agenda__modifica {
+  flex: none;
+  padding: 0;
+  background: transparent;
+  border-color: transparent;
+  color: var(--testo-secondario);
+}
+
+.riga-agenda__modulo {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-3);
+  padding: var(--spazio-1) var(--spazio-1) var(--spazio-1) 0;
+}
+
+.riga-agenda__corretta {
+  font-size: var(--testo-piccolo);
+  color: var(--successo);
 }
 
 .riga-agenda__scelta input {
@@ -2272,9 +2302,12 @@ button.chip--blocco[aria-pressed='true'] {
   accent-color: var(--accento);
 }
 
-.riga-agenda--errore .riga-agenda__scelta {
+.riga-agenda--errore {
   border-color: var(--pericolo);
   background: var(--pericolo-tenue);
+}
+
+.riga-agenda--errore .riga-agenda__scelta {
   cursor: default;
 }
 
