@@ -501,3 +501,11 @@ Decisioni dell'utente:
 - Prova di domenica 6 (stesse 23 prenotazioni di prova): Bianchi 10 al 45 + 46 a quadrato, Caruso 41, Ferrara 42,
   Gallo 43, Barbieri 44; giù 37 sedie. Le prenotazioni di prova erano sparite perché il browser dell'app si era
   svuotato: rimesse su domenica 6.
+
+## Sala tavoloni: numeri che scalano e piantina in orizzontale (2026-12-06, dal titolare)
+
+- Tavoli uniti giù: il tavolo prende il numero più basso e quelli dopo scalano (42 + 43 = "42", il 44 diventa "43",
+  il 45 "44", il 46 "45"; 45 + 46 = "45"). `FILA_TAVOLONI` in `FILE_NUMERATE`; `numeriDelleFile` ora riconosce
+  anche tavoli uniti non vicini nella fila (es. 43 + 45 per lungo).
+- La sala tavoloni torna a girarsi in orizzontale, ma in senso orario: scale in alto a sinistra, fondo a destra
+  (classe `piantina--orario` per raddrizzare le scritte). Il blocco del 2026-12-05 nasceva dai numeri sbagliati.

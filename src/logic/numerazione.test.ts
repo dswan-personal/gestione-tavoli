@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FILE_NUMERATE, TAVOLI_INIZIALI } from '../data/datiIniziali';
+import { FILE_NUMERATE, TAVOLI_INIZIALI, TAVOLI_TAVOLONI } from '../data/datiIniziali';
 import type { Prenotazione } from '../data/tipi';
 import { accostaTavoli } from './piantina';
 import { nomeConNumeri, numeriDelleFile } from './numerazione';
@@ -54,5 +54,28 @@ describe('numeri della colonna centrale', () => {
     expect(nomeConNumeri(['t-10', 't-9', 't-8'], m, '10 + 9 + 8')).toBe('10');
     expect(nomeConNumeri(['t-7', 't-7b'], m, '7')).toBe('9');
     expect(nomeConNumeri(['t-12'], m, '12')).toBe('12');
+  });
+});
+
+describe('numeri della sala tavoloni', () => {
+  const giu = (...unite: string[][]) => {
+    const m = numeriDelleFile(TAVOLI_TAVOLONI, unite.map((g) => pren(g.map((x) => `tavoloni-${x}`))), FILE_NUMERATE);
+    return ['41', '42', '43', '44', '45', '46'].map((x) => m.get(`t-tavoloni-${x}`));
+  };
+
+  it('senza unioni sono quelli di sempre', () => {
+    expect(giu()).toEqual(['41', '42', '43', '44', '45', '46']);
+  });
+
+  it('42 e 43 uniti diventano il 42 e quelli dopo scalano', () => {
+    expect(giu(['42', '43'])).toEqual(['41', '42', '42', '43', '44', '45']);
+  });
+
+  it('45 e 46 uniti diventano il 45', () => {
+    expect(giu(['45', '46'])).toEqual(['41', '42', '43', '44', '45', '45']);
+  });
+
+  it('anche tavoli lontani nella numerazione (43 + 45 per lungo) contano uno', () => {
+    expect(giu(['43', '45'])).toEqual(['41', '42', '43', '44', '43', '45']);
   });
 });

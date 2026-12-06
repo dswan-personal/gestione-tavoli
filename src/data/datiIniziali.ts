@@ -163,7 +163,17 @@ export const FILA_CENTRALE = {
   passo: -1 as const,
 };
 
-export const FILE_NUMERATE = [FILA_CENTRALE];
+/**
+ * Sala tavoloni (2026-12-06, dal titolare): i tavoli uniti prendono il numero più basso e quelli dopo scalano
+ * (42 + 43 uniti = "42", il 44 diventa "43", il 45 "44", il 46 "45").
+ */
+export const FILA_TAVOLONI = {
+  ids: ['41', '42', '43', '44', '45', '46'].map((n) => `t-tavoloni-${n}`),
+  primo: 41,
+  passo: 1 as const,
+};
+
+export const FILE_NUMERATE = [FILA_CENTRALE, FILA_TAVOLONI];
 
 export const TAVOLI_INIZIALI: Tavolo[] = righe.map(([nome, x, y, postiMax, postiIdeali, sed], i) => ({
   id: idTavolo(nome),

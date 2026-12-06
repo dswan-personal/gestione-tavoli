@@ -120,10 +120,14 @@ Regole grafiche dell'app. Valgono per ogni pagina nuova e per ogni modifica alla
   saletta) e per la sala tavoloni, e sotto quali sono.
 - **Divanetti** lungo i muri tra le colonne; **colonne** dei due lati alla stessa altezza; **forma della sala**
   come quella vera (la saletta ha il fondo ad arco); niente piante.
-- **Orientamento:** quando lo spazio è più largo che alto, le sale lunghe si mostrano in orizzontale; le scritte
-  restano dritte. La **sala tavoloni non si gira mai**: scale in basso a sinistra. Numeri (dal titolare): 41 in
-  fondo a sinistra guardando dalle scale, poi 42 e 43 verso destra; 44 il piccolo in mezzo; nella fila vicino alle
-  scale 45 a destra e 46 a sinistra. Ogni piantina si apre a schermo intero.
+- **Orientamento:** quando lo spazio è più largo che alto, le sale lunghe si mostrano in orizzontale con
+  l'ingresso a sinistra; le scritte restano dritte. La sala principale gira in senso antiorario (l'ingresso è in
+  alto); la **sala tavoloni** in senso orario, perché il suo ingresso sono le scale in basso: in orizzontale le
+  scale stanno in alto a sinistra e il fondo a destra, come la vede chi scende. Numeri (dal titolare): 41 in fondo
+  a sinistra guardando dalle scale, poi 42 e 43; 44 il piccolo in mezzo; vicino alle scale 45 a destra e 46 a
+  sinistra. Ogni piantina si apre a schermo intero.
+- **Numeri della serata:** tavoli uniti prendono il numero più basso e quelli dopo scalano (colonna centrale
+  della sala principale e sala tavoloni: con 42 + 43 uniti il 44 diventa il 43).
 - **I dati della sala vengono dal titolare:** se le foto non bastano a capire un dettaglio, chiedere prima.
 
 ## Da evitare

@@ -223,9 +223,11 @@ export function Piantina(p: Props) {
   const contenutoRef = useRef<SVGGElement>(null);
   // Sala lunga e stretta su uno schermo largo (tablet in orizzontale): la piantina si gira, così è più grande.
   const [orizzontale, setOrizzontale] = useState(false);
-  // La sala tavoloni non si gira mai: chi scende le scale (in basso a sinistra) la riconosce così, con il 41
-  // in basso a sinistra e i numeri che salgono verso destra (2026-12-05).
-  const salaVerticale = p.sala.altezza > p.sala.larghezza * 1.1 && p.sala.id !== ID_SALA_TAVOLONI;
+  const salaVerticale = p.sala.altezza > p.sala.larghezza * 1.1;
+  // Girando, l'ingresso va a sinistra. Nella sala principale è in alto (si gira in senso antiorario); nella sala
+  // tavoloni l'ingresso sono le scale, in basso: si gira in senso orario, così si vede come da chi scende, con il
+  // fondo della sala a destra (2026-12-06).
+  const giraOrario = p.sala.id === ID_SALA_TAVOLONI;
   useEffect(() => {
     const area = svgRef.current?.parentElement;
     if (!area || !salaVerticale || typeof ResizeObserver === 'undefined') {
@@ -458,14 +460,14 @@ export function Piantina(p: Props) {
     p.onTocca?.(id);
   }
 
-  // In orizzontale la sala gira di 90° in senso antiorario: l'ingresso (in alto) va a sinistra.
+  // In orizzontale la sala gira di 90° (vedi `giraOrario`): larghezza e altezza si scambiano.
   const [larghezzaVista, altezzaVista] = orizzontale ? [p.sala.altezza, p.sala.larghezza] : [p.sala.larghezza, p.sala.altezza];
   const vb = `${-MARGINE} ${-MARGINE} ${larghezzaVista + 2 * MARGINE} ${altezzaVista + 2 * MARGINE}`;
 
   return (
     <svg
       ref={svgRef}
-      class={`piantina${p.modifica ? ' piantina--modifica' : ' piantina--grande'}${trascina || appenaSpostati ? ' piantina--trascina' : ''}${orizzontale ? ' piantina--orizzontale' : ''}`}
+      class={`piantina${p.modifica ? ' piantina--modifica' : ' piantina--grande'}${trascina || appenaSpostati ? ' piantina--trascina' : ''}${orizzontale ? ` piantina--orizzontale${giraOrario ? ' piantina--orario' : ''}` : ''}`}
       viewBox={vb}
       data-sala={p.sala.id}
       role="group"
@@ -474,7 +476,16 @@ export function Piantina(p: Props) {
       onPointerUp={termina}
       onPointerCancel={() => aggiorna(null)}
     >
-      <g ref={contenutoRef} transform={orizzontale ? `translate(0 ${p.sala.larghezza}) rotate(-90)` : undefined}>
+      <g
+        ref={contenutoRef}
+        transform={
+          !orizzontale
+            ? undefined
+            : giraOrario
+              ? `translate(${p.sala.altezza} 0) rotate(90)`
+              : `translate(0 ${p.sala.larghezza}) rotate(-90)`
+        }
+      >
       {p.sala.forma === 'arco' ? (
         <path class="piantina__pavimento" d={pavimentoArco(p.sala.larghezza, p.sala.altezza)} />
       ) : p.sala.forma === 'ovale' ? (

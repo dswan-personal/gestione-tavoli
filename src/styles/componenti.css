@@ -1521,6 +1521,15 @@ button.azione-testo {
   transform: rotate(90deg);
 }
 
+/* Sala tavoloni: gira in senso orario, quindi le scritte si raddrizzano nell'altro verso. */
+.piantina--orario .piantina__etichetta,
+.piantina--orario .piantina__etichetta-doppio,
+.piantina--orario .piantina__unione--nome,
+.piantina--orario .piantina__testo-raddrizza,
+.piantina--orario .piantina__seggiolone-icona {
+  transform: rotate(-90deg);
+}
+
 /* Piantina a schermo intero (pulsante ⤢): copre tutto, la piantina riempie lo schermo. */
 .contenitore-piantina--schermo-intero {
   position: fixed;
