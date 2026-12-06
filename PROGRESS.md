@@ -578,3 +578,17 @@ Decisioni dell'utente:
 - Verificato nel browser a 1180×820 e 820×1180 con 14 prenotazioni di prova (poi cancellate): scelta dai pulsanti,
   spostamento trascinando dalla piantina della Serata, tavolo libero, modulo con il tavolo, tre sale.
 - Da provare sul tablet vero: scorrimento della lista e trascinamento dalla maniglia.
+
+## Telefono (2026-12-06, richiesta del titolare)
+
+- Causa principale: la barra in basso con 6 voci era larga 522 px e il telefono rimpiccioliva tutta la pagina.
+  Nuovo `src/styles/telefono.css` (fino a 600 px, caricato per ultimo in `main.tsx`): barra con voci uguali,
+  margini 12 px, intestazioni con pulsanti a riempire la riga, data delle Prenotazioni su una riga (‹ data ›),
+  campi a due a due (modulo, Impostazioni), periodi delle Statistiche e turni in griglia da due, schede della
+  Serata compatte (nome intero, "Da assegnare" piccolo, tre pulsanti su una riga), contatori su due colonne.
+- Correzioni generali: `.layout-piantina` sotto 1000 px con `minmax(0, 1fr)` (piantina e pannello uscivano a destra);
+  griglia delle statistiche con `minmax(min(320px, 100%), 1fr)`.
+- Piantina di assegnazione su schermi stretti: scegliendo una prenotazione dalla lista la pagina scorre alla sua
+  scheda con i tavoli adatti.
+- Verificato a 375×812 su tutte le pagine (nessuna più larga dello schermo), modulo e piantina della Serata; a
+  820×1180 nessuna pagina sfora. Regole riassunte in DESIGN_SYSTEM.md, sezione "Telefono".

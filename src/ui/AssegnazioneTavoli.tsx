@@ -78,6 +78,9 @@ export function AssegnazioneTavoli(props: Props) {
   const [occupato, setOccupato] = useState(false);
   const [trascina, setTrascina] = useState<Trascinamento | null>(null);
   const corrente = useRef<Trascinamento | null>(null);
+  /** Scheda della prenotazione scelta: sugli schermi stretti ci si scorre quando la si sceglie dalla lista. */
+  const schedaScelta = useRef<HTMLDivElement>(null);
+  const scorriAllaScelta = useRef(false);
   /** Dopo un trascinamento il browser manda anche un "click": va ignorato. */
   const ignoraClick = useRef(false);
 
@@ -91,6 +94,15 @@ export function AssegnazioneTavoli(props: Props) {
   const occupanti = tavoliOccupati(dati.prenotazioni, turnoVisto);
   const scelta = delTurno.find((p) => p.id === sceltaId) ?? null;
   const decorazioni = decorazioniPiantina(conTavolo, dati);
+
+  useEffect(() => {
+    if (!scorriAllaScelta.current || !sceltaId) return;
+    scorriAllaScelta.current = false;
+    // Solo quando il pannello sta sotto la piantina (telefono, tablet in verticale).
+    if (!window.matchMedia('(max-width: 1000px)').matches) return;
+    const lento = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    schedaScelta.current?.scrollIntoView({ behavior: lento ? 'smooth' : 'auto', block: 'start' });
+  }, [sceltaId]);
 
   // Se la prenotazione scelta sparisce (cambio turno, cancellata), si toglie la scelta.
   useEffect(() => {
@@ -304,6 +316,7 @@ export function AssegnazioneTavoli(props: Props) {
     setMessaggio(null);
     setUnisci(false);
     setLiberoId(null);
+    scorriAllaScelta.current = sceltaId !== p.id;
     setSceltaId(sceltaId === p.id ? null : p.id);
   }
 
@@ -447,7 +460,7 @@ export function AssegnazioneTavoli(props: Props) {
         )}
 
         {scelta && (
-          <div class="scheda scheda-scelta">
+          <div class="scheda scheda-scelta" ref={schedaScelta}>
             <h2>{scelta.nome}</h2>
             <p class="sottotitolo">
               {scelta.ora} · {testoPersone(scelta)}

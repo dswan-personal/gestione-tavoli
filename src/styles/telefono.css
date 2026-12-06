@@ -1,0 +1,142 @@
+/*
+ * Telefono (fino a 600 px di larghezza). Caricato per ultimo: corregge solo quello che sul telefono non sta.
+ * Regola: niente deve essere più largo dello schermo, altrimenti il telefono rimpicciolisce tutta la pagina.
+ */
+
+@media (max-width: 600px) {
+  /* Barra in basso: sei voci che si dividono la larghezza, etichette più piccole. */
+  .nav {
+    gap: 0;
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .nav__voce {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 56px;
+    padding: var(--spazio-1) 0;
+    gap: 2px;
+    font-size: 0.625rem;
+  }
+  .nav__voce svg {
+    width: 24px;
+    height: 24px;
+  }
+  .nav__etichetta {
+    max-width: 100%;
+    padding: 1px 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 600px) {
+  /* Margini più stretti: lo spazio va al contenuto. */
+  .contenuto {
+    padding: var(--spazio-3);
+  }
+  .intestazione {
+    gap: var(--spazio-2);
+    margin-bottom: var(--spazio-4);
+  }
+  .intestazione h1 {
+    font-size: 1.5rem;
+  }
+
+  /* Pulsanti dell'intestazione: riempiono la riga invece di andare uno per riga. */
+  .intestazione > .azioni {
+    width: 100%;
+  }
+  .intestazione > .azioni > button {
+    flex: 1 1 auto;
+    padding: 0 var(--spazio-3);
+  }
+  /* Frecce dei giorni (Serata): quadrate, non si allargano. */
+  .intestazione > .azioni > button[aria-label] {
+    flex: 0 0 var(--tocco-minimo);
+    padding: 0;
+  }
+
+  /* Campi affiancati a due a due (modulo, impostazioni, serata). */
+  .riga-campi > .campo,
+  .riga-campi > .campo--stretto {
+    flex: 1 1 140px;
+  }
+
+  /* Scelte a pulsanti (turni, periodi delle statistiche): due per riga, tutti uguali. */
+  .scelta-turno {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .scelta-turno button {
+    padding: 0 var(--spazio-2);
+  }
+
+  /* Prenotazioni: data in alto, poi frecce e calendario sulla stessa riga. */
+  .barra-data {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    gap: var(--spazio-2);
+  }
+  .barra-data__campo {
+    display: contents;
+  }
+  .barra-data__titolo {
+    grid-column: 1 / -1;
+    order: -1;
+  }
+  .barra-data__campo input {
+    width: 100%;
+    min-width: 0;
+  }
+
+  /* Serata: contatori su due colonne, schede compatte. */
+  .contatori-serata {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--spazio-1) var(--spazio-3);
+  }
+  .contatore-mini {
+    min-width: 0;
+  }
+  .contatore-mini__etichetta {
+    font-size: 0.6875rem;
+    letter-spacing: 0.04em;
+  }
+  .colonne-serata .scheda-prenotazione__testa {
+    gap: var(--spazio-2);
+    padding: var(--spazio-2) var(--spazio-2) var(--spazio-1) var(--spazio-3);
+  }
+  .colonne-serata .scheda-prenotazione__testa .voce-prenotazione__ora {
+    font-size: 1.125rem;
+  }
+  .colonne-serata .scheda-prenotazione__nome {
+    font-size: 1rem;
+  }
+  .scheda-prenotazione__tavolo.voce-prenotazione__tavolo--manca {
+    font-size: var(--testo-piccolo);
+    padding: 0 var(--spazio-2);
+  }
+  .colonne-serata .scheda-prenotazione__corpo .azioni--piccole button {
+    flex: 1 1 auto;
+    padding: 0 var(--spazio-2);
+  }
+
+  /* Schede delle sale: scorrono di lato se non ci stanno. */
+  .schede-sale {
+    scrollbar-width: none;
+  }
+  .schede-sale__voce {
+    padding: 0 var(--spazio-3);
+  }
+
+  /* Pannello accanto alla piantina: sotto, a tutta larghezza. */
+  .pannello {
+    min-width: 0;
+  }
+  .sale-serata {
+    padding-left: var(--spazio-3);
+    padding-right: var(--spazio-3);
+  }
+}

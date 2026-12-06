@@ -131,6 +131,17 @@ Regole grafiche dell'app. Valgono per ogni pagina nuova e per ogni modifica alla
   piantina: Serata, pagina Tavoli ed editor.
 - **I dati della sala vengono dal titolare:** se le foto non bastano a capire un dettaglio, chiedere prima.
 
+## Telefono
+
+L'app si usa anche dal telefono (richiesta del titolare, 2026-12-06). Le regole stanno in `src/styles/telefono.css`
+(fino a 600 px, caricato per ultimo):
+- **Niente più largo dello schermo:** altrimenti il telefono rimpicciolisce tutta la pagina. Colonne di griglia con
+  `minmax(0, 1fr)`, testi lunghi con i puntini.
+- Margini della pagina 12 px; barra in basso con sei voci uguali, icone da 24 e etichette piccole.
+- Pulsanti dell'intestazione che riempiono la riga; campi affiancati a due a due; scelte a pulsanti (turni,
+  periodi) in griglia da due.
+- Le righe restano alte almeno 48 px: si stringono gli spazi, non i tocchi.
+
 ## Da evitare
 
 - Colori o oggetti aggiunti "per abbellire" (cuscini colorati, piante: già bocciati).
