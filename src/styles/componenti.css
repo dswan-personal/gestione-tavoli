@@ -2105,6 +2105,12 @@ button.chip--blocco[aria-pressed='true'] {
   border-radius: var(--raggio);
   background: var(--superficie-alta);
   color: var(--testo-primario);
+  /* Il numero sta al centro del quadratino, con una cifra o con due. */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1;
 }
 
 .scheda-prenotazione__note strong {
