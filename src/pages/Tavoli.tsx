@@ -1,7 +1,8 @@
 import { Fragment } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { getDati, type Id, type Sala, type Tavolo, type Unione } from '../data';
-import { ID_SALA_PRINCIPALE, PIANTINE_STANDARD } from '../data/datiIniziali';
+import { FILE_NUMERATE, ID_SALA_PRINCIPALE, PIANTINE_STANDARD } from '../data/datiIniziali';
+import { numeriDelleFile } from '../logic/numerazione';
 import { EditorPiantina, operazioniPerSempre } from '../ui/EditorPiantina';
 import { messaggioErrore } from '../ui/errori';
 import { ContenitorePiantina, Legenda, Piantina, type StatoTavolo } from '../ui/Piantina';
@@ -158,6 +159,7 @@ export function Tavoli() {
                 tavoli={tavoliSala}
                 unioni={unioniSala}
                 stati={stati}
+                numeri={numeriDelleFile(stato.tavoli, [], FILE_NUMERATE)}
                 onTocca={(id) => setScelto(scelto === id ? null : id)}
                 etichetta={`Piantina: ${sala.nome}`}
               />

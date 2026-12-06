@@ -5,12 +5,13 @@
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import { getDati, type Id, type Sala, type Tavolo, type TipoUnione, type Unione } from '../data';
-import { GUIDE_TAVOLI } from '../data/datiIniziali';
+import { FILE_NUMERATE, GUIDE_TAVOLI } from '../data/datiIniziali';
 import { ErroreValidazione, nuovoId } from '../data/repository';
 import type { Prenotazione } from '../data/tipi';
 import { nomeCombinazione, occupaTavoli, postiCombinazione } from '../logic/assegnazioneTavoli';
 import { copiaPerSerata } from '../logic/disposizione';
 import { accostaTavoli } from '../logic/piantina';
+import { numeriDelleFile } from '../logic/numerazione';
 import { erroriTavolo, erroriUnione } from '../logic/validazione';
 import { ContenitorePiantina, Legenda, Piantina, type Spostamento, type StatoTavolo } from './Piantina';
 import { PulsanteConferma } from './PulsanteConferma';
@@ -211,6 +212,7 @@ export function EditorPiantina({ sala, sale, tavoli, unioni, operazioni, esegui,
             unioni={unioniSala}
             stati={stati}
             nomiFisici
+            numeri={numeriDelleFile(tavoli, [], FILE_NUMERATE)}
             modifica
             guide={GUIDE_TAVOLI[sala.id]}
             onTocca={tocca}

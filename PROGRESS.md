@@ -509,3 +509,7 @@ Decisioni dell'utente:
   anche tavoli uniti non vicini nella fila (es. 43 + 45 per lungo).
 - La sala tavoloni torna a girarsi in orizzontale, ma in senso orario: scale in alto a sinistra, fondo a destra
   (classe `piantina--orario` per raddrizzare le scritte). Il blocco del 2026-12-05 nasceva dai numeri sbagliati.
+- Anche nella pagina Tavoli e nell'editor (unione fatta per sempre, tavoli attaccati) i numeri scalano: unendo 41 e 42
+  quel tavolo è il "41" e gli altri scendono di uno. Nell'editor i doppi della colonna centrale (7 + 7b) mostrano
+  il numero dei camerieri; il nome fisico resta nel pannello del tavolo. Trascinando un tavolo unito e attaccato
+  si sposta tutto il gruppo (`tavoliDaSpostareInsieme`).

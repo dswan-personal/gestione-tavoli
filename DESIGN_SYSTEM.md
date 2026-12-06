@@ -127,7 +127,8 @@ Regole grafiche dell'app. Valgono per ogni pagina nuova e per ogni modifica alla
   a sinistra guardando dalle scale, poi 42 e 43; 44 il piccolo in mezzo; vicino alle scale 45 a destra e 46 a
   sinistra. Ogni piantina si apre a schermo intero.
 - **Numeri della serata:** tavoli uniti prendono il numero più basso e quelli dopo scalano (colonna centrale
-  della sala principale e sala tavoloni: con 42 + 43 uniti il 44 diventa il 43).
+  della sala principale e sala tavoloni: con 42 + 43 uniti il 44 diventa il 43). Vale ovunque si veda la
+  piantina: Serata, pagina Tavoli ed editor.
 - **I dati della sala vengono dal titolare:** se le foto non bastano a capire un dettaglio, chiedere prima.
 
 ## Da evitare
