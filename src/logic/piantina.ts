@@ -112,9 +112,7 @@ export function accostaTavoli(tavoli: Tavolo[]): { id: Tavolo['id']; x: number; 
     const r = ingombro(t);
     return { t, r, cx: r.x + r.larghezza / 2, cy: r.y + r.altezza / 2 };
   });
-  const spanX = Math.max(...voci.map((v) => v.cx)) - Math.min(...voci.map((v) => v.cx));
-  const spanY = Math.max(...voci.map((v) => v.cy)) - Math.min(...voci.map((v) => v.cy));
-  const verticale = spanY >= spanX;
+  const verticale = filaVerticale(tavoli);
   const ordinati = [...voci].sort((a, b) => (verticale ? a.cy - b.cy : a.cx - b.cx));
   const mx = voci.reduce((n, v) => n + v.cx, 0) / voci.length;
   const my = voci.reduce((n, v) => n + v.cy, 0) / voci.length;
@@ -147,4 +145,36 @@ export function accostaTavoli(tavoli: Tavolo[]): { id: Tavolo['id']; x: number; 
     if (x !== v.t.x || y !== v.t.y) spostati.push({ id: v.t.id, x, y });
   }
   return spostati;
+}
+
+/** Tavoli da accostare: in colonna (uno sotto l'altro) se sono sparsi più in altezza che in larghezza. */
+export function filaVerticale(tavoli: Tavolo[]): boolean {
+  const centri = tavoli.map((t) => {
+    const r = ingombro(t);
+    return { cx: r.x + r.larghezza / 2, cy: r.y + r.altezza / 2 };
+  });
+  const spanX = Math.max(...centri.map((c) => c.cx)) - Math.min(...centri.map((c) => c.cx));
+  const spanY = Math.max(...centri.map((c) => c.cy)) - Math.min(...centri.map((c) => c.cy));
+  return spanY >= spanX;
+}
+
+/** Verso del lato lungo di un tavolo rettangolare sulla piantina; `undefined` per i tavoli quadrati. */
+export function versoLungo(t: Tavolo): 'verticale' | 'orizzontale' | undefined {
+  if (t.larghezza === t.altezza) return undefined;
+  const lungoInLarghezza = t.larghezza > t.altezza;
+  return lungoInLarghezza === (t.rotazione % 180 === 0) ? 'orizzontale' : 'verticale';
+}
+
+/**
+ * Come si uniscono dei tavoli rettangolari (sala tavoloni, 2026-12-05): solo se sono tutti nello stesso verso.
+ * "per lungo" = uno dopo l'altro sul lato corto (un tavolo lungo); "quadrato" = affiancati sul lato lungo.
+ * `undefined` se i versi sono diversi (verrebbe una "T": non si fa) o se i tavoli sono quadrati.
+ */
+export function modoUnione(tavoli: Tavolo[]): 'per-lungo' | 'quadrato' | undefined {
+  if (tavoli.length < 2) return undefined;
+  const versi = new Set(tavoli.map(versoLungo));
+  if (versi.size !== 1) return undefined;
+  const verso = [...versi][0];
+  if (!verso) return undefined;
+  return filaVerticale(tavoli) === (verso === 'verticale') ? 'per-lungo' : 'quadrato';
 }

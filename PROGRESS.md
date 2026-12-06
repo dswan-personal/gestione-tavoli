@@ -440,8 +440,7 @@ Decisioni dell'utente:
   oltre 6); le sedie che avanzano vanno "fuori" e si contano (avviso e Modifica sale).
 - Sala tavoloni: mai meno di 4 persone a un tavolo (`MIN_PERSONE_TAVOLONI`): i gruppi più piccoli restano sopra.
 - Sala tavoloni: non si gira più in orizzontale, così resta come la vede chi scende le scale.
-- Da decidere: unendo 43 (orizzontale) e 45 (verticale) per Bianchi in 10 si forma una "T"; forse meglio unire
-  tavoli nello stesso verso o preferire altri abbinamenti.
+- Deciso il 2026-12-06: niente "T", vedi "Sala tavoloni: unioni nello stesso verso".
 
 ## Assegnazione: i gruppi grandi giù per primi (2026-12-05, confermato dal titolare)
 
@@ -490,3 +489,14 @@ Decisioni dell'utente:
   tipo preso davvero o il seggiolone. La piantina disegna esattamente quello, quindi disegno e conteggio tornano.
 - Controllo sul sabato di prova: sopra disegnate 19 nere su 21, 13 verdi con braccioli su 15, 10 senza su 13
   (2 portate giù): avanzano 2 nere, 2 verdi con braccioli, 1 senza braccioli.
+
+## Sala tavoloni: unioni nello stesso verso (2026-12-06, deciso dal titolare)
+
+- Si uniscono in automatico solo tavoli nello stesso verso (`modoUnione` in `logic/piantina.ts`):
+  - per lungo, uno dopo l'altro: posti = somma − 2 per giunzione (due grandi 14, grande + piccolo 12);
+  - a quadrato, affiancati sul lato lungo: restano i lati lunghi esterni e tutti i capotavola (due grandi 10).
+- Il 44 (girato di traverso) non si unisce in automatico con gli altri; a mano resta possibile.
+- Sedie dei tavoli a quadrato: sui lati lunghi quelle di un tavolo, a ogni capo una per tavolo (`postiAttorno`).
+- Prova di domenica 6 (stesse 23 prenotazioni di prova): Bianchi 10 al 45 + 46 a quadrato, Caruso 41, Ferrara 42,
+  Gallo 43, Barbieri 44; giù 37 sedie. Le prenotazioni di prova erano sparite perché il browser dell'app si era
+  svuotato: rimesse su domenica 6.

@@ -12,7 +12,8 @@
 // - Gruppi grandi (da 5 in su, impostabile): se la sala tavoloni è aperta vanno prima lì, dal più grande, così sopra
 //   restano tavoli liberi per chi arriva senza prenotare; i gruppi da 4 scendono solo se sopra non c'è posto.
 // - Sala tavoloni: mai meno di MIN_PERSONE_TAVOLONI (4) persone a un tavolo; i gruppi più piccoli stanno sopra (2026-12-05).
-// - Sala tavoloni: unioni libere tra tutti i suoi tavoli, posti = somma − 2 per giunzione, prima i più vicini.
+// - Sala tavoloni: unioni libere solo tra tavoli nello stesso verso, per lungo (posti = somma − 2 per giunzione) o a
+//   quadrato (affiancati sul lato lungo: si perdono le sedie dei lati che si toccano); prima i più vicini (2026-12-05).
 // - Ogni seggiolone occupa un posto ("3+1" = 4 posti). Al massimo i seggioloni del locale per turno.
 //   Con il seggiolone, sopra si preferiscono i tavoli centrali della sala principale (2026-12-05).
 // - Ordine delle sale: gruppi grandi giù se la sala tavoloni è aperta; poi sala principale, poi saletta.
@@ -23,7 +24,7 @@
 import { ID_SALA_PRINCIPALE, ID_SALA_SOTTERRANEA, TAVOLI_DA_TENERE_LIBERI } from '../data/datiIniziali';
 import type { ColoreSedia, Id, Prenotazione, Sala, Tavolo, Unione } from '../data/tipi';
 import { minutiSerata } from './date';
-import { inFila, vicini } from './piantina';
+import { filaVerticale, inFila, modoUnione, vicini } from './piantina';
 
 export interface Posti {
   ideali: number;
@@ -95,16 +96,30 @@ function stessoInsieme(a: readonly Id[], b: readonly Id[]): boolean {
   return a.length === b.length && a.every((id) => b.includes(id));
 }
 
+/** Sedie fisse sul lato più lungo di un tavolo (per i tavoloni: 3 i grandi, 2 i piccoli). */
+function sedieLatoLungo(t: Tavolo): number {
+  const lati = ['nord', 'sud', 'est', 'ovest'] as const;
+  return Math.max(0, ...lati.map((l) => t.sedute.filter((x) => x.lato === l && x.tipo === 'sedia' && !x.aggiuntiva).reduce((n, x) => n + x.quantita, 0)));
+}
+
 /**
- * Posti di tavoli uniti in una sala con le unioni libere (sala tavoloni): la somma dei posti meno i due
- * capotavola che si perdono a ogni giunzione. Es. un grande da 8 e un piccolo da 6: 8 + 6 − 2 = 12.
+ * Posti di tavoli uniti in una sala con le unioni libere (sala tavoloni).
+ * - Per lungo (uno dopo l'altro): la somma meno i due capotavola persi a ogni giunzione. Es. 8 + 6 − 2 = 12.
+ * - A quadrato (affiancati sul lato lungo): restano i due lati lunghi esterni e tutti i capotavola.
+ *   Es. due grandi: 3 + 3 + 2 + 2 = 10.
+ * I tavoli in versi diversi non si uniscono in automatico (verrebbe una "T"); scelti a mano, si contano per lungo.
  */
 export function postiUnioneTavoloni(tavoli: Tavolo[]): Posti {
+  const somma = (f: (t: Tavolo) => number) => tavoli.reduce((n, t) => n + f(t), 0);
+  if (modoUnione(tavoli) === 'quadrato') {
+    const verticale = filaVerticale(tavoli);
+    const ordinati = [...tavoli].sort((a, b) => (verticale ? a.y - b.y : a.x - b.x));
+    // Ogni tavolo perde le sedie dei lati lunghi che toccano un altro tavolo.
+    const persi = ordinati.reduce((n, t, i) => n + sedieLatoLungo(t) * ((i > 0 ? 1 : 0) + (i < ordinati.length - 1 ? 1 : 0)), 0);
+    return { ideali: somma((t) => t.postiIdeali) - persi, max: somma((t) => t.postiMax) - persi };
+  }
   const giunzioni = 2 * Math.max(0, tavoli.length - 1);
-  return {
-    ideali: tavoli.reduce((n, t) => n + t.postiIdeali, 0) - giunzioni,
-    max: tavoli.reduce((n, t) => n + t.postiMax, 0) - giunzioni,
-  };
+  return { ideali: somma((t) => t.postiIdeali) - giunzioni, max: somma((t) => t.postiMax) - giunzioni };
 }
 
 /** Posti di una combinazione qualsiasi di tavoli (anche scelta a mano). Con `sale` riconosce le unioni libere. */
@@ -296,7 +311,8 @@ function candidateSala(sala: Sala, rangoSala: number, r: RichiestaAssegnazione, 
     if (n <= MASSIMO_TAVOLI_UNIONI_LIBERE) {
       for (let maschera = 1; maschera < 1 << n; maschera++) {
         const gruppo = liberi.filter((_, i) => maschera & (1 << i));
-        if (gruppo.length < 2) continue;
+        // Solo tavoli nello stesso verso, per lungo o a quadrato: niente "T" (2026-12-05).
+        if (gruppo.length < 2 || !modoUnione(gruppo)) continue;
         aggiungi(
           gruppo.map((t) => t.id),
           'libera',

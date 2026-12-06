@@ -111,6 +111,9 @@ Regole grafiche dell'app. Valgono per ogni pagina nuova e per ogni modifica alla
   disegna solo le sedie dei suoi tavoli.
 - **Tavoli uniti:** si vedono come più tavoli attaccati (come il 5 + 5b); unendoli nell'editor si accostano da
   soli con una transizione. Niente tratteggi, cornici o fondi. Dove due tavoli si toccano non ci sono sedie.
+  Nella **sala tavoloni** si uniscono solo tavoli nello stesso verso: **per lungo** (uno dopo l'altro sul lato
+  corto) o **a quadrato** (affiancati sul lato lungo: sui lati lunghi le sedie di un tavolo, a ogni capo una per
+  tavolo). Mai a "T".
 - **Seggiolone:** prende il posto di una sedia (a capotavola, se c'è): al suo posto l'icona del set nel tondino,
   sempre dritta. La sedia che lascia si conta tra quelle che avanzano.
 - **Sedie che avanzano:** riquadro accanto alla piantina della serata, con il numero grande per sopra (sala e

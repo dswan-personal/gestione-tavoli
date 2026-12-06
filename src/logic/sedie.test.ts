@@ -158,6 +158,14 @@ describe('sedie della serata', () => {
     expect(a.fuori.sopra['verde-senza']).toBe(1);
   });
 
+  it('due grandi a quadrato (45 + 46) per 10: 3 per lato lungo e 2 a ogni capo', () => {
+    const bianchi = pren(['t-tavoloni-45', 't-tavoloni-46'], 10, { nome: 'Bianchi' });
+    const a = apparecchia(richiesta([bianchi], [{ ids: bianchi.tavoliIds, prenotazioneId: bianchi.id }]));
+    expect(a.sedieGruppi).toHaveLength(10);
+    const perLato = (l: string) => a.sedieGruppi.filter((s) => s.lato === l).length;
+    expect([perLato('ovest'), perLato('est'), perLato('nord'), perLato('sud')]).toEqual([3, 3, 2, 2]);
+  });
+
   it('i posti attorno a 3 tavoli in colonna: prima i lati, poi i capotavola', () => {
     const r = { x: 0, y: 0, larghezza: 70, altezza: 210 };
     expect(postiAttorno(r, 6, 3).map((p) => p.lato).sort()).toEqual(['est', 'est', 'est', 'ovest', 'ovest', 'ovest']);

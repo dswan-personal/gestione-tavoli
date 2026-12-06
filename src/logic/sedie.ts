@@ -5,7 +5,7 @@
 
 import type { Id, Lato, Prenotazione, Seduta, Tavolo } from '../data/tipi';
 import { occupaTavoli } from './assegnazioneTavoli';
-import { accostaTavoli, contorno, ingombro } from './piantina';
+import { accostaTavoli, contorno, ingombro, modoUnione, versoLungo } from './piantina';
 
 export type TipoSedia = 'nera' | 'verde' | 'verde-senza';
 export const TIPI_SEDIA: readonly TipoSedia[] = ['nera', 'verde', 'verde-senza'];
@@ -104,16 +104,23 @@ const totale = (c: ConteggioSedie) => TIPI_SEDIA.reduce((n, k) => n + c[k], 0);
 const perPreferenza = (c: ConteggioSedie) => [...TIPI_SEDIA].sort((a, b) => c[b] - c[a]);
 
 /**
- * Posti delle sedie attorno a un blocco di tavoli attaccati: prima una per tavolo su ciascun lato lungo, poi i
- * capotavola, poi stringendosi sui lati lunghi.
+ * Posti delle sedie attorno a un blocco di tavoli attaccati: prima i lati lunghi (fino a `perLatoLungo` sedie
+ * ciascuno), poi i capotavola (fino a `perCapo` per lato corto), poi stringendosi sui lati lunghi.
+ * `verticale` dice dove sono i lati lunghi (predefinito: il lato più lungo del blocco).
  */
-export function postiAttorno(r: { x: number; y: number; larghezza: number; altezza: number }, quanti: number, tavoliInFila: number): { x: number; y: number; lato: Lato }[] {
-  const verticale = r.altezza >= r.larghezza;
-  let a = Math.min(tavoliInFila, Math.ceil(quanti / 2));
-  let b = Math.min(tavoliInFila, quanti - a);
+export function postiAttorno(
+  r: { x: number; y: number; larghezza: number; altezza: number },
+  quanti: number,
+  perLatoLungo: number,
+  opzioni: { verticale?: boolean; perCapo?: number } = {},
+): { x: number; y: number; lato: Lato }[] {
+  const verticale = opzioni.verticale ?? r.altezza >= r.larghezza;
+  const perCapo = opzioni.perCapo ?? 1;
+  let a = Math.min(perLatoLungo, Math.ceil(quanti / 2));
+  let b = Math.min(perLatoLungo, quanti - a);
   let resto = quanti - a - b;
-  const capo1 = Math.min(1, resto);
-  const capo2 = Math.min(1, resto - capo1);
+  const capo1 = Math.min(perCapo, Math.ceil(resto / 2));
+  const capo2 = Math.min(perCapo, resto - capo1);
   resto -= capo1 + capo2;
   while (resto > 0) {
     if (a <= b) a++;
@@ -131,8 +138,15 @@ export function postiAttorno(r: { x: number; y: number; larghezza: number; altez
   };
   lungo(a, verticale ? 'ovest' : 'nord');
   lungo(b, verticale ? 'est' : 'sud');
-  if (capo1) out.push(verticale ? { x: r.x + r.larghezza / 2, y: r.y - d, lato: 'nord' } : { x: r.x - d, y: r.y + r.altezza / 2, lato: 'ovest' });
-  if (capo2) out.push(verticale ? { x: r.x + r.larghezza / 2, y: r.y + r.altezza + d, lato: 'sud' } : { x: r.x + r.larghezza + d, y: r.y + r.altezza / 2, lato: 'est' });
+  const capo = (n: number, primo: boolean) => {
+    for (let i = 0; i < n; i++) {
+      const f = (i + 1) / (n + 1);
+      if (verticale) out.push({ x: r.x + r.larghezza * f, y: primo ? r.y - d : r.y + r.altezza + d, lato: primo ? 'nord' : 'sud' });
+      else out.push({ x: primo ? r.x - d : r.x + r.larghezza + d, y: r.y + r.altezza * f, lato: primo ? 'ovest' : 'est' });
+    }
+  };
+  capo(capo1, true);
+  capo(capo2, false);
   return out;
 }
 
@@ -200,7 +214,15 @@ export function apparecchia(r: RichiestaApparecchiatura): Apparecchiatura {
 
     const sp = accostaTavoli(membri);
     const blocco = contorno(membri.map((t) => ingombro({ ...t, ...sp.find((x) => x.id === t.id) })));
-    const posti = postiAttorno(blocco, servono + seggioloni, membri.reduce((n, t) => n + sediePerLato(t), 0));
+    // A quadrato (tavoli affiancati sul lato lungo): sui lati lunghi le sedie di un tavolo solo, a ogni capo un
+    // posto per tavolo. Per lungo (o tavoli quadrati in fila): sui lati lunghi le sedie di tutti i tavoli.
+    const quadrato = modoUnione(membri) === 'quadrato';
+    const posti = quadrato
+      ? postiAttorno(blocco, servono + seggioloni, Math.max(...membri.map(sediePerLato)), {
+          verticale: versoLungo(membri[0]!) === 'verticale',
+          perCapo: membri.length,
+        })
+      : postiAttorno(blocco, servono + seggioloni, membri.reduce((n, t) => n + sediePerLato(t), 0));
     // Gli ultimi posti sono i capotavola: lì vanno i seggioloni.
     const postiSedie = posti.slice(0, servono);
     for (const q of posti.slice(servono)) seggioloniGruppi.push({ ...q, tavoloId: membri[0]!.id });
