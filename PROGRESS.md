@@ -11,13 +11,13 @@ Da leggere all'inizio di ogni sessione. Aggiornare alla fine di ogni fase.
 | 3 | Vista serata | ✅ completata (2026-12-01) |
 | 4 | Statistiche, calendario e backup | ✅ completata (2026-12-01) |
 | 5 | Rifinitura UI | ⏳ |
-| 6 | Offline (PWA), pubblicazione su GitHub Pages, revisione di sicurezza | ⏳ |
+| 6 | Offline (PWA), pubblicazione su GitHub Pages, revisione di sicurezza | 🔄 preparata (2026-12-06), manca l'attivazione di Pages |
 
 ## Stack
 
 - Vite 8 + TypeScript 7 + Preact 11. CSS scritto a mano con variabili (`src/styles/`).
 - Dati: IndexedDB tramite `idb`. Test: Vitest + `fake-indexeddb`.
-- `vite-plugin-pwa` verrà aggiunto nella fase 6.
+- `vite-plugin-pwa` (fase 6): manifest, icone e service worker per l'uso offline.
 - Comandi: `npm run dev`, `npm test`, `npm run typecheck`, `npm run build`.
 
 ## Struttura
@@ -535,3 +535,22 @@ Decisioni dell'utente:
 - Anteprima con una casella per riga; inserimento in un'unica transazione (`creaPrenotazioni` nel repository);
   "Assegna subito i tavoli in automatico" (attiva di serie) usa l'assegnazione automatica esistente.
 - Nessun cambio di schema. Nota privacy: con Gemini gratuito la foto (nomi e telefoni) va a Google.
+
+## Fase 6 – Installazione, offline, pubblicazione e sicurezza (2026-12-06)
+
+- Repository pubblico: https://github.com/dswan-personal/gestione-tavoli (remoto `origin`). Indirizzo dell'app:
+  https://dswan-personal.github.io/gestione-tavoli/ . I dati restano solo nel browser di ogni dispositivo.
+- PWA (`vite.config.ts`): manifest "23 Pizzeria · Sala" (scuro, standalone, `start_url`/`scope` relativi), icone in
+  `public/icone/` (192, 512, maskable 512, apple-touch 180: versione scura dell'icona B, generate con Edge senza
+  finestra), service worker Workbox con tutto in cache (offline verificato a server spento).
+  `skipWaiting` + `clientsClaim`: la versione nuova subentra da sola, la pagina aperta non si ricarica.
+- Pubblicazione: `.github/workflows/pubblica.yml` a ogni push su `main` → test, tipi, build, GitHub Pages.
+  Va attivato una volta: Settings → Pages → Source "GitHub Actions".
+- Sicurezza: Content Security Policy nel meta (solo in build, plugin `sicurezzaContenuti` in `vite.config.ts`, con
+  l'impronta dello script del tema; se si cambia quello script l'impronta si ricalcola da sola), `referrer`
+  no-referrer, nessun `innerHTML`/`eval`, nessuna chiamata di rete, nessun segreto nel repository, `tel:` solo con
+  numeri validati, link esterno (Gemini) con `noopener noreferrer`. `npm audit`: 0 vulnerabilità nelle dipendenze
+  dell'app; 4 "moderate" solo negli strumenti di build (glob/minimatch dentro workbox-build), non pubblicate.
+- Installazione: Android/Chrome menu ⋮ → Installa app; iPad/Safari Condividi → Aggiungi alla schermata Home
+  (necessario su iPad perché Safari non cancelli i dati dopo 7 giorni senza uso).
+- Anteprima locale della versione pubblicata: configurazione "anteprima" (`npm run preview`, porta 4173).
