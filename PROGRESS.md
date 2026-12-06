@@ -494,7 +494,8 @@ Decisioni dell'utente:
 
 - Si uniscono in automatico solo tavoli nello stesso verso (`modoUnione` in `logic/piantina.ts`):
   - per lungo, uno dopo l'altro: posti = somma − 2 per giunzione (due grandi 14, grande + piccolo 12);
-  - a quadrato, affiancati sul lato lungo: restano i lati lunghi esterni e tutti i capotavola (due grandi 10).
+  - a quadrato, affiancati sul lato lungo: restano i lati lunghi esterni e tutti i capotavola (due grandi 10,
+    confermato dal titolare).
 - Il 44 (girato di traverso) non si unisce in automatico con gli altri; a mano resta possibile.
 - Sedie dei tavoli a quadrato: sui lati lunghi quelle di un tavolo, a ogni capo una per tavolo (`postiAttorno`).
 - Prova di domenica 6 (stesse 23 prenotazioni di prova): Bianchi 10 al 45 + 46 a quadrato, Caruso 41, Ferrara 42,
