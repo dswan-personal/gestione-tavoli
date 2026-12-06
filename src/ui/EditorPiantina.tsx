@@ -201,7 +201,7 @@ export function EditorPiantina({ sala, sale, tavoli, unioni, operazioni, esegui,
     <div class="layout-piantina editor-piantina">
       <div class="editor-piantina__piantina">
         <p class="suggerimento">
-          Trascina i tavoli per spostarli (un doppio si sposta intero). Tocca per selezionare; con due o più tavoli
+          Trascina i tavoli per spostarli (i tavoli uniti e attaccati si spostano insieme). Tocca per selezionare; con due o più tavoli
           selezionati puoi unirli.
         </p>
         <ContenitorePiantina>

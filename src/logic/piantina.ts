@@ -1,6 +1,6 @@
 // Geometria della piantina: ingombri, vicinanza dei tavoli, griglia di aggancio.
 
-import type { Tavolo, Unita } from '../data/tipi';
+import type { Id, Tavolo, Unione, Unita } from '../data/tipi';
 
 export interface Rettangolo {
   x: Unita;
@@ -177,4 +177,30 @@ export function modoUnione(tavoli: Tavolo[]): 'per-lungo' | 'quadrato' | undefin
   const verso = [...versi][0];
   if (!verso) return undefined;
   return filaVerticale(tavoli) === (verso === 'verticale') ? 'per-lungo' : 'quadrato';
+}
+
+/**
+ * Tavoli che si spostano insieme a quello trascinato nell'editor: quelli delle sue unioni che sono attaccati
+ * (un tavolo doppio sempre, un'unione frequente se i tavoli sono accostati), anche a catena (2026-12-06).
+ * Le unioni con i tavoli lontani tra loro (es. il 10 + 9 della piantina di sempre) non si muovono insieme.
+ */
+export function tavoliDaSpostareInsieme(id: Id, tavoli: Tavolo[], unioni: Unione[]): Id[] {
+  const presenti = new Map(tavoli.map((t) => [t.id, t]));
+  const insieme = new Set<Id>([id]);
+  let cambiato = true;
+  while (cambiato) {
+    cambiato = false;
+    for (const u of unioni) {
+      if (!u.tavoliIds.some((x) => insieme.has(x))) continue;
+      const membri = u.tavoliIds.map((x) => presenti.get(x)).filter((t): t is Tavolo => t !== undefined);
+      if (u.tipo !== 'standard' && !accostati(membri)) continue;
+      for (const t of membri) {
+        if (!insieme.has(t.id)) {
+          insieme.add(t.id);
+          cambiato = true;
+        }
+      }
+    }
+  }
+  return [...insieme];
 }

@@ -5,7 +5,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ID_SALA_TAVOLONI } from '../data/datiIniziali';
 import type { ColoreSedia, ElementoPianta, Id, Lato, Sala, Tavolo, Unione } from '../data/tipi';
-import { accostaTavoli, aggancia, contorno, ingombro, type Rettangolo } from '../logic/piantina';
+import { accostaTavoli, aggancia, contorno, ingombro, tavoliDaSpostareInsieme, type Rettangolo } from '../logic/piantina';
 import type { Apparecchiatura, TipoSedia } from '../logic/sedie';
 import { Icona } from './Icone';
 
@@ -386,8 +386,8 @@ export function Piantina(p: Props) {
   function inizia(e: PointerEvent, t: Tavolo) {
     if (!p.modifica || !svgRef.current || e.button > 0) return;
     e.preventDefault();
-    const u = standardDi.get(t.id);
-    const ids = u ? u.tavoliIds.filter((id) => p.tavoli.some((x) => x.id === id)) : [t.id];
+    // Un doppio, o dei tavoli uniti e attaccati, si spostano interi.
+    const ids = tavoliDaSpostareInsieme(t.id, p.tavoli, p.unioni);
     try {
       svgRef.current.setPointerCapture(e.pointerId);
     } catch {

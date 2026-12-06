@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TAVOLI_INIZIALI, TAVOLI_TAVOLONI } from '../data/datiIniziali';
-import type { Tavolo } from '../data/tipi';
-import { accostaTavoli, accostati, ingombro } from './piantina';
+import type { Tavolo, Unione } from '../data/tipi';
+import { accostaTavoli, accostati, ingombro, tavoliDaSpostareInsieme } from './piantina';
 
 const t = (nome: string) => TAVOLI_INIZIALI.find((x) => x.nome === nome)!;
 const applica = (tavoli: Tavolo[]) => {
@@ -33,5 +33,26 @@ describe('accostare i tavoli da unire', () => {
     expect(a!.x + a!.larghezza).toBe(b!.x);
     expect(a!.y).toBe(b!.y);
     expect(accostati(mossi)).toBe(true);
+  });
+});
+
+describe("spostare i tavoli uniti nell'editor", () => {
+  const unione = (ids: string[], tipo: Unione['tipo'] = 'frequente'): Unione => ({
+    id: `u-${ids.join('-')}`, nome: '', tipo, tavoliIds: ids, postiMax: 0, postiIdeali: 0, divisibile: true,
+  });
+
+  it('i tavoli uniti e attaccati si spostano insieme, anche a catena', () => {
+    const [d, n, o] = applica([t('10'), t('9'), t('8')]);
+    const tavoli = [d!, n!, o!, t('7')];
+    const unioni = [unione([d!.id, n!.id]), unione([n!.id, o!.id])];
+    expect(tavoliDaSpostareInsieme(d!.id, tavoli, unioni).sort()).toEqual([d!.id, n!.id, o!.id].sort());
+    expect(tavoliDaSpostareInsieme(t('7').id, tavoli, unioni)).toEqual([t('7').id]);
+  });
+
+  it("un'unione con i tavoli lontani non li trascina; un doppio sì", () => {
+    const tavoli = [t('10'), t('9'), t('5'), t('5b')];
+    expect(tavoliDaSpostareInsieme(t('10').id, tavoli, [unione([t('10').id, t('9').id])])).toEqual([t('10').id]);
+    const doppio = unione([t('5').id, t('5b').id], 'standard');
+    expect(tavoliDaSpostareInsieme(t('5b').id, tavoli, [doppio]).sort()).toEqual([t('5').id, t('5b').id].sort());
   });
 });

@@ -60,7 +60,7 @@ src/
   nasce già con i valori aggiornati; le migrazioni 2 e 3 aggiungono/cambiano i campi solo se mancano o sono vecchi.
 - Logica di assegnazione (`logic/assegnazioneTavoli.ts`), 30 test.
 - Pagina Tavoli: piantina SVG con schede per sala, zoom, legenda; tocco = dettagli. Modalità modifica: trascina
-  (aggancio a 5 cm, un doppio si sposta intero), ruota, nome/posti/unibile, disattiva, elimina (solo se mai usato
+  (aggancio a 5 cm, i tavoli uniti e attaccati si spostano insieme, anche le unioni frequenti — 2026-12-06), ruota, nome/posti/unibile, disattiva, elimina (solo se mai usato
   e fuori da unioni), aggiungi tavolo, unisci (frequente o doppio), dividi/elimina unione.
 - Pagina Prenotazioni: data con giorno prima/dopo, doppio turno e orari della serata, sala sotterranea aperta,
   lista per turno; modulo con suggerimento (prima proposta scelta in automatico finché l'utente non sceglie),
