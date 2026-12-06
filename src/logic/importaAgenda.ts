@@ -53,7 +53,7 @@ export interface RigaAgenda {
   errori: string[];
   /** Da guardare, ma la riga si può importare. */
   avvisi: string[];
-  /** Sembra già inserita (stesso nome lo stesso giorno): proposta come non selezionata. */
+  /** Sembra già inserita (stesso nome lo stesso giorno): si segnala con un avviso. */
   giaPresente?: boolean;
 }
 

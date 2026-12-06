@@ -525,7 +525,8 @@ Decisioni dell'utente:
 - Logica pura `src/logic/importaAgenda.ts` (+ test): testo non fidato, solo campi conosciuti; sistema con avviso
   "20.30", "8:30" (→ 20:30), "3+1" (3 persone + 1 seggiolone), tag scritti in modi diversi; telefono non valido e
   "da non riprendere" scartati con avviso; righe senza nome/ora/persone non importabili. Doppioni (stesso nome lo
-  stesso giorno) segnalati e non selezionati; numeri "da non riprendere" segnalati.
+  stesso giorno) segnalati; nell'anteprima tutte le righe valide partono selezionate, doppioni compresi
+  (richiesta del titolare, 2026-12-06): si tolgono a mano quelle da non inserire; numeri "da non riprendere" segnalati.
 - Data: se quella scritta sulla pagina è diversa dal giorno aperto, si sceglie quale usare (nessuna predefinita).
 - Correzione a mano nell'anteprima (richiesta del titolare, 2026-12-06): matita su ogni riga → nome, orario, persone,
   seggioloni, telefono, note e tag. La riga viene ricontrollata come se venisse dal testo (`correggiRiga`), anche i

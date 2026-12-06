@@ -92,7 +92,8 @@ export function ImportaAgenda({ data, onChiudi, onImportato }: Props) {
         d.getSerata(giorno),
       ]);
       const confrontate = confrontaAgenda(righe, delGiorno, storico);
-      const scelte = new Set(confrontate.filter((r) => r.campi && !r.giaPresente).map((r) => r.numero));
+      // Si parte con tutte le righe valide selezionate (anche i possibili doppioni, che restano segnalati).
+      const scelte = new Set(confrontate.filter((r) => r.campi).map((r) => r.numero));
       setConfronto({ giorno, righe: confrontate, serata, scelte, delGiorno, storico });
     } catch (e) {
       setErrori([messaggioErrore(e)]);
