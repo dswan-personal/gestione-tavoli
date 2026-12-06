@@ -1,5 +1,6 @@
-// Modulo per creare o modificare una prenotazione. Il tavolo non si sceglie qui: si assegna dalla piantina
-// delle prenotazioni (a mano o con "Assegna tavoli"). Scrivendo il nome compaiono i clienti già noti.
+// Modulo per creare o modificare una prenotazione. Il tavolo è facoltativo: si può scegliere qui tra i tavoli
+// liberi adatti, oppure lasciare la prenotazione senza tavolo e assegnarlo dopo dalla piantina (a mano o con
+// "Assegna tavoli"). Scrivendo il nome compaiono i clienti già noti.
 
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { getDati, STATI_PRENOTAZIONE, type Id, type Prenotazione, type StatoPrenotazione } from '../data';
@@ -20,6 +21,8 @@ import { LIMITI } from '../logic/validazione';
 import { messaggioErrore } from './errori';
 import { NOMI_STATO, nomeTavoli, testoPersone, titoloData, type DatiGiorno } from './giorno';
 import { PulsanteConferma } from './PulsanteConferma';
+import { tavoliAdatti } from './assegnaAutomatica';
+import { TavoliAdatti } from './TavoliAdatti';
 
 interface Props {
   dati: DatiGiorno;
@@ -121,6 +124,15 @@ export function ModuloPrenotazione({ dati, iniziale, predefiniti, onChiudi, onSa
     });
     return !esito.senzaTavolo.includes(finta.id);
   }, [tavoliIds.length, salaId, personeValide, ora, persone, seggioloni, turno, dati, iniziale?.id]);
+
+  // Tavoli liberi adatti, da scegliere con un tocco (facoltativo).
+  const proposte = useMemo(
+    () =>
+      tavoliIds.length > 0 || salaId || !personeValide || !isOra(ora)
+        ? []
+        : tavoliAdatti(dati, { persone, seggioloni, turno, escludiId: iniziale?.id }),
+    [tavoliIds.length, salaId, personeValide, ora, persone, seggioloni, turno, dati, iniziale?.id],
+  );
 
   async function salva(e: Event) {
     e.preventDefault();
@@ -327,15 +339,29 @@ export function ModuloPrenotazione({ dati, iniziale, predefiniti, onChiudi, onSa
                 </button>
               </>
             ) : (
-              <p class="sottotitolo">
-                Il tavolo si assegna dalla piantina, nella pagina Prenotazioni.
-                {!postoProbabile && (
-                  <span class="testo-attenzione">
-                    {' '}
-                    Attenzione: con le prenotazioni di questo turno potrebbe non esserci un tavolo adatto.
-                  </span>
+              <>
+                <p class="sottotitolo">
+                  {proposte.length > 0
+                    ? 'Tavolo (facoltativo): toccane uno libero, oppure lascia senza tavolo e assegnalo dopo dalla piantina.'
+                    : 'Senza tavolo: si assegna dopo dalla piantina.'}
+                </p>
+                {proposte.length > 0 && (
+                  <TavoliAdatti
+                    dati={dati}
+                    proposte={proposte}
+                    turno={turno}
+                    onScegli={(pr) => {
+                      setTavoliIds(pr.tavoliIds);
+                      setSalaId(pr.tavoliIds.length === 0 ? pr.salaId : undefined);
+                    }}
+                  />
                 )}
-              </p>
+                {!postoProbabile && (
+                  <p class="testo-attenzione">
+                    Attenzione: con le prenotazioni di questo turno potrebbe non esserci un tavolo adatto.
+                  </p>
+                )}
+              </>
             )}
           </div>
 

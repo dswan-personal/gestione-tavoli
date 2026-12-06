@@ -911,48 +911,6 @@ button.azione-testo {
   padding-right: var(--spazio-1);
 }
 
-.colonna-piantina-serata {
-  height: 100%;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--spazio-2);
-}
-
-.colonna-piantina-serata .schede-sale,
-.colonna-piantina-serata .legenda {
-  margin: 0;
-  flex: none;
-}
-
-.colonna-piantina-serata .contenitore-piantina {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-}
-
-.colonna-piantina-serata .contenitore-piantina__area,
-.colonna-piantina-serata .contenitore-piantina__area[data-zoom='si'] {
-  flex: 1;
-  min-height: 0;
-  max-height: none;
-}
-
-.colonna-piantina-serata .piantina {
-  height: 100%;
-}
-
-.colonna-piantina-serata .contenitore-piantina__area[data-zoom='si'] .piantina {
-  height: calc(100% * var(--zoom));
-}
-
-.colonna-piantina-serata .dettaglio-tavolo {
-  flex: none;
-  margin-top: 0;
-  max-height: 40%;
-  overflow-y: auto;
-}
-
 @media (max-width: 820px) and (orientation: portrait) {
   .pagina-serata {
     --altezza-nav-basso: calc(74px + env(safe-area-inset-bottom));
@@ -971,15 +929,6 @@ button.azione-testo {
   .pagina-serata .colonna-liste {
     height: auto;
     overflow: visible;
-  }
-  .colonna-piantina-serata {
-    height: auto;
-  }
-  .colonna-piantina-serata .contenitore-piantina {
-    display: block;
-  }
-  .colonna-piantina-serata .piantina {
-    height: max(60dvh, 320px);
   }
 }
 
@@ -1201,9 +1150,65 @@ button.azione-testo {
   background: var(--superficie);
   padding: var(--spazio-2) var(--spazio-3);
   cursor: grab;
-  /* Il dito trascina la prenotazione invece di scorrere la pagina. */
-  touch-action: none;
+  /* Col dito la riga scorre la lista; si trascina solo dalla maniglia. */
+  touch-action: pan-y;
   user-select: none;
+}
+
+.voce-assegna__maniglia {
+  flex: none;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  min-height: 48px;
+  margin: calc(-1 * var(--spazio-2)) 0 calc(-1 * var(--spazio-2)) calc(-1 * var(--spazio-3));
+  color: var(--testo-secondario);
+  fill: currentColor;
+  cursor: grab;
+  /* Dalla maniglia il dito trascina la prenotazione invece di scorrere. */
+  touch-action: none;
+}
+
+/* Tavoli liberi adatti: pulsanti da toccare (modulo e pannello della piantina) */
+.tavoli-adatti {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spazio-2);
+}
+
+.tavoli-adatti__voce {
+  min-height: 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0;
+  padding: var(--spazio-1) var(--spazio-3);
+  text-align: left;
+}
+
+.tavoli-adatti__voce[aria-pressed='true'] {
+  border-color: var(--accento);
+  box-shadow: inset 0 0 0 1px var(--accento);
+}
+
+.tavoli-adatti__nome {
+  font-family: var(--font-numeri);
+  font-weight: 600;
+}
+
+.tavoli-adatti__posti {
+  font-size: var(--testo-piccolo);
+  color: var(--testo-secondario);
+}
+
+.scheda-scelta h3 {
+  margin: var(--spazio-2) 0 0;
 }
 
 .voce-assegna--scelta {
@@ -2081,18 +2086,15 @@ button.chip--blocco[aria-pressed='true'] {
 }
 
 /* Righe della serata: sempre aperte, con orario, nome e tavolo ben leggibili. */
-.colonne-serata .scheda-prenotazione__testa,
-.piantina-serata .scheda-prenotazione__testa {
+.colonne-serata .scheda-prenotazione__testa {
   padding: var(--spazio-2) var(--spazio-3) var(--spazio-1);
 }
 
-.colonne-serata .scheda-prenotazione__testa .voce-prenotazione__ora,
-.piantina-serata .scheda-prenotazione__testa .voce-prenotazione__ora {
+.colonne-serata .scheda-prenotazione__testa .voce-prenotazione__ora {
   font-size: var(--testo-grande);
 }
 
-.colonne-serata .scheda-prenotazione__nome,
-.piantina-serata .scheda-prenotazione__nome {
+.colonne-serata .scheda-prenotazione__nome {
   font-size: 18px;
   white-space: normal;
 }
@@ -2118,25 +2120,6 @@ button.chip--blocco[aria-pressed='true'] {
   font-weight: 500;
 }
 
-.piantina-serata__corpo {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
-  grid-template-rows: minmax(0, 1fr);
-  gap: var(--spazio-4);
-}
-
-.piantina-serata__dettaglio {
-  min-height: 0;
-  overflow-y: auto;
-}
-
-.piantina-serata__dettaglio h2 {
-  font-size: var(--testo-grande);
-  margin-bottom: var(--spazio-3);
-}
-
 /* Telefono: una colonna sola che scorre con la pagina; la piantina sopra il dettaglio. */
 @media (max-width: 700px) {
   .colonne-serata {
@@ -2145,10 +2128,6 @@ button.chip--blocco[aria-pressed='true'] {
   }
   .colonna-serata__lista {
     overflow: visible;
-  }
-  .piantina-serata__corpo {
-    grid-template-columns: 1fr;
-    grid-template-rows: minmax(0, 1fr) auto;
   }
 }
 

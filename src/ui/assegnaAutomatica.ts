@@ -2,7 +2,7 @@
 // di assegnazione, dalla lista delle prenotazioni e dalla Serata.
 
 import { getDati, type Id, type Prenotazione } from '../data';
-import { assegnaTutte } from '../logic/assegnazioneTavoli';
+import { assegnaTutte, postiRichiesti, saleDaConsiderare, suggerisciTavoli, type Proposta } from '../logic/assegnazioneTavoli';
 import { tavoliUltimaVolta } from '../logic/clienti';
 import type { DatiGiorno } from './giorno';
 
@@ -50,4 +50,32 @@ export async function assegnaESalva(dati: DatiGiorno): Promise<EsitoAssegnazione
   const d = await getDati();
   for (const p of esito.aggiornate) await d.salvaPrenotazione(p);
   return esito;
+}
+
+/**
+ * Tavoli liberi adatti a una prenotazione, dal migliore: per sceglierli a mano (modulo e piantina).
+ * Stesse regole di "Assegna tavoli"; i tavoli della prenotazione `escludiId` contano come liberi.
+ */
+export function tavoliAdatti(
+  dati: DatiGiorno,
+  r: { persone: number; seggioloni?: number; turno: 1 | 2; escludiId?: Id },
+  massimo = 6,
+): Proposta[] {
+  const posti = postiRichiesti({ persone: r.persone, seggioloni: r.seggioloni ?? 0 });
+  const sale = saleDaConsiderare(dati.sale, {
+    persone: posti,
+    sogliaGruppoGrande: dati.impostazioni.sogliaGruppoGrande,
+    salaSottoAperta: dati.serata.salaSottoAperta,
+  });
+  return suggerisciTavoli({
+    persone: posti,
+    seggioloni: r.seggioloni ?? 0,
+    turno: r.turno,
+    sale,
+    tavoli: dati.tavoli,
+    unioni: dati.unioni,
+    prenotazioni: dati.prenotazioni,
+    escludiPrenotazioneId: r.escludiId,
+    massimoProposte: massimo,
+  });
 }

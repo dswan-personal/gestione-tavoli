@@ -1,10 +1,13 @@
 // Piantina per dare i tavoli alle prenotazioni di un giorno: a fianco la lista di chi non ha ancora
-// un tavolo. Si assegna con "Assegna tavoli" (in automatico), trascinando una prenotazione su un tavolo,
-// oppure toccando la prenotazione e poi il tavolo. Un tavolo già assegnato si trascina su un altro
-// per spostare la prenotazione (su un tavolo occupato le due prenotazioni si scambiano).
+// un tavolo. Si assegna con "Assegna tavoli" (in automatico), toccando la prenotazione e poi un tavolo
+// (sulla piantina o nell'elenco dei tavoli adatti), oppure trascinandola per la maniglia su un tavolo.
+// Un tavolo già assegnato si trascina su un altro per spostare la prenotazione (su un tavolo occupato le
+// due prenotazioni si scambiano). Serve la pagina Prenotazioni, "Modifica sale" e la piantina della Serata.
+// Col dito la lista scorre normalmente: si trascina solo dalla maniglia (col mouse da tutta la riga).
 
+import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { getDati, type Id, type Prenotazione } from '../data';
+import { getDati, type Id, type Prenotazione, type Sala } from '../data';
 import {
   daAssegnare,
   occupaTavoli,
@@ -12,19 +15,33 @@ import {
   postiRichiesti,
   tavoliOccupati,
 } from '../logic/assegnazioneTavoli';
-import { calcolaAssegnazione } from './assegnaAutomatica';
+import { calcolaAssegnazione, tavoliAdatti } from './assegnaAutomatica';
 import { messaggioErrore } from './errori';
-import { decorazioniPiantina, postoPrenotazione, testoPersone, type DatiGiorno } from './giorno';
+import { decorazioniPiantina, nomeTavoli, postoPrenotazione, testoPersone, type DatiGiorno } from './giorno';
 import { ContenitorePiantina, Legenda, Piantina, type StatoTavolo } from './Piantina';
 import { PulsanteConferma } from './PulsanteConferma';
 import { SchedeSale } from './SchedeSale';
 import { SedieFuori } from './SedieFuori';
+import { TavoliAdatti } from './TavoliAdatti';
 
 interface Props {
   dati: DatiGiorno;
   /** Dopo ogni salvataggio: ricarica i dati del giorno. */
   onCambiato: () => Promise<void> | void;
   onModifica: (p: Prenotazione) => void;
+  /** Sale da mostrare (predefinito: tutte). */
+  sale?: Sala[];
+  /** Testo accanto al nome della sala (es. "solo stasera"). */
+  noteSale?: ReadonlyMap<Id, string>;
+  turnoIniziale?: 1 | 2;
+  /** Prenotazione già scelta all'apertura (es. dalla Serata). */
+  sceltaIniziale?: Id;
+  /** Minuti di ritardo (Serata di oggi): i tavoli di chi è in ritardo si colorano. */
+  ritardo?: (p: Prenotazione) => number;
+  /** Pulsanti in più nella scheda della prenotazione scelta (es. "Arrivati"). */
+  azioniScelta?: (p: Prenotazione) => ComponentChildren;
+  /** Contenuto del pannello per un tavolo libero toccato senza prenotazione scelta. */
+  tavoloLibero?: (tavoliIds: Id[], nome: string) => ComponentChildren;
 }
 
 interface Trascinamento {
@@ -44,11 +61,18 @@ type Messaggio = { tipo: 'ok' | 'errore'; testo: string };
 /** Oltre questa distanza (px) un tocco diventa un trascinamento. */
 const SOGLIA_TRASCINAMENTO = 8;
 
-export function AssegnazioneTavoli({ dati, onCambiato, onModifica }: Props) {
+export function AssegnazioneTavoli(props: Props) {
+  const { dati, onCambiato, onModifica } = props;
   const { serata } = dati;
-  const [turno, setTurno] = useState<1 | 2>(1);
-  const [salaId, setSalaId] = useState<Id>(dati.sale[0]?.id ?? '');
-  const [sceltaId, setSceltaId] = useState<Id | null>(null);
+  const saleVisibili = props.sale ?? dati.sale;
+  const iniziale = props.sceltaIniziale ? dati.prenotazioni.find((p) => p.id === props.sceltaIniziale) : undefined;
+  const [turno, setTurno] = useState<1 | 2>(iniziale?.turno ?? props.turnoIniziale ?? 1);
+  const [salaId, setSalaId] = useState<Id>(
+    () => dati.tavoli.find((t) => t.id === iniziale?.tavoliIds[0])?.salaId ?? saleVisibili[0]?.id ?? '',
+  );
+  const [sceltaId, setSceltaId] = useState<Id | null>(iniziale?.id ?? null);
+  /** Tavolo libero toccato senza una prenotazione scelta (solo se c'è `tavoloLibero`). */
+  const [liberoId, setLiberoId] = useState<Id | null>(null);
   const [unisci, setUnisci] = useState(false);
   const [messaggio, setMessaggio] = useState<Messaggio | null>(null);
   const [occupato, setOccupato] = useState(false);
@@ -76,8 +100,14 @@ export function AssegnazioneTavoli({ dati, onCambiato, onModifica }: Props) {
     }
   }, [sceltaId, scelta]);
 
-  const sala = dati.sale.find((s) => s.id === salaId) ?? dati.sale[0];
+  const sala = saleVisibili.find((s) => s.id === salaId) ?? saleVisibili[0];
   const tavoliSala = sala ? dati.tavoli.filter((t) => t.salaId === sala.id) : [];
+
+  // Tavoli liberi adatti alla prenotazione scelta: in elenco e "proposti" sulla piantina.
+  const adatti = scelta && !unisci ? tavoliAdatti(dati, { persone: scelta.persone, seggioloni: scelta.seggioloni, turno: turnoVisto, escludiId: scelta.id }) : [];
+  const proposti = new Set(adatti.flatMap((a) => a.tavoliIds).filter((id) => !scelta?.tavoliIds.includes(id)));
+  const libero = liberoId && !scelta && !occupanti.has(liberoId) ? dati.tavoli.find((t) => t.id === liberoId && t.attivo) : undefined;
+  const liberiScelti = libero ? tavoliDa(libero.id, '') : [];
 
   // Stato dei tavoli: chi è seduto dove, e la prenotazione scelta in evidenza.
   const stati = new Map<Id, StatoTavolo>();
@@ -90,9 +120,22 @@ export function AssegnazioneTavoli({ dati, onCambiato, onModifica }: Props) {
       stati.set(t.id, 'inattivo');
       disabilitati.add(t.id);
     } else if (occ) {
-      stati.set(t.id, occ.id === sceltaId ? 'selezionato' : occ.stato === 'arrivato' ? 'arrivato' : 'prenotato');
+      stati.set(
+        t.id,
+        occ.id === sceltaId
+          ? 'selezionato'
+          : occ.stato === 'arrivato'
+            ? 'arrivato'
+            : props.ritardo && props.ritardo(occ) > 0
+              ? 'ritardo'
+              : 'prenotato',
+      );
       note.set(t.id, occ.nome.slice(0, 10));
       trascinabili.add(t.id);
+    } else if (liberiScelti.includes(t.id)) {
+      stati.set(t.id, 'selezionato');
+    } else if (proposti.has(t.id)) {
+      stati.set(t.id, 'proposto');
     }
   }
 
@@ -176,6 +219,12 @@ export function AssegnazioneTavoli({ dati, onCambiato, onModifica }: Props) {
     setSceltaId(null);
   }
 
+  /** Dà alla prenotazione i tavoli di una proposta (tutti liberi per costruzione). */
+  function assegnaProposta(p: Prenotazione, tavoliIds: Id[], salaPropostaId: Id) {
+    void salvaTutte([{ ...p, tavoliIds, salaId: tavoliIds.length === 0 ? salaPropostaId : undefined }]);
+    setSceltaId(null);
+  }
+
   function togli(p: Prenotazione) {
     void salvaTutte([{ ...p, tavoliIds: [], salaId: undefined }]);
     setUnisci(false);
@@ -254,6 +303,7 @@ export function AssegnazioneTavoli({ dati, onCambiato, onModifica }: Props) {
     if (ignoraClick.current) return;
     setMessaggio(null);
     setUnisci(false);
+    setLiberoId(null);
     setSceltaId(sceltaId === p.id ? null : p.id);
   }
 
@@ -266,6 +316,7 @@ export function AssegnazioneTavoli({ dati, onCambiato, onModifica }: Props) {
     }
     const occ = occupanti.get(id);
     if (occ) setSceltaId(occ.id);
+    else if (props.tavoloLibero) setLiberoId(liberoId === id ? null : id);
   }
 
   const trascinata = trascina?.mosso ? dati.prenotazioni.find((p) => p.id === trascina.prenotazioneId) : undefined;
@@ -282,9 +333,26 @@ export function AssegnazioneTavoli({ dati, onCambiato, onModifica }: Props) {
           type="button"
           class={`voce-assegna${p.id === sceltaId ? ' voce-assegna--scelta' : ''}${trascina?.prenotazioneId === p.id && trascina.mosso ? ' voce-assegna--trascinata' : ''}`}
           aria-pressed={p.id === sceltaId}
-          onPointerDown={(e) => inizia(p, e, false)}
+          onPointerDown={(e) => {
+            // Col dito la riga scorre la lista: si trascina dalla maniglia. Col mouse da tutta la riga.
+            if (e.pointerType === 'mouse') inizia(p, e, false);
+          }}
           onClick={() => toccaPrenotazione(p)}
         >
+          <span
+            class="voce-assegna__maniglia"
+            title="Trascina su un tavolo"
+            aria-hidden="true"
+            onPointerDown={(e) => {
+              if (e.pointerType === 'mouse') return; // Ci pensa la riga.
+              e.stopPropagation();
+              inizia(p, e, false);
+            }}
+          >
+            <svg viewBox="0 0 12 20" width="12" height="20">
+              {[4, 10, 16].flatMap((y) => [<circle key={`a${y}`} cx="3" cy={y} r="1.6" />, <circle key={`b${y}`} cx="9" cy={y} r="1.6" />])}
+            </svg>
+          </span>
           <span class="voce-assegna__ora">{p.ora}</span>
           <span class="voce-assegna__corpo">
             <span class="voce-assegna__nome">{p.nome}</span>
@@ -302,13 +370,21 @@ export function AssegnazioneTavoli({ dati, onCambiato, onModifica }: Props) {
   return (
     <div class="layout-piantina assegnazione">
       <div class="assegnazione__piantina">
-        <SchedeSale sale={dati.sale} attiva={sala?.id ?? ''} onCambia={setSalaId} />
+        <SchedeSale
+          sale={saleVisibili}
+          attiva={sala?.id ?? ''}
+          note={props.noteSale}
+          onCambia={(id) => {
+            setSalaId(id);
+            setLiberoId(null);
+          }}
+        />
         <p class="suggerimento">
           {scelta
             ? unisci
               ? `Tocca i tavoli liberi da unire a ${scelta.nome}; ritocca un suo tavolo per toglierlo.`
-              : `Tocca il tavolo per ${scelta.nome}, oppure trascinalo.`
-            : 'Trascina una prenotazione su un tavolo, oppure toccala e poi tocca il tavolo. Trascina un tavolo assegnato su un altro per spostarlo.'}
+              : `Tocca un tavolo per ${scelta.nome}: quelli adatti sono evidenziati.`
+            : 'Tocca una prenotazione e poi un tavolo, oppure trascinala dalla maniglia. Trascina un tavolo assegnato su un altro per spostarlo.'}
         </p>
         {sala && tavoliSala.length === 0 ? (
           <p class="segnaposto">La piantina di questa sala non è ancora disegnata.</p>
@@ -337,7 +413,9 @@ export function AssegnazioneTavoli({ dati, onCambiato, onModifica }: Props) {
             </ContenitorePiantina>
           )
         )}
-        <Legenda stati={['libero', 'prenotato', 'arrivato', 'selezionato']} />
+        <Legenda
+          stati={['libero', 'prenotato', 'arrivato', ...(props.ritardo ? (['ritardo'] as const) : []), ...(scelta && !unisci ? (['proposto'] as const) : []), 'selezionato']}
+        />
       </div>
 
       <aside class="pannello" aria-live="polite">
@@ -353,6 +431,7 @@ export function AssegnazioneTavoli({ dati, onCambiato, onModifica }: Props) {
                 onClick={() => {
                   setTurno(t);
                   setSceltaId(null);
+                  setLiberoId(null);
                 }}
               >
                 {t}° turno · {t === 1 ? serata.inizioTurno1 : serata.inizioTurno2}
@@ -360,6 +439,68 @@ export function AssegnazioneTavoli({ dati, onCambiato, onModifica }: Props) {
             ))}
           </div>
         )}
+
+        {messaggio && (
+          <p class={messaggio.tipo === 'ok' ? 'avviso-ok' : 'avviso-errore'} role={messaggio.tipo === 'ok' ? 'status' : 'alert'}>
+            {messaggio.testo}
+          </p>
+        )}
+
+        {scelta && (
+          <div class="scheda scheda-scelta">
+            <h2>{scelta.nome}</h2>
+            <p class="sottotitolo">
+              {scelta.ora} · {testoPersone(scelta)}
+              {scelta.note ? ` · ${scelta.note}` : ''}
+            </p>
+            <p>
+              {scelta.tavoliIds.length > 0 ? (
+                <>
+                  Tavolo <strong>{postoPrenotazione(scelta, dati)}</strong>
+                </>
+              ) : (
+                (postoPrenotazione(scelta, dati) ?? 'Senza tavolo')
+              )}
+            </p>
+            {props.azioniScelta && <div class="azioni azioni--piccole">{props.azioniScelta(scelta)}</div>}
+            {!unisci && (
+              <>
+                <h3 class="titolo-sezione">
+                  {scelta.tavoliIds.length > 0 || scelta.salaId ? 'Sposta su un tavolo libero' : 'Tavoli liberi adatti'}
+                </h3>
+                {adatti.length > 0 ? (
+                  <TavoliAdatti
+                    dati={dati}
+                    proposte={adatti}
+                    turno={turnoVisto}
+                    scelti={scelta.tavoliIds}
+                    disabled={occupato}
+                    onScegli={(pr) => assegnaProposta(scelta, pr.tavoliIds, pr.salaId)}
+                  />
+                ) : (
+                  <p class="sottotitolo">Nessun tavolo libero adatto: unisci i tavoli a mano o libera un tavolo.</p>
+                )}
+              </>
+            )}
+            <div class="azioni azioni--piccole">
+              {scelta.tavoliIds.length > 0 && (
+                <button type="button" aria-pressed={unisci} onClick={() => setUnisci(!unisci)}>
+                  {unisci ? 'Fine unione' : 'Unisci altri tavoli'}
+                </button>
+              )}
+              {(scelta.tavoliIds.length > 0 || scelta.salaId) && (
+                <button type="button" onClick={() => togli(scelta)}>
+                  Togli il tavolo
+                </button>
+              )}
+              <button type="button" onClick={() => onModifica(scelta)}>
+                Modifica
+              </button>
+            </div>
+          </div>
+        )}
+
+        {libero && props.tavoloLibero?.(liberiScelti, nomeTavoli(liberiScelti, dati, turnoVisto))}
 
         <div class="azioni">
           <button type="button" disabled={occupato || tutteDaAssegnare.length === 0} onClick={() => void assegnaAutomaticamente()}>
@@ -387,46 +528,6 @@ export function AssegnazioneTavoli({ dati, onCambiato, onModifica }: Props) {
         </div>
 
         <SedieFuori apparecchiatura={decorazioni.apparecchiatura} titolo={serata.doppioTurno ? `Sedie fuori · ${turnoVisto}° turno` : 'Sedie fuori'} />
-
-        {messaggio && (
-          <p class={messaggio.tipo === 'ok' ? 'avviso-ok' : 'avviso-errore'} role={messaggio.tipo === 'ok' ? 'status' : 'alert'}>
-            {messaggio.testo}
-          </p>
-        )}
-
-        {scelta && (
-          <div class="scheda scheda-scelta">
-            <h2>{scelta.nome}</h2>
-            <p class="sottotitolo">
-              {scelta.ora} · {testoPersone(scelta)}
-              {scelta.note ? ` · ${scelta.note}` : ''}
-            </p>
-            <p>
-              {scelta.tavoliIds.length > 0 ? (
-                <>
-                  Tavolo <strong>{postoPrenotazione(scelta, dati)}</strong>
-                </>
-              ) : (
-                (postoPrenotazione(scelta, dati) ?? 'Senza tavolo')
-              )}
-            </p>
-            <div class="azioni azioni--piccole">
-              {scelta.tavoliIds.length > 0 && (
-                <button type="button" aria-pressed={unisci} onClick={() => setUnisci(!unisci)}>
-                  {unisci ? 'Fine unione' : 'Unisci altri tavoli'}
-                </button>
-              )}
-              {(scelta.tavoliIds.length > 0 || scelta.salaId) && (
-                <button type="button" onClick={() => togli(scelta)}>
-                  Togli il tavolo
-                </button>
-              )}
-              <button type="button" onClick={() => onModifica(scelta)}>
-                Modifica
-              </button>
-            </div>
-          </div>
-        )}
 
         <section data-lista-da-assegnare>
           <h2 class="titolo-sezione">Senza tavolo · {senzaTavolo.length}</h2>

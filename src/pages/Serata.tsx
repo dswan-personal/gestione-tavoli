@@ -2,19 +2,18 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { getDati, type Id, type Prenotazione, type StatoPrenotazione } from '../data';
 import { ID_SALA_SOTTERRANEA } from '../data/datiIniziali';
 import { conflitti, seggioloniUsati, tavoliOccupati } from '../logic/assegnazioneTavoli';
+import { AssegnazioneTavoli } from '../ui/AssegnazioneTavoli';
 import { dataDaIndirizzo, dataLocale, spostaGiorno, turnoPerOra } from '../logic/date';
 import { assegnaESalva } from '../ui/assegnaAutomatica';
 import { minutiRitardo, oraArrotondata, oraAttuale, riepilogoSerata } from '../logic/serata';
 import { messaggioErrore } from '../ui/errori';
-import { caricaGiorno, decorazioniPiantina, nomeTavoli, NOMI_STATO, NOMI_TAG, postoPrenotazione, testoPersone, titoloData, type DatiGiorno } from '../ui/giorno';
+import { caricaGiorno, decorazioniPiantina, NOMI_STATO, NOMI_TAG, postoPrenotazione, testoPersone, titoloData, type DatiGiorno } from '../ui/giorno';
 import { ModuloPrenotazione } from '../ui/ModuloPrenotazione';
 import { SaleSerata } from '../ui/SaleSerata';
-import { AvvisoSedie, ContatoreSedie } from '../ui/SedieFuori';
+import { AvvisoSedie } from '../ui/SedieFuori';
 import { Icona } from '../ui/Icone';
 import { IconeTag } from '../ui/IconeTag';
 import { salaDispostaPerSerata } from '../logic/disposizione';
-import { ContenitorePiantina, Legenda, Piantina, type StatoTavolo } from '../ui/Piantina';
-import { SchedeSale } from '../ui/SchedeSale';
 
 type Modulo = { iniziale?: Prenotazione; predefiniti?: { ora?: string; stato?: StatoPrenotazione; tavoliIds?: Id[] } };
 
@@ -24,11 +23,9 @@ export function Serata() {
   const [dati, setDati] = useState<DatiGiorno | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
   const [turnoScelto, setTurnoScelto] = useState<1 | 2 | null>(null);
-  const [salaId, setSalaId] = useState<Id | null>(null);
-  const [tavoloScelto, setTavoloScelto] = useState<Id | null>(null);
   const [modulo, setModulo] = useState<Modulo | null>(null);
   const [adesso, setAdesso] = useState(oraAttuale);
-  /** Scheda aperta nella lista (una alla volta): il suo tavolo si evidenzia sulla piantina. */
+  /** Prenotazione già scelta quando si apre la piantina (dal tavolo di una scheda). */
   const [apertaId, setApertaId] = useState<Id | null>(null);
   /** "Modifica sale": piantina a tutto schermo per disporre le sale solo per questa serata. */
   const [saleAperte, setSaleAperte] = useState(false);
@@ -50,7 +47,6 @@ export function Serata() {
 
   useEffect(() => {
     void carica(data);
-    setTavoloScelto(null);
     setTurnoScelto(null);
     setMessaggio(null);
   }, [data]);
@@ -114,7 +110,6 @@ export function Serata() {
   const turno: 1 | 2 = turnoScelto ?? (serata.doppioTurno && oggi ? turnoPerOra(adesso, serata) : 1);
 
   const sale = dati.sale.filter((s) => s.id !== ID_SALA_SOTTERRANEA || serata.salaSottoAperta);
-  const sala = sale.find((s) => s.id === salaId) ?? sale[0];
   const idsSale = new Set(sale.map((s) => s.id));
   const tavoliAperti = dati.tavoli.filter((t) => idsSale.has(t.salaId));
   const r = riepilogoSerata(dati.prenotazioni, turno, tavoliAperti, dati.unioni);
@@ -128,43 +123,14 @@ export function Serata() {
   const andatiVia = delTurno.filter((p) => p.stato === 'andato_via');
   const altre = delTurno.filter((p) => p.stato === 'non_presentato');
 
-  const tavoliSala = sala ? dati.tavoli.filter((t) => t.salaId === sala.id) : [];
-  // Un tavolo libero toccato si evidenzia col suo doppio, se anche l'altra metà è libera.
-  const aperta = apertaId ? dati.prenotazioni.find((p) => p.id === apertaId) : undefined;
-  const scelti = new Set(
-    tavoloScelto
-      ? occupati.has(tavoloScelto)
-        ? [tavoloScelto]
-        : tavoliPer(tavoloScelto)
-      : (aperta?.tavoliIds ?? []),
-  );
-  const stati = new Map<Id, StatoTavolo>();
-  const note = new Map<Id, string>();
-  for (const t of tavoliSala) {
-    const p = occupati.get(t.id);
-    if (!t.attivo) stati.set(t.id, 'inattivo');
-    else if (scelti.has(t.id)) stati.set(t.id, 'selezionato');
-    else if (p) stati.set(t.id, p.stato === 'arrivato' ? 'arrivato' : oggi && minutiRitardo(p, adesso) > 0 ? 'ritardo' : 'prenotato');
-    if (p) note.set(t.id, p.nome.slice(0, 10));
-  }
-
-  const prenotazioneScelta = tavoloScelto ? occupati.get(tavoloScelto) : undefined;
-  const tavoloLibero = tavoloScelto && !prenotazioneScelta ? dati.tavoli.find((t) => t.id === tavoloScelto) : undefined;
-
-  /** Tavoli da proporre per un tavolo libero toccato: il doppio intero se entrambe le metà sono libere. */
-  function tavoliPer(id: Id): Id[] {
-    const doppio = dati!.unioni.find((u) => u.tipo === 'standard' && u.tavoliIds.includes(id));
-    return doppio && doppio.tavoliIds.every((x) => !occupati.has(x)) ? doppio.tavoliIds : [id];
-  }
-
   const oraNuova = oggi ? oraArrotondata() : turno === 2 ? serata.inizioTurno2 : serata.inizioTurno1;
 
-  /** Apre la piantina a tutto schermo; con una prenotazione, sulla sala del suo tavolo e con il tavolo evidenziato. */
+  /**
+   * Apre la piantina a tutto schermo; con una prenotazione, già scelta: sulla sala del suo tavolo, oppure
+   * con i tavoli liberi adatti evidenziati se non ce l'ha ancora.
+   */
   function apriPiantina(p?: Prenotazione) {
-    setTavoloScelto(null);
     setApertaId(p?.id ?? null);
-    const salaTavolo = p ? dati!.tavoli.find((t) => t.id === p.tavoliIds[0])?.salaId : undefined;
-    if (salaTavolo) setSalaId(salaTavolo);
     setPiantinaAperta(true);
   }
 
@@ -174,33 +140,11 @@ export function Serata() {
       p={p}
       posto={postoPrenotazione(p, dati)}
       ritardo={oggi ? minutiRitardo(p, adesso) : 0}
-      onTavolo={p.tavoliIds.length > 0 ? () => apriPiantina(p) : undefined}
+      onTavolo={p.stato === 'in_attesa' || p.stato === 'arrivato' ? () => apriPiantina(p) : undefined}
       onStato={(s) => void cambiaStato(p, s)}
       onModifica={() => setModulo({ iniziale: p })}
     />
   );
-
-  const piantina = sala && tavoliSala.length > 0 && (
-    <ContenitorePiantina>
-      <Piantina
-        sala={sala}
-        tavoli={tavoliSala}
-        unioni={dati.unioni}
-        stati={stati}
-        note={note}
-        gruppi={decorazioni.gruppi}
-        seggioloni={decorazioni.seggioloni}
-        numeri={decorazioni.numeri}
-        apparecchiatura={decorazioni.apparecchiatura}
-        onTocca={(id) => {
-          setApertaId(null);
-          setTavoloScelto(id === tavoloScelto ? null : id);
-        }}
-        etichetta={`Sala: ${sala.nome}`}
-      />
-    </ContenitorePiantina>
-  );
-  const dettaglio = aperta && !tavoloScelto ? aperta : prenotazioneScelta;
 
   return (
     <section class="pagina-serata">
@@ -319,52 +263,43 @@ export function Serata() {
           <header class="sale-serata__testa">
             <div>
               <h1 id="titolo-piantina-serata">Piantina</h1>
-              <span class="sottotitolo">{titoloData(data)}{serata.doppioTurno ? ` · ${turno}° turno` : ''}</span>
+              <span class="sottotitolo">{titoloData(data)}</span>
             </div>
             <button type="button" class="primario" onClick={() => setPiantinaAperta(false)}>
               Fine
             </button>
           </header>
-          <div class="piantina-serata__corpo">
-            <div class="colonna-piantina-serata">
-              {sala && (
-                <SchedeSale
-                  sale={sale}
-                  attiva={sala.id}
-                  note={new Map(sale.filter((x) => salaDispostaPerSerata(serata, x.id)).map((x) => [x.id, 'solo stasera']))}
-                  onCambia={(id) => {
-                    setSalaId(id);
-                    setTavoloScelto(null);
-                  }}
-                />
-              )}
-              {sala && tavoliSala.length === 0 && <p class="segnaposto">La piantina di questa sala non è ancora disegnata.</p>}
-              {piantina}
-              <Legenda stati={['libero', 'prenotato', 'arrivato', 'ritardo', 'selezionato']} />
-            </div>
-            <aside class="piantina-serata__dettaglio" aria-live="polite">
-              <ContatoreSedie apparecchiatura={decorazioni.apparecchiatura} />
-              {dettaglio && <ul class="lista-schede">{scheda(dettaglio)}</ul>}
-              {tavoloLibero && (
+          <div class="sale-serata__corpo">
+            <AssegnazioneTavoli
+              key={`${data}:${apertaId ?? ''}`}
+              dati={dati}
+              sale={sale}
+              noteSale={new Map(sale.filter((x) => salaDispostaPerSerata(serata, x.id)).map((x) => [x.id, 'solo stasera']))}
+              turnoIniziale={turno}
+              sceltaIniziale={apertaId ?? undefined}
+              ritardo={oggi ? (p) => minutiRitardo(p, adesso) : undefined}
+              onCambiato={() => carica(data)}
+              onModifica={(p) => setModulo({ iniziale: p })}
+              azioniScelta={(p) => <AzioniStato p={p} onStato={(st) => void cambiaStato(p, st)} />}
+              tavoloLibero={(ids, nome) => (
                 <div class="scheda">
-                  <h2>Tavolo {nomeTavoli(tavoliPer(tavoloLibero.id), dati, turno)} libero</h2>
+                  <h2>Tavolo {nome} libero</h2>
                   <div class="azioni">
                     <button
                       type="button"
                       class="primario"
-                      onClick={() => setModulo({ predefiniti: { ora: oraArrotondata(), stato: 'arrivato', tavoliIds: tavoliPer(tavoloLibero.id) } })}
+                      onClick={() => setModulo({ predefiniti: { ora: oraArrotondata(), stato: 'arrivato', tavoliIds: ids } })}
                       disabled={!oggi}
                     >
                       Clienti senza prenotazione
                     </button>
-                    <button type="button" onClick={() => setModulo({ predefiniti: { ora: oraNuova, tavoliIds: tavoliPer(tavoloLibero.id) } })}>
+                    <button type="button" onClick={() => setModulo({ predefiniti: { ora: oraNuova, tavoliIds: ids } })}>
                       Prenota questo tavolo
                     </button>
                   </div>
                 </div>
               )}
-              {!dettaglio && !tavoloLibero && <p class="sottotitolo">Tocca un tavolo per vedere chi c'è o per dare un tavolo libero.</p>}
-            </aside>
+            />
           </div>
         </div>
       )}
@@ -387,7 +322,6 @@ export function Serata() {
           onChiudi={() => setModulo(null)}
           onSalvato={() => {
             setModulo(null);
-            setTavoloScelto(null);
             void carica(data);
           }}
         />
@@ -442,7 +376,7 @@ function SchedaPrenotazione({ p, posto, ritardo, onTavolo, onStato, onModifica }
           )}
         </span>
         {onTavolo ? (
-          <button type="button" class={`${classeTavolo} scheda-prenotazione__tavolo`} aria-label={`Tavolo ${tavolo}: vedi sulla piantina`} onClick={onTavolo}>
+          <button type="button" class={`${classeTavolo} scheda-prenotazione__tavolo`} aria-label={posto ? `Tavolo ${posto}: vedi sulla piantina` : `Scegli il tavolo per ${p.nome} sulla piantina`} onClick={onTavolo}>
             {tavolo}
           </button>
         ) : (
@@ -477,7 +411,19 @@ function oraDi(iso: string): string {
 
 function AzioniScheda({ p, onStato, onModifica }: Pick<PropsScheda, 'p' | 'onStato' | 'onModifica'>) {
   return (
-      <div class="azioni azioni--piccole">
+    <div class="azioni azioni--piccole">
+      <AzioniStato p={p} onStato={onStato} />
+      <button type="button" onClick={onModifica}>
+        Modifica
+      </button>
+    </div>
+  );
+}
+
+/** Pulsanti per cambiare lo stato (Arrivati, Andati via, Annulla...): nella scheda e nella piantina. */
+function AzioniStato({ p, onStato }: Pick<PropsScheda, 'p' | 'onStato'>) {
+  return (
+      <>
         {p.stato === 'in_attesa' && (
           <>
             <button type="button" class="primario" onClick={() => onStato('arrivato')}>
@@ -515,9 +461,6 @@ function AzioniScheda({ p, onStato, onModifica }: Pick<PropsScheda, 'p' | 'onSta
             </button>
           </>
         )}
-        <button type="button" onClick={onModifica}>
-          Modifica
-        </button>
-      </div>
+      </>
   );
 }

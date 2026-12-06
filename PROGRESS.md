@@ -556,3 +556,25 @@ Decisioni dell'utente:
 - Installazione: Android/Chrome menu ⋮ → Installa app; iPad/Safari Condividi → Aggiungi alla schermata Home
   (necessario su iPad perché Safari non cancelli i dati dopo 7 giorni senza uso).
 - Anteprima locale della versione pubblicata: configurazione "anteprima" (`npm run preview`, porta 4173).
+
+## Migliorie dopo la prova sul tablet (2026-12-06, richieste del titolare)
+
+- **Lista delle prenotazioni che scorre col dito** (piantina di assegnazione: Prenotazioni › Tavoli, Modifica sale ›
+  Assegna, piantina della Serata): la riga ha `touch-action: pan-y`, quindi il dito scorre la lista. Si trascina solo
+  dalla maniglia a sei puntini a sinistra della riga (col mouse da tutta la riga, come prima). Il tocco sulla riga
+  la sceglie.
+- **Tavoli adatti in evidenza:** scelta una prenotazione, i tavoli liberi adatti sono "Proposti" sulla piantina e
+  compaiono come pulsanti ("Tavoli liberi adatti" / "Sposta su un tavolo libero", fino a 6) nella scheda in cima al
+  pannello: un tocco e il tavolo è dato. Stesse regole di "Assegna tavoli" (`tavoliAdatti` in
+  `ui/assegnaAutomatica.ts`, pulsanti in `ui/TavoliAdatti.tsx`).
+- **Tavolo facoltativo nel modulo:** creando (o modificando senza tavolo) una prenotazione si può toccare uno dei
+  tavoli liberi adatti, oppure lasciarla senza tavolo. Cambia la decisione del 2026-12-03 ("il modulo non sceglie
+  più il tavolo"): ora la scelta è dell'utente.
+- **Piantina della Serata = piantina di assegnazione:** il pulsante "Piantina" della Serata apre la stessa vista
+  di assegnazione (lista "Senza tavolo", trascinare un tavolo assegnato su un altro per spostarlo o scambiarlo,
+  "Assegna tavoli"), con in più: tavoli in ritardo, "Arrivati"/"Non presentati" nella scheda scelta, e su un tavolo
+  libero "Clienti senza prenotazione" / "Prenota questo tavolo". Nelle schede della Serata anche "Da assegnare" si
+  tocca: apre la piantina con quella prenotazione già scelta e i tavoli adatti evidenziati.
+- Verificato nel browser a 1180×820 e 820×1180 con 14 prenotazioni di prova (poi cancellate): scelta dai pulsanti,
+  spostamento trascinando dalla piantina della Serata, tavolo libero, modulo con il tavolo, tre sale.
+- Da provare sul tablet vero: scorrimento della lista e trascinamento dalla maniglia.
