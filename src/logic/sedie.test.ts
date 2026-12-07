@@ -163,6 +163,14 @@ describe('sedie della serata', () => {
     expect(tipiPerGruppo(4, c(2, 2, 0), c(2, 3, 2))).toEqual(['verde', 'nera']);
     // Tre tipi solo se proprio serve.
     expect(tipiPerGruppo(6, c(2, 2, 0), c(2, 2, 2))).toHaveLength(3);
+    // Le sedie già ai tavoli si tengono: 1 + 2 per 5 (2 verdi e 1 senza braccioli, più 2 posti sul divanetto).
+    const coppia = pren(['t-1', 't-2'], 5);
+    const b = apparecchia(richiesta([coppia], [{ ids: coppia.tavoliIds, prenotazioneId: coppia.id }]));
+    expect(b.sedieGruppi.map((q) => q.tipo).sort()).toEqual(['verde', 'verde', 'verde-senza']);
+    // Meno persone delle sedie al tavolo: si tengono quelle di un tipo solo, se bastano.
+    const pochi = pren(['t-1', 't-2'], 4);
+    const e = apparecchia(richiesta([pochi], [{ ids: pochi.tavoliIds, prenotazioneId: pochi.id }]));
+    expect(e.sedieGruppi.map((q) => q.tipo)).toEqual(['verde', 'verde']);
     // Nel disegno: 10 + 9 + 8 per 8 (tutte nere al tavolo) restano tutte nere se fuori ce n'è una.
     const greco = pren(['t-10', 't-9', 't-8'], 8);
     const a = apparecchia(richiesta([greco], [{ ids: greco.tavoliIds, prenotazioneId: greco.id }]));

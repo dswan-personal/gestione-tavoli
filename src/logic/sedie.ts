@@ -85,9 +85,8 @@ const sediaSopra = (x: number, y: number, r: Rettangolo) =>
   x + RAGGIO_SEDIA > r.x && x - RAGGIO_SEDIA < r.x + r.larghezza && y + RAGGIO_SEDIA > r.y && y - RAGGIO_SEDIA < r.y + r.altezza;
 
 /**
- * Tipi di sedia per un tavolo unito: meno tipi possibile (2026-12-07). Prima si prova un tipo solo, poi due, poi
- * tre (raro). Tra le scelte che bastano vince quella che usa più sedie già al tavolo (si parte dallo schema
- * iniziale, si sposta meno). `disponibili` = al tavolo più quelle fuori.
+ * Tipi di sedia con meno tipi possibile (2026-12-07): prima si prova un tipo solo, poi due, poi tre (raro). Tra
+ * le scelte che bastano vince quella che usa più tipi già al tavolo (`alTavolo`); `disponibili` = dove si prendono.
  */
 export function tipiPerGruppo(servono: number, alTavolo: ConteggioSedie, disponibili: ConteggioSedie): TipoSedia[] {
   const combinazioni: TipoSedia[][] = [];
@@ -289,11 +288,22 @@ export function apparecchia(r: RichiestaApparecchiatura): Apparecchiatura {
     }
     const servono = Math.max(0, p.persone - membri.reduce((n, t) => n + postiDivanetto(t), 0));
     const seggioloni = p.seggioloni ?? 0;
-    // Meno tipi di sedia possibile: si scelgono i tipi, poi si usano prima quelli già al tavolo.
-    const disponibili = vuoto();
-    for (const k of TIPI_SEDIA) disponibili[k] = fisse[k] + Math.max(0, fuori[zona][k]);
-    const scelti = tipiPerGruppo(servono, fisse, disponibili);
-    const ordine = [...scelti, ...TIPI_SEDIA.filter((k) => !scelti.includes(k))];
+    // Si tengono le sedie che sono già ai tavoli (2026-12-07): se bastano, si scelgono tra quelle con meno tipi
+    // possibile; se non bastano si usano tutte e quelle che mancano si prendono fuori, con meno tipi nuovi possibile
+    // (prima i tipi già al tavolo).
+    const alTavolo = TIPI_SEDIA.reduce((n, k) => n + fisse[k], 0);
+    let scelti: TipoSedia[];
+    let daFuori: TipoSedia[];
+    if (servono <= alTavolo) {
+      scelti = tipiPerGruppo(servono, fisse, fisse);
+      daFuori = scelti;
+    } else {
+      scelti = perPreferenza(fisse).filter((k) => fisse[k] > 0);
+      const liberi = vuoto();
+      for (const k of TIPI_SEDIA) liberi[k] = Math.max(0, fuori[zona][k]);
+      daFuori = tipiPerGruppo(servono - alTavolo, fisse, liberi);
+    }
+    const ordine = [...daFuori, ...TIPI_SEDIA.filter((k) => !daFuori.includes(k))];
     const tipi: TipoSedia[] = [];
     const usate = vuoto();
     for (const k of scelti) {

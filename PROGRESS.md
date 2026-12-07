@@ -632,5 +632,6 @@ Decisioni dell'utente:
 - **Meno tipi di sedia possibile** (`tipiPerGruppo`): prima un tipo solo, poi due, tre solo se proprio serve;
   tra le scelte che bastano quella che usa più sedie già al tavolo. Es. 10 + 9 + 8 per 8: 7 nere e 1 verde senza
   braccioli (nere libere fuori non ce ne sono).
-- Da confermare col titolare: 1 + 2 per 5 ora prende 3 verdi senza braccioli (un tipo solo) e lascia fuori le 2
-  verdi con braccioli del tavolo, invece di tenere le sedie che c'erano (2 tipi).
+- Deciso dal titolare: **si tengono le sedie già ai tavoli.** Se bastano (meno persone), si tengono quelle con
+  meno tipi; se non bastano si usano tutte e le mancanti si prendono fuori con meno tipi nuovi possibile (prima
+  i tipi già al tavolo). Es. 1 + 2 per 5: le 2 verdi e la verde senza braccioli che ci sono.
