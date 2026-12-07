@@ -383,6 +383,36 @@ export function Piantina(p: Props) {
     setTrascina(t);
   };
 
+  // Col dito il browser, se il gesto sembra uno scorrimento, si prende il tocco e annulla il trascinamento
+  // (pointercancel): il tavolo tornerebbe al suo posto. `touch-action` sui tavoli (SVG) non basta su tutti i
+  // tablet, quindi si blocca lo scorrimento a mano finché il dito che ha preso un tavolo resta giù.
+  const ditoSuTavolo = useRef(false);
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const blocca = (e: TouchEvent) => {
+      if (ditoSuTavolo.current && e.cancelable) e.preventDefault();
+    };
+    const rilascia = (e: TouchEvent) => {
+      if (e.touches.length === 0) ditoSuTavolo.current = false;
+    };
+    svg.addEventListener('touchmove', blocca, { passive: false });
+    svg.addEventListener('touchend', rilascia);
+    svg.addEventListener('touchcancel', rilascia);
+    return () => {
+      svg.removeEventListener('touchmove', blocca);
+      svg.removeEventListener('touchend', rilascia);
+      svg.removeEventListener('touchcancel', rilascia);
+    };
+  }, []);
+
+  function premi(e: PointerEvent, t: Tavolo) {
+    // Il dito su un tavolo che si può trascinare non deve scorrere la pagina.
+    if (e.pointerType !== 'mouse' && (p.modifica || p.trascinabili?.has(t.id))) ditoSuTavolo.current = true;
+    if (p.modifica) inizia(e, t);
+    else p.onPremi?.(t.id, e);
+  }
+
   function inizia(e: PointerEvent, t: Tavolo) {
     if (!p.modifica || !svgRef.current || e.button > 0) return;
     e.preventDefault();
@@ -594,7 +624,7 @@ export function Piantina(p: Props) {
                 return `translate(${q.x}px, ${q.y}px)${k !== 1 ? ` scale(${k})` : ''}`;
               })(),
             }}
-            onPointerDown={(e) => (p.modifica ? inizia(e, t0) : p.onPremi?.(t.id, e))}
+            onPointerDown={(e) => premi(e, t0)}
             onClick={() => tocca(t.id)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {

@@ -592,3 +592,16 @@ Decisioni dell'utente:
   scheda con i tavoli adatti.
 - Verificato a 375×812 su tutte le pagine (nessuna più larga dello schermo), modulo e piantina della Serata; a
   820×1180 nessuna pagina sfora. Regole riassunte in DESIGN_SYSTEM.md, sezione "Telefono".
+
+## Tavoli "ancorati" sul tablet (2026-12-07, segnalato dal titolare)
+
+- Sintomo: in Modifica sale › Disponi i tavoli, col dito il tavolo si muoveva di poco e tornava al suo posto.
+- Causa: il browser del tablet prendeva il gesto per uno scorrimento della pagina e annullava il trascinamento
+  (`pointercancel` → il tavolo torna indietro). `touch-action: none` sui tavoli non basta: sono elementi SVG e
+  alcuni browser (Safari soprattutto) non lo rispettano lì.
+- Correzione in `ui/Piantina.tsx`: se il dito si appoggia su un tavolo trascinabile (editor, o tavolo assegnato
+  nella piantina di assegnazione), un ascoltatore `touchmove` non passivo blocca lo scorrimento finché il dito resta
+  giù. Partendo fuori dai tavoli la pagina e la piantina ingrandita scorrono come prima. Vale per pagina Tavoli,
+  Modifica sale e trascinamento delle prenotazioni da un tavolo all'altro.
+- Verificato nel browser: col tocco simulato lo scorrimento si blocca solo partendo da un tavolo; col mouse il
+  tavolo si sposta e resta. Da riprovare sul tablet vero dopo il push.
