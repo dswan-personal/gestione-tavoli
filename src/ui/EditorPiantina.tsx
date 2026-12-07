@@ -10,7 +10,7 @@ import { ErroreValidazione, nuovoId } from '../data/repository';
 import type { Prenotazione } from '../data/tipi';
 import { nomeCombinazione, occupaTavoli, postiCombinazione } from '../logic/assegnazioneTavoli';
 import { copiaPerSerata } from '../logic/disposizione';
-import { accostaGruppi, accostaTavoli } from '../logic/piantina';
+import { accostaGruppi, accostaTavoli, ingombro, ruotaBlocco, siSovrappongono, tavoliDaSpostareInsieme } from '../logic/piantina';
 import { numeriDelleFile } from '../logic/numerazione';
 import { erroriTavolo, erroriUnione } from '../logic/validazione';
 import { ContenitorePiantina, Legenda, Piantina, type GruppoTavoli, type Spostamento, type StatoTavolo } from './Piantina';
@@ -149,14 +149,24 @@ interface Props {
   gruppi?: ReadonlyArray<GruppoTavoli>;
   /** Sopra la piantina, es. la scelta del turno. */
   sopra?: ComponentChildren;
+  /** Tavoli selezionati, se li tiene chi usa l'editor (es. "Fine" di Modifica sale chiude prima la selezione). */
+  selezionati?: Id[];
+  onSelezionati?: (ids: Id[]) => void;
 }
 
 function numero(v: string): number {
   return v.trim() === '' ? Number.NaN : Number(v);
 }
 
-export function EditorPiantina({ sala, sale, tavoli, unioni, operazioni, esegui, errore, perSempre, extra, gruppi, sopra }: Props) {
-  const [selezionati, setSelezionati] = useState<Id[]>([]);
+export function EditorPiantina(props: Props) {
+  const { sala, sale, tavoli, unioni, operazioni, esegui, errore, perSempre, extra, gruppi, sopra } = props;
+  const [selezionatiInterni, setSelezionatiInterni] = useState<Id[]>([]);
+  const selezionati = props.selezionati ?? selezionatiInterni;
+  const setSelezionati = (agg: Id[] | ((s: Id[]) => Id[])) => {
+    const nuovi = typeof agg === 'function' ? agg(selezionati) : agg;
+    if (props.onSelezionati) props.onSelezionati(nuovi);
+    else setSelezionatiInterni(nuovi);
+  };
   const [avviso, setAvviso] = useState<string | null>(null);
   const tavoliSala = tavoli.filter((t) => t.salaId === sala.id);
   const idsSala = new Set(tavoliSala.map((t) => t.id));
@@ -165,11 +175,36 @@ export function EditorPiantina({ sala, sale, tavoli, unioni, operazioni, esegui,
   // Tavoli uniti per una prenotazione: attaccati come li vede la serata. Si salvano dove si vedono appena si
   // sposta il gruppo, così le due piantine restano uguali.
   const gruppiSala = (gruppi ?? []).filter((g) => g.ids.every((id) => idsSala.has(id)));
-  const { posizioni: attaccate } = accostaGruppi(tavoliSala, gruppiSala);
+  const { posizioni: attaccate, attaccati } = accostaGruppi(tavoliSala, gruppiSala);
   const tavoliVisti = tavoliSala.map((t) => {
     const a = attaccate.get(t.id);
     return a ? { ...t, ...a } : t;
   });
+
+  /** Tavoli che si muovono (e girano) insieme a `id`: doppi, unioni attaccate e tavoli uniti per una prenotazione. */
+  function bloccoDi(id: Id): Id[] {
+    const ids = tavoliDaSpostareInsieme(id, tavoliVisti, unioniSala);
+    gruppiSala.forEach((g, i) => {
+      if (attaccati.has(i) && g.ids.some((x) => ids.includes(x))) for (const x of g.ids) if (!ids.includes(x)) ids.push(x);
+    });
+    return ids;
+  }
+
+  /** Gira di 90° il tavolo e, se è unito ad altri, tutto il blocco: restano attaccati. */
+  async function ruota(id: Id) {
+    setAvviso(null);
+    const ids = bloccoDi(id);
+    const blocco = tavoliVisti.filter((t) => ids.includes(t.id));
+    const nuovi = ruotaBlocco(blocco, sala);
+    const girati = blocco.map((t) => ({ ...t, ...nuovi.find((n) => n.id === t.id)! }));
+    const sotto = tavoliVisti.find((t) => !ids.includes(t.id) && girati.some((g) => siSovrappongono(ingombro(g), ingombro(t))));
+    if (sotto) {
+      setAvviso(`Girati, i tavoli finirebbero sopra il ${sotto.nome}: prima spostali in uno spazio più largo.`);
+      return;
+    }
+    const daSalvare = nuovi.map((n) => ({ ...tavoliSala.find((t) => t.id === n.id)!, x: n.x, y: n.y, rotazione: n.rotazione }));
+    await esegui(() => operazioni.salvaTavoli(daSalvare));
+  }
 
   const stati = new Map<Id, StatoTavolo>();
   for (const t of tavoliSala) stati.set(t.id, !t.attivo ? 'inattivo' : sel.includes(t.id) ? 'selezionato' : 'libero');
@@ -276,6 +311,8 @@ export function EditorPiantina({ sala, sale, tavoli, unioni, operazioni, esegui,
               operazioni={operazioni}
               esegui={esegui}
               perSempre={perSempre}
+              insieme={bloccoDi(unoSolo.id).length}
+              onRuota={() => void ruota(unoSolo.id)}
               onEliminato={() => setSelezionati([])}
             />
             {unioniDelTavolo.map((u) => (
@@ -306,6 +343,8 @@ function ModificaTavolo({
   operazioni,
   esegui,
   perSempre,
+  insieme,
+  onRuota,
   onEliminato,
 }: {
   tavolo: Tavolo;
@@ -313,6 +352,9 @@ function ModificaTavolo({
   operazioni: OperazioniPiantina;
   esegui: Esegui;
   perSempre: boolean;
+  /** Quanti tavoli girano insieme a questo (lui compreso). */
+  insieme: number;
+  onRuota: () => void;
   onEliminato: () => void;
 }) {
   const frequenti = unioni.filter((u) => u.tipo === 'frequente').map((u) => u.nome);
@@ -354,8 +396,8 @@ function ModificaTavolo({
         <button type="submit" class="primario">
           Salva
         </button>
-        <button type="button" onClick={() => void salva({ rotazione: ((tavolo.rotazione + 90) % 360) as Tavolo['rotazione'] })}>
-          Ruota
+        <button type="button" onClick={onRuota}>
+          {insieme > 1 ? `Ruota i ${insieme} tavoli uniti` : 'Ruota'}
         </button>
         <button type="button" onClick={() => void salva({ attivo: !tavolo.attivo })}>
           {tavolo.attivo ? 'Disattiva' : 'Riattiva'}

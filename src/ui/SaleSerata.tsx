@@ -27,6 +27,12 @@ export function SaleSerata({ dati, onCambiato, onModifica, onChiudi }: Props) {
   const [modo, setModo] = useState<Modo>('disponi');
   /** Turno di cui "Disponi i tavoli" mostra i tavoli uniti per le prenotazioni. */
   const [turnoDisponi, setTurnoDisponi] = useState<1 | 2>(1);
+  /** Tavoli selezionati in "Disponi i tavoli": "Fine" (ed Esc) prima chiudono la selezione, poi la piantina. */
+  const [selezionati, setSelezionati] = useState<Id[]>([]);
+  const fine = () => {
+    if (modo === 'disponi' && selezionati.length > 0) setSelezionati([]);
+    else onChiudi();
+  };
   const [salaId, setSalaId] = useState<Id>(dati.sale[0]?.id ?? '');
   const [errore, setErrore] = useState<string | null>(null);
   const [avviso, setAvviso] = useState<string | null>(null);
@@ -34,11 +40,11 @@ export function SaleSerata({ dati, onCambiato, onModifica, onChiudi }: Props) {
   // Esc chiude, come un dialogo.
   useEffect(() => {
     const tasto = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !document.querySelector('dialog[open]')) onChiudi();
+      if (e.key === 'Escape' && !document.querySelector('dialog[open]')) fine();
     };
     window.addEventListener('keydown', tasto);
     return () => window.removeEventListener('keydown', tasto);
-  }, [onChiudi]);
+  });
 
   async function esegui(azione: () => Promise<void>): Promise<boolean> {
     setErrore(null);
@@ -128,7 +134,7 @@ export function SaleSerata({ dati, onCambiato, onModifica, onChiudi }: Props) {
             Assegna le prenotazioni
           </button>
         </div>
-        <button type="button" class="primario" onClick={onChiudi}>
+        <button type="button" class="primario" onClick={fine}>
           Fine
         </button>
       </header>
@@ -142,6 +148,7 @@ export function SaleSerata({ dati, onCambiato, onModifica, onChiudi }: Props) {
               note={note}
               onCambia={(id) => {
                 setSalaId(id);
+                setSelezionati([]);
                 setErrore(null);
                 setAvviso(null);
               }}
@@ -158,6 +165,8 @@ export function SaleSerata({ dati, onCambiato, onModifica, onChiudi }: Props) {
               perSempre={false}
               gruppi={gruppiTurno}
               sopra={sceltaTurno}
+              selezionati={selezionati}
+              onSelezionati={setSelezionati}
               extra={
                 <>
                   {sedieFuori}

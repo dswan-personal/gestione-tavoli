@@ -725,3 +725,14 @@ Decisioni dell'utente:
   spostato insieme e uguale in "Assegna"; al 2° turno non si può dare a un altro; proposte del modulo senza i tavoli
   presi al 2° turno; 9 + 8 e saletta 18 + 19 disegnati come prima. 230 test.
 
+## Ruotare i tavoli uniti e "Fine" (2026-12-07, dal titolare)
+
+- **"Ruota" gira tutto il blocco** dei tavoli uniti (doppi, unioni attaccate, tavoli uniti per una prenotazione):
+  `ruotaBlocco` in `logic/piantina.ts` gira di 90° in senso orario attorno al centro del blocco, i tavoli restano
+  attaccati, il blocco resta nella sala; un tavolo solo gira sul posto come prima. Il pulsante dice
+  "Ruota i N tavoli uniti". Se girati finirebbero sopra un altro tavolo, l'editor lo dice e non gira.
+- **"Fine" (ed Esc) in Modifica sale chiudono prima la selezione del tavolo**, poi la piantina: la selezione
+  dell'editor ora la tiene `SaleSerata` (`selezionati` / `onSelezionati` di `EditorPiantina`).
+- Verificato nel browser: 45 + 46 uniti per una prenotazione e il doppio 7 + 7b girano insieme e restano
+  attaccati; "Fine" una volta toglie la selezione, la seconda chiude. 234 test.
+

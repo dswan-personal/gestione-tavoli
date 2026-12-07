@@ -234,3 +234,37 @@ export function accostaGruppi(
   });
   return { posizioni, attaccati };
 }
+
+/**
+ * Ruota di 90° in senso orario un blocco di tavoli attaccati (uniti), come un pezzo solo: ogni tavolo gira e
+ * cambia posto attorno al centro del blocco, così restano attaccati come prima. Il blocco resta dentro la sala.
+ * Con un tavolo solo è la rotazione di sempre, sul posto.
+ */
+export function ruotaBlocco(
+  tavoli: Tavolo[],
+  sala: { larghezza: Unita; altezza: Unita },
+): { id: Id; x: number; y: number; rotazione: Tavolo['rotazione'] }[] {
+  if (tavoli.length === 0) return [];
+  if (tavoli.length === 1) {
+    const t = tavoli[0]!;
+    return [{ id: t.id, x: t.x, y: t.y, rotazione: ((t.rotazione + 90) % 360) as Tavolo['rotazione'] }];
+  }
+  const rett = tavoli.map((t) => ({ t, r: ingombro(t) }));
+  const b = contorno(rett.map((v) => v.r));
+  // Il blocco girato (larghezza e altezza scambiate) con lo stesso centro, agganciato alla griglia e dentro la sala.
+  const limita = (v: number, max: number) => Math.min(Math.max(v, 0), Math.max(max, 0));
+  const nx = limita(aggancia(b.x + b.larghezza / 2 - b.altezza / 2), sala.larghezza - b.altezza);
+  const ny = limita(aggancia(b.y + b.altezza / 2 - b.larghezza / 2), sala.altezza - b.larghezza);
+  return rett.map(({ t, r }) => {
+    // Senso orario: un punto (px, py) del blocco va in (altezza - py, px).
+    const rx = nx + (b.altezza - (r.y - b.y + r.altezza));
+    const ry = ny + (r.x - b.x);
+    // Il nuovo ingombro ha larghezza r.altezza e altezza r.larghezza; si torna alle coordinate del tavolo.
+    return {
+      id: t.id,
+      x: Math.round(rx + r.altezza / 2 - t.larghezza / 2),
+      y: Math.round(ry + r.larghezza / 2 - t.altezza / 2),
+      rotazione: ((t.rotazione + 90) % 360) as Tavolo['rotazione'],
+    };
+  });
+}

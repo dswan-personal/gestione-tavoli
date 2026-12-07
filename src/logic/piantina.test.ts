@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TAVOLI_INIZIALI, TAVOLI_TAVOLONI } from '../data/datiIniziali';
 import type { Tavolo, Unione } from '../data/tipi';
-import { accostaGruppi, accostaTavoli, accostati, ingombro, tavoliDaSpostareInsieme } from './piantina';
+import { accostaGruppi, accostaTavoli, accostati, contorno, ingombro, ruotaBlocco, siSovrappongono, tavoliDaSpostareInsieme } from './piantina';
 
 const t = (nome: string) => TAVOLI_INIZIALI.find((x) => x.nome === nome)!;
 const applica = (tavoli: Tavolo[]) => {
@@ -82,3 +82,61 @@ describe('accostare gruppi di tavoli', () => {
     expect(r.posizioni.size).toBe(0);
   });
 });
+
+describe('ruotare insieme i tavoli uniti', () => {
+  const sala = { larghezza: 1000, altezza: 1000 };
+  const tavolo = (id: string, x: number, y: number, larghezza: number, altezza: number, rotazione: Tavolo['rotazione'] = 0): Tavolo => ({
+    ...t('9'),
+    id,
+    nome: id,
+    x,
+    y,
+    larghezza,
+    altezza,
+    rotazione,
+  });
+  const ruotati = (tavoli: Tavolo[]) => {
+    const r = ruotaBlocco(tavoli, sala);
+    return tavoli.map((v) => ({ ...v, ...r.find((x) => x.id === v.id)! }));
+  };
+
+  it('un tavolo solo gira sul posto', () => {
+    const a = tavolo('a', 100, 100, 200, 90);
+    expect(ruotaBlocco([a], sala)).toEqual([{ id: 'a', x: 100, y: 100, rotazione: 90 }]);
+  });
+
+  it('due tavoli in fila diventano una colonna, sempre attaccati e con lo stesso centro', () => {
+    const a = tavolo('a', 300, 400, 200, 90);
+    const b = tavolo('b', 500, 400, 200, 90);
+    const prima = contorno([a, b].map(ingombro));
+    const dopo = ruotati([a, b]);
+    expect(dopo.map((v) => v.rotazione)).toEqual([90, 90]);
+    const r = dopo.map(ingombro);
+    expect(accostati(dopo)).toBe(true);
+    expect(siSovrappongono(r[0]!, r[1]!)).toBe(false);
+    const c = contorno(r);
+    expect(c.larghezza).toBe(prima.altezza);
+    expect(c.altezza).toBe(prima.larghezza);
+    expect(c.x + c.larghezza / 2).toBe(prima.x + prima.larghezza / 2);
+    expect(c.y + c.altezza / 2).toBe(prima.y + prima.altezza / 2);
+    // In senso orario il primo della fila (a sinistra) finisce in alto.
+    expect(r[0]!.y).toBeLessThan(r[1]!.y);
+  });
+
+  it('quattro rotazioni riportano il blocco com’era', () => {
+    let blocco = [tavolo('a', 300, 400, 200, 90), tavolo('b', 300, 490, 200, 90), tavolo('c', 500, 400, 130, 90)];
+    const inizio = blocco.map(({ id, x, y, rotazione }) => ({ id, x, y, rotazione }));
+    for (let i = 0; i < 4; i++) blocco = ruotati(blocco);
+    expect(blocco.map(({ id, x, y, rotazione }) => ({ id, x, y, rotazione }))).toEqual(inizio);
+  });
+
+  it('il blocco girato resta dentro la sala', () => {
+    const a = tavolo('a', 0, 0, 200, 90);
+    const b = tavolo('b', 200, 0, 200, 90);
+    for (const r of ruotati([a, b]).map(ingombro)) {
+      expect(r.x).toBeGreaterThanOrEqual(0);
+      expect(r.y).toBeGreaterThanOrEqual(0);
+    }
+  });
+});
+
