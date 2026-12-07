@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ID_SALA_TAVOLONI, SEDIE_DEL_LOCALE, TAVOLI_INIZIALI, TAVOLI_SALETTA, TAVOLI_TAVOLONI } from '../data/datiIniziali';
 import type { Prenotazione } from '../data/tipi';
-import { apparecchia, postiAttorno, type RichiestaApparecchiatura } from './sedie';
+import { apparecchia, latiDivanetto, latoSullaPiantina, postiAttorno, type RichiestaApparecchiatura } from './sedie';
 
 let n = 0;
 const pren = (tavoli: string[], persone: number, over: Partial<Prenotazione> = {}): Prenotazione => ({
@@ -115,6 +115,35 @@ describe('sedie della serata', () => {
     const a = apparecchia(richiesta([coppia]));
     expect(a.tavoliInGruppo.has('t-1')).toBe(false);
     expect(a.sedieGruppi).toHaveLength(0);
+  });
+
+  it('ai tavoli a muro, se le persone sono più dei posti, si aggiungono sedie ma mai sul divanetto', () => {
+    const sulMuro = (ids: string[]) => latiDivanetto(tutti.filter((t) => ids.includes(t.id)));
+    // 6 persone al 4 (4 + 4b: 2 sedie e 2 posti sul divanetto): 4 sedie, nessuna contro il muro.
+    const quattro = pren(['t-4', 't-4b'], 6);
+    const a = apparecchia(richiesta([quattro]));
+    const sedie4 = a.sedieGruppi.filter((s) => quattro.tavoliIds.includes(s.tavoloId));
+    expect(sedie4).toHaveLength(4);
+    expect(sedie4.some((s) => sulMuro(quattro.tavoliIds).has(s.lato))).toBe(false);
+    // 6 persone al 5 (5 + 5b: 3 sedie e 2 posti sul divanetto): 4 sedie.
+    const cinque = pren(['t-5', 't-5b'], 6);
+    expect(apparecchia(richiesta([cinque])).sedieGruppi).toHaveLength(4);
+    // 3 persone al 4 da solo (1 sedia e 1 posto sul divanetto): 2 sedie.
+    expect(apparecchia(richiesta([pren(['t-4'], 3)])).sedieGruppi).toHaveLength(2);
+    // Tavoli a muro uniti (14 + 15) per 6: 4 sedie, nessuna contro il muro.
+    const uniti = pren(['t-14', 't-15'], 6);
+    const b = apparecchia(richiesta([uniti], [{ ids: uniti.tavoliIds, prenotazioneId: uniti.id }]));
+    expect(b.sedieGruppi).toHaveLength(4);
+    expect(b.sedieGruppi.some((s) => sulMuro(uniti.tavoliIds).has(s.lato))).toBe(false);
+    // Se ci stanno, al tavolo a muro le sedie restano quelle del tavolo.
+    expect(apparecchia(richiesta([pren(['t-5', 't-5b'], 5)])).sedieGruppi).toHaveLength(0);
+  });
+
+  it('i lati del tavolo girano con la rotazione', () => {
+    expect(latoSullaPiantina('est', 0)).toBe('est');
+    expect(latoSullaPiantina('est', 90)).toBe('sud');
+    expect(latoSullaPiantina('nord', 270)).toBe('ovest');
+    expect(latoSullaPiantina('ovest', 180)).toBe('est');
   });
 
   it('il seggiolone prende il posto di una sedia', () => {

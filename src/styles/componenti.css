@@ -213,6 +213,12 @@ legend {
   top: var(--spazio-4);
 }
 
+/* Quando il pannello ha un'altezza fissa (es. a tutto schermo) scorre lui: i suoi pezzi non si schiacciano
+   (le schede dei turni, che scorrono di lato, altrimenti si riducevano ad altezza zero e sparivano). */
+.pannello > * {
+  flex-shrink: 0;
+}
+
 @media (max-width: 1000px) {
   .layout-piantina {
     /* minmax(0, …): la colonna si stringe allo schermo invece di allargarsi quanto il contenuto. */

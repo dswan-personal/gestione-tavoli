@@ -103,50 +103,78 @@ const totale = (c: ConteggioSedie) => TIPI_SEDIA.reduce((n, k) => n + c[k], 0);
 /** Tipi in ordine di preferenza: prima quello più presente. */
 const perPreferenza = (c: ConteggioSedie) => [...TIPI_SEDIA].sort((a, b) => c[b] - c[a]);
 
+/** Lato di un tavolo visto sulla piantina: la rotazione (in gradi, oraria) sposta i lati di un quarto ogni 90°. */
+export function latoSullaPiantina(lato: Lato, rotazione: number): Lato {
+  const giro: Lato[] = ['nord', 'est', 'sud', 'ovest'];
+  const passi = ((Math.round(rotazione / 90) % 4) + 4) % 4;
+  return giro[(giro.indexOf(lato) + passi) % 4]!;
+}
+
+/** Lati della piantina occupati dal divanetto (contro il muro): lì non si mettono sedie. */
+export function latiDivanetto(tavoli: Tavolo[]): Set<Lato> {
+  return new Set(tavoli.flatMap((t) => t.sedute.filter((s) => s.tipo === 'divanetto').map((s) => latoSullaPiantina(s.lato, t.rotazione))));
+}
+
 /**
  * Posti delle sedie attorno a un blocco di tavoli attaccati: prima i lati lunghi (fino a `perLatoLungo` sedie
  * ciascuno), poi i capotavola (fino a `perCapo` per lato corto), poi stringendosi sui lati lunghi.
- * `verticale` dice dove sono i lati lunghi (predefinito: il lato più lungo del blocco).
+ * `verticale` dice dove sono i lati lunghi (predefinito: il lato più lungo del blocco). I lati in `escludi`
+ * (il divanetto dei tavoli a muro) restano senza sedie.
  */
 export function postiAttorno(
   r: { x: number; y: number; larghezza: number; altezza: number },
   quanti: number,
   perLatoLungo: number,
-  opzioni: { verticale?: boolean; perCapo?: number } = {},
+  opzioni: { verticale?: boolean; perCapo?: number; escludi?: ReadonlySet<Lato> } = {},
 ): { x: number; y: number; lato: Lato }[] {
   const verticale = opzioni.verticale ?? r.altezza >= r.larghezza;
   const perCapo = opzioni.perCapo ?? 1;
-  let a = Math.min(perLatoLungo, Math.ceil(quanti / 2));
-  let b = Math.min(perLatoLungo, quanti - a);
-  let resto = quanti - a - b;
-  const capo1 = Math.min(perCapo, Math.ceil(resto / 2));
-  const capo2 = Math.min(perCapo, resto - capo1);
-  resto -= capo1 + capo2;
+  const tuttiLunghi: Lato[] = verticale ? ['ovest', 'est'] : ['nord', 'sud'];
+  const tuttiCapi: Lato[] = verticale ? ['nord', 'sud'] : ['ovest', 'est'];
+  let escludi = opzioni.escludi ?? new Set<Lato>();
+  if ([...tuttiLunghi, ...tuttiCapi].every((l) => escludi.has(l))) escludi = new Set();
+  const lunghi = tuttiLunghi.filter((l) => !escludi.has(l));
+  const capi = tuttiCapi.filter((l) => !escludi.has(l));
+
+  const n = new Map<Lato, number>();
+  let resto = quanti;
+  // Si riempiono i lati in modo equilibrato (il primo prende l'eventuale sedia in più), fino al massimo.
+  const distribuisci = (lati: Lato[], massimo: number) => {
+    lati.forEach((l, i) => {
+      const k = Math.min(massimo, Math.ceil(resto / (lati.length - i)));
+      n.set(l, k);
+      resto -= k;
+    });
+  };
+  distribuisci(lunghi, perLatoLungo);
+  distribuisci(capi, perCapo);
+  // Le sedie che restano: stringendosi sui lati lunghi liberi (o in testa, se i lati lunghi sono tutti al muro).
+  const stringe = lunghi.length > 0 ? lunghi : capi;
   while (resto > 0) {
-    if (a <= b) a++;
-    else b++;
+    const l = stringe.reduce((m, x) => ((n.get(x) ?? 0) < (n.get(m) ?? 0) ? x : m), stringe[0]!);
+    n.set(l, (n.get(l) ?? 0) + 1);
     resto--;
   }
+
   const d = 17;
   const out: { x: number; y: number; lato: Lato }[] = [];
-  const lungo = (n: number, lato: Lato) => {
-    for (let i = 0; i < n; i++) {
-      const f = (i + 1) / (n + 1);
+  const lungo = (k: number, lato: Lato) => {
+    for (let i = 0; i < k; i++) {
+      const f = (i + 1) / (k + 1);
       if (verticale) out.push({ x: lato === 'ovest' ? r.x - d : r.x + r.larghezza + d, y: r.y + r.altezza * f, lato });
       else out.push({ x: r.x + r.larghezza * f, y: lato === 'nord' ? r.y - d : r.y + r.altezza + d, lato });
     }
   };
-  lungo(a, verticale ? 'ovest' : 'nord');
-  lungo(b, verticale ? 'est' : 'sud');
-  const capo = (n: number, primo: boolean) => {
-    for (let i = 0; i < n; i++) {
-      const f = (i + 1) / (n + 1);
-      if (verticale) out.push({ x: r.x + r.larghezza * f, y: primo ? r.y - d : r.y + r.altezza + d, lato: primo ? 'nord' : 'sud' });
-      else out.push({ x: primo ? r.x - d : r.x + r.larghezza + d, y: r.y + r.altezza * f, lato: primo ? 'ovest' : 'est' });
+  const capo = (k: number, lato: Lato) => {
+    const primo = lato === tuttiCapi[0];
+    for (let i = 0; i < k; i++) {
+      const f = (i + 1) / (k + 1);
+      if (verticale) out.push({ x: r.x + r.larghezza * f, y: primo ? r.y - d : r.y + r.altezza + d, lato });
+      else out.push({ x: primo ? r.x - d : r.x + r.larghezza + d, y: r.y + r.altezza * f, lato });
     }
   };
-  capo(capo1, true);
-  capo(capo2, false);
+  for (const l of tuttiLunghi) lungo(n.get(l) ?? 0, l);
+  for (const l of tuttiCapi) capo(n.get(l) ?? 0, l);
   return out;
 }
 
@@ -173,16 +201,19 @@ export function apparecchia(r: RichiestaApparecchiatura): Apparecchiatura {
   // A un tavolo senza divanetto ci sono tante sedie quante persone, né una di più né una di meno (2026-12-05).
   // Quando le sedie configurate non tornano (meno persone, o più di quelle che le aggiuntive coprono) e nella
   // sala tavoloni, il tavolo si tratta come un gruppo: le sedie si dispongono attorno, quelle che avanzano
-  // vanno fuori e si contano. I tavoli a muro con il divanetto restano come sono: lì ci si stringe.
+  // vanno fuori e si contano. Ai tavoli a muro con il divanetto le sedie restano quelle del tavolo se le persone
+  // ci stanno (anche se sono meno); se sono di più dei posti (sedie, divanetto e aggiuntive), si aggiungono sedie
+  // finché ogni persona ha il suo posto, mai sul lato del divanetto (2026-12-07).
   const gruppi = [...r.gruppi];
   const giaInGruppo = new Set(r.gruppi.flatMap((g) => g.ids));
   for (const p of prenotazioni.values()) {
     const tavoli = tavoliDi(p);
-    if (tavoli.length === 0 || tavoli.some((t) => giaInGruppo.has(t.id) || postiDivanetto(t) > 0)) continue;
+    if (tavoli.length === 0 || tavoli.some((t) => giaInGruppo.has(t.id))) continue;
     const posti = p.persone + (p.seggioloni ?? 0);
     const fisse = tavoli.reduce((n, t) => n + totale(sedieFisse(t)), 0);
     const aggiuntive = tavoli.reduce((n, t) => n + t.sedute.filter((s) => s.aggiuntiva && tipoSedia(s)).reduce((m, s) => m + s.quantita, 0), 0);
-    const tornano = posti >= fisse && posti <= fisse + aggiuntive;
+    const divanetto = tavoli.reduce((n, t) => n + postiDivanetto(t), 0);
+    const tornano = divanetto > 0 ? posti <= fisse + divanetto + aggiuntive : posti >= fisse && posti <= fisse + aggiuntive;
     if (!tornano || r.zonaDi(tavoli[0]!.salaId) === 'tavoloni') gruppi.push({ ids: tavoli.map((t) => t.id), prenotazioneId: p.id });
   }
 
@@ -217,12 +248,15 @@ export function apparecchia(r: RichiestaApparecchiatura): Apparecchiatura {
     // A quadrato (tavoli affiancati sul lato lungo): sui lati lunghi le sedie di un tavolo solo, a ogni capo un
     // posto per tavolo. Per lungo (o tavoli quadrati in fila): sui lati lunghi le sedie di tutti i tavoli.
     const quadrato = modoUnione(membri) === 'quadrato';
+    // Contro il muro (divanetto) niente sedie.
+    const escludi = latiDivanetto(membri);
     const posti = quadrato
       ? postiAttorno(blocco, servono + seggioloni, Math.max(...membri.map(sediePerLato)), {
           verticale: versoLungo(membri[0]!) === 'verticale',
           perCapo: membri.length,
+          escludi,
         })
-      : postiAttorno(blocco, servono + seggioloni, membri.reduce((n, t) => n + sediePerLato(t), 0));
+      : postiAttorno(blocco, servono + seggioloni, membri.reduce((n, t) => n + sediePerLato(t), 0), { escludi });
     // Gli ultimi posti sono i capotavola: lì vanno i seggioloni.
     const postiSedie = posti.slice(0, servono);
     for (const q of posti.slice(servono)) seggioloniGruppi.push({ ...q, tavoloId: membri[0]!.id });

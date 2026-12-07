@@ -605,3 +605,18 @@ Decisioni dell'utente:
   Modifica sale e trascinamento delle prenotazioni da un tavolo all'altro.
 - Verificato nel browser: col tocco simulato lo scorrimento si blocca solo partendo da un tavolo; col mouse il
   tavolo si sposta e resta. Da riprovare sul tablet vero dopo il push.
+
+## Sedie ai tavoli a muro e turni nella piantina (2026-12-07, segnalati dal titolare)
+
+- **Una persona, un posto anche ai tavoli a muro.** Prima ai tavoli con il divanetto le sedie restavano quelle del
+  tavolo ("ci si stringe"): 6 persone al 4 avevano 2 sedie + 2 posti sul divanetto. Ora (`apparecchia`), se le
+  persone sono più di sedie + divanetto + aggiuntive, il tavolo diventa un gruppo e si aggiungono sedie fino a un
+  posto per persona (es. 6 al 4: 4 sedie; 3 al 4 da solo: 2 sedie). Se ci stanno, restano le sedie del tavolo.
+- **Mai sedie sul divanetto:** nei gruppi le sedie evitano i lati con il divanetto (`latiDivanetto`,
+  `latoSullaPiantina` tiene conto della rotazione; `postiAttorno` ha l'opzione `escludi`). Prima 1+2 e 14+15 uniti
+  avevano 2 sedie contro il muro. Test in `sedie.test.ts`.
+- **Turni nella piantina della Serata:** passando al 1° turno le schede dei turni sparivano. Causa: il pannello
+  a tutto schermo ha altezza fissa e, con più contenuto, la fila delle schede (che scorre di lato) si schiacciava
+  ad altezza zero. Ora `.pannello > *` non si restringe: scorre il pannello.
+- Verificato nel browser con prenotazioni da 6 su doppi, unioni, tavoli a muro e doppio turno (poi cancellate).
+- Da vedere col titolare: unendo mezzi doppi diversi (es. 7b + 6) la piantina mostra due numeri "8".
