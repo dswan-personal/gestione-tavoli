@@ -290,6 +290,45 @@ describe('sedie scelte a mano', () => {
     expect([...a.sedieAlTavolo.values()].flat().filter((x) => x === 'spostata')).toHaveLength(1);
   });
 
+  it('le sedie non usate restano al tavolo tratteggiate, si contano libere e possono andare a un altro tavolo', () => {
+    // 6 + 6b per 4: le 4 verdi senza braccioli ai lati e le 2 verdi in testa rimesse ma non usate.
+    const sedie = {
+      tavoliIds: ['t-6', 't-6b'],
+      persone: 4,
+      seggioloni: 0,
+      lati: {
+        nord: ['verde-libera' as const],
+        sud: ['verde-libera' as const],
+        ovest: ['verde-senza' as const, 'verde-senza' as const],
+        est: ['verde-senza' as const, 'verde-senza' as const],
+      },
+    };
+    const sei = pren(['t-6', 't-6b'], 4, { sedie });
+    const a = apparecchia(richiesta([sei]));
+    expect(a.sedieGruppi).toHaveLength(6);
+    expect(a.sedieGruppi.filter((x) => x.libera).map((x) => x.lato).sort()).toEqual(['nord', 'sud']);
+    expect(a.fuori.sopra.verde).toBe(2);
+    expect(a.mancanti).toEqual([]);
+    // Al 10 servono 2 verdi con braccioli scelte a mano: si prendono le 2 non usate del 6, che lì spariscono.
+    const dieci = pren(['t-10'], 2, {
+      sedie: { tavoliIds: ['t-10'], persone: 2, seggioloni: 0, lati: { nord: ['verde'], sud: ['verde'] } },
+    });
+    const b = apparecchia(richiesta([sei, dieci]));
+    expect(b.mancanti).toEqual([]);
+    expect(b.sedieGruppi.filter((x) => x.tavoloId === 't-6' && x.libera)).toHaveLength(0);
+    expect(b.fuori.sopra.verde).toBe(0);
+  });
+
+  it('una prenotazione non prende le sedie che ha lasciato libere lei stessa', () => {
+    // Al 10 (3 nere) una verde usata e una verde non usata: la verde usata manca, non si prende quella non usata.
+    const p = pren(['t-10'], 1, {
+      sedie: { tavoliIds: ['t-10'], persone: 1, seggioloni: 0, lati: { nord: ['verde'], sud: ['verde-libera'] } },
+    });
+    const a = apparecchia(richiesta([p]));
+    expect(a.mancanti).toEqual([{ zona: 'sopra', tipo: 'verde', quante: 2, perChi: [p.nome] }]);
+    expect(a.sedieGruppi).toHaveLength(2);
+  });
+
   it('il seggiolone va dove si è scelto', () => {
     const p = pren(['t-8'], 2, {
       seggioloni: 1,
@@ -312,8 +351,10 @@ describe('sedie scelte a mano', () => {
     const p = pren(['t-6', 't-6b'], 4);
     const a = apparecchia(richiesta([p]));
     const lati = latiAttuali(a, p, tutti);
-    expect(lati.nord.length + lati.sud.length + lati.est.length + lati.ovest.length).toBe(4);
+    // Le 4 usate e, in testa, le 2 verdi lasciate libere ("non usate").
+    expect(lati.nord.length + lati.sud.length + lati.est.length + lati.ovest.length).toBe(6);
     expect([...lati.est, ...lati.ovest].every((x) => x === 'verde-senza')).toBe(true);
+    expect([...lati.nord, ...lati.sud]).toEqual(['verde-libera', 'verde-libera']);
     // Ai tavoli uniti: quelle disegnate attorno.
     const g = pren(['t-8', 't-9'], 6);
     const b = apparecchia(richiesta([g], [{ ids: g.tavoliIds, prenotazioneId: g.id }]));

@@ -141,9 +141,27 @@ export const TAG_PRENOTAZIONE: readonly TagPrenotazione[] = [
   'da-non-riprendere',
 ];
 
-/** Cosa c'è a un posto scelto a mano: una sedia di un tipo o un seggiolone. */
-export type PostoScelto = 'nera' | 'verde' | 'verde-senza' | 'seggiolone';
-export const POSTI_SCELTI: readonly PostoScelto[] = ['nera', 'verde', 'verde-senza', 'seggiolone'];
+/**
+ * Cosa c'è a un posto scelto a mano: una sedia di un tipo o un seggiolone. Con "-libera" (versione 24) la sedia
+ * resta al tavolo ma non è usata: si disegna tratteggiata e si conta tra quelle libere.
+ */
+export type PostoScelto =
+  | 'nera'
+  | 'verde'
+  | 'verde-senza'
+  | 'seggiolone'
+  | 'nera-libera'
+  | 'verde-libera'
+  | 'verde-senza-libera';
+export const POSTI_SCELTI: readonly PostoScelto[] = [
+  'nera',
+  'verde',
+  'verde-senza',
+  'seggiolone',
+  'nera-libera',
+  'verde-libera',
+  'verde-senza-libera',
+];
 
 /**
  * Sedie scelte a mano per il tavolo di una prenotazione (versione 23): per ogni lato del blocco di tavoli, come si

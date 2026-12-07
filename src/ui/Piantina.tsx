@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { ID_SALA_TAVOLONI } from '../data/datiIniziali';
 import type { ColoreSedia, ElementoPianta, Id, Lato, PostoScelto, Sala, Tavolo, Unione } from '../data/tipi';
 import { accostaTavoli, aggancia, contorno, ingombro, tavoliDaSpostareInsieme, type Rettangolo } from '../logic/piantina';
-import type { Apparecchiatura, TipoSedia } from '../logic/sedie';
+import { postoLibero, tipoDelPosto, type Apparecchiatura, type TipoSedia } from '../logic/sedie';
 import { Icona } from './Icone';
 
 export type StatoTavolo =
@@ -579,7 +579,7 @@ export function Piantina(p: Props) {
       {p.apparecchiatura?.sedieGruppi.filter((s) => idsSala.has(s.tavoloId)).map((s, i) => (
         <g
           key={`sg-${i}`}
-          class={`piantina__sedia piantina__sedia--${COLORE_TIPO[s.tipo]}`}
+          class={`piantina__sedia piantina__sedia--${COLORE_TIPO[s.tipo]}${s.libera ? ' piantina__sedia--aggiuntiva' : ''}`}
           transform={(() => {
             const q = ingrandito(s.x, s.y, s.tavoloId);
             return `translate(${q.x} ${q.y}) scale(${scalaTavolo(s.tavoloId)}) rotate(${ANGOLO_LATO[s.lato]})`;
@@ -835,14 +835,18 @@ function siToccano(a: Rettangolo, b: Rettangolo): boolean {
 /** Seggiolone al posto di una sedia: l'icona del set dentro un tondino, sempre dritta. */
 /** Una sedia (o il seggiolone) vista dall'alto, come sulla piantina: per l'editor delle sedie di un tavolo. */
 export function DisegnoPosto({ posto, lato }: { posto: PostoScelto; lato: Lato }) {
+  const tipo = tipoDelPosto(posto);
   return (
     <svg class="disegno-posto" viewBox="-14 -14 28 28" width="28" height="28" aria-hidden="true">
-      {posto === 'seggiolone' ? (
+      {tipo === 'seggiolone' ? (
         <SeggiolonePosto x={0} y={0} scala={0.95} />
       ) : (
-        <g class={`piantina__sedia piantina__sedia--${posto === 'nera' ? 'nera' : 'verde'}`} transform={`rotate(${ANGOLO_LATO[lato]})`}>
+        <g
+          class={`piantina__sedia piantina__sedia--${tipo === 'nera' ? 'nera' : 'verde'}${postoLibero(posto) ? ' piantina__sedia--aggiuntiva' : ''}`}
+          transform={`rotate(${ANGOLO_LATO[lato]})`}
+        >
           <Seduta />
-          <path class="piantina__schienale" d={posto === 'verde-senza' ? SCHIENALE_SENZA_BRACCIOLI : SCHIENALE_CON_BRACCIOLI} />
+          <path class="piantina__schienale" d={tipo === 'verde-senza' ? SCHIENALE_SENZA_BRACCIOLI : SCHIENALE_CON_BRACCIOLI} />
         </g>
       )}
     </svg>

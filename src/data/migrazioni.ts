@@ -619,6 +619,11 @@ export const MIGRAZIONI: Migrazione[] = [
     descrizione: 'Sedie scelte a mano per il tavolo di una prenotazione (campo facoltativo: niente da convertire)',
     applica() {},
   },
+  {
+    versione: 24,
+    descrizione: 'Sedie scelte a mano: anche sedie lasciate al tavolo ma non usate (niente da convertire)',
+    applica() {},
+  },
 ];
 
 /** Altezze (y) dei tavoli centrali nella versione 18. */

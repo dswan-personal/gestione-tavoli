@@ -24,6 +24,8 @@ describe('erroriPrenotazione', () => {
   it('sedie scelte a mano: lati e posti conosciuti', () => {
     const sedie = { tavoliIds: ['t-6', 't-6b'], persone: 4, seggioloni: 0, lati: { nord: ['nera' as const], est: ['verde' as const, 'seggiolone' as const] } };
     expect(erroriPrenotazione({ ...base, sedie })).toEqual([]);
+    expect(erroriPrenotazione({ ...base, sedie: { ...sedie, lati: { nord: ['nera-libera', 'verde-senza-libera'] } } })).toEqual([]);
+    expect(erroriPrenotazione({ ...base, sedie: { ...sedie, lati: { nord: ['seggiolone-libera'] } as never } })).toHaveLength(1);
     expect(erroriPrenotazione({ ...base, sedie: { ...sedie, lati: { sopra: ['nera'] } as never } })).toHaveLength(1);
     expect(erroriPrenotazione({ ...base, sedie: { ...sedie, lati: { nord: ['sgabello'] } as never } })).toHaveLength(1);
     expect(erroriPrenotazione({ ...base, sedie: { ...sedie, persone: 0 } })).toHaveLength(1);

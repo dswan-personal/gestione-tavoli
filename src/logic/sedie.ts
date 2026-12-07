@@ -26,6 +26,8 @@ export interface SediaDisegnata {
   tipo: TipoSedia;
   /** Un tavolo del gruppo: la sedia si ingrandisce insieme a lui sulla piantina. */
   tavoloId: Id;
+  /** Sedia lasciata al tavolo ma non usata: si disegna tratteggiata. */
+  libera?: boolean;
 }
 
 /**
@@ -269,6 +271,20 @@ export function latiNellaSala<T>(lati: Record<Lato, T[]>, giro: number): Record<
   return out;
 }
 
+/** Tipo di un posto scelto a mano, senza "-libera". */
+export function tipoDelPosto(p: PostoScelto): TipoSedia | 'seggiolone' {
+  return p.endsWith('-libera') ? (p.slice(0, -'-libera'.length) as TipoSedia) : (p as TipoSedia | 'seggiolone');
+}
+
+/** Il posto ha una sedia che resta al tavolo ma non è usata. */
+export const postoLibero = (p: PostoScelto) => p.endsWith('-libera');
+
+/** Lo stesso posto, usato o non usato. */
+export function conUso(p: PostoScelto, usato: boolean): PostoScelto {
+  const tipo = tipoDelPosto(p);
+  return usato || tipo === 'seggiolone' ? tipo : (`${tipo}-libera` as PostoScelto);
+}
+
 /** Sedie scelte a mano ancora valide per la prenotazione (stessi tavoli, persone e seggioloni), se ci sono. */
 export function sedieSceltePer(p: Pick<Prenotazione, 'sedie' | 'tavoliIds' | 'persone' | 'seggioloni'>): SedieScelte | undefined {
   const s = p.sedie;
@@ -304,7 +320,9 @@ export function latiAttuali(a: Apparecchiatura, p: Prenotazione, tavoli: Tavolo[
   const lungo = (lato: Lato, x: number, y: number) => (lato === 'nord' || lato === 'sud' ? x : y);
   const primo = p.tavoliIds[0];
   if (primo && a.tavoliInGruppo.has(primo)) {
-    for (const s of a.sedieGruppi) if (s.tavoloId === primo) out[s.lato].push({ posto: s.tipo, ordine: lungo(s.lato, s.x, s.y) });
+    for (const s of a.sedieGruppi) {
+      if (s.tavoloId === primo) out[s.lato].push({ posto: conUso(s.tipo, !s.libera), ordine: lungo(s.lato, s.x, s.y) });
+    }
     for (const s of a.seggioloniGruppi) if (s.tavoloId === primo) out[s.lato].push({ posto: 'seggiolone', ordine: lungo(s.lato, s.x, s.y) });
   } else {
     p.tavoliIds.forEach((id) => {
@@ -324,9 +342,17 @@ export function latiAttuali(a: Apparecchiatura, p: Prenotazione, tavoli: Tavolo[
             aggiuntive--;
           }
           const q = posti[i++];
-          if (q === undefined || q === 'libera' || q === 'spostata') continue;
+          if (q === undefined || q === 'spostata') continue;
           const lato = latoSullaPiantina(x.lato, t.rotazione);
-          const posto: PostoScelto = q === 'seggiolone' ? 'seggiolone' : q === 'senza-colore' || q === 'da-prendere' ? 'nera' : q;
+          // Le sedie libere restano al tavolo: si vedono come "non usate".
+          const posto: PostoScelto =
+            q === 'libera'
+              ? conUso(tipoSedia(x) ?? 'nera', false)
+              : q === 'seggiolone'
+                ? 'seggiolone'
+                : q === 'senza-colore' || q === 'da-prendere'
+                  ? 'nera'
+                  : q;
           out[lato].push({ posto, ordine: lungo(lato, cx, cy) + k });
         }
       }
@@ -349,14 +375,15 @@ export function apparecchia(r: RichiestaApparecchiatura): Apparecchiatura {
   }
 
   // Le preferenze si calcolano quando si prendono le sedie: allora si sa quali sono libere in tutta la serata.
-  const richieste: { zona: Zona; salaId: Id; preferenze: () => TipoSedia[]; quante: number; chi: string; assegna: (tipi: TipoSedia[], ripiego: TipoSedia) => void }[] = [];
+  const richieste: { zona: Zona; salaId: Id; prenotazioneId: Id; preferenze: () => TipoSedia[]; quante: number; chi: string; assegna: (tipi: TipoSedia[], ripiego: TipoSedia) => void }[] = [];
   // Sedie libere lasciate ai tavoli (contate anche in `fuori`): si prendono solo quando le altre sono finite.
-  const lasciate: Record<Zona, Record<TipoSedia, { lista: PostoAlTavolo[]; k: number; salaId: Id }[]>> = {
+  // `sposta` la toglie dal tavolo dov'era (non si disegna più); `prenotazioneId`: una prenotazione non prende le sue.
+  const lasciate: Record<Zona, Record<TipoSedia, { sposta: () => void; salaId: Id; prenotazioneId: Id }[]>> = {
     sopra: { nera: [], verde: [], 'verde-senza': [] },
     tavoloni: { nera: [], verde: [], 'verde-senza': [] },
   };
   const tavoliInGruppo = new Set<Id>();
-  const sedieGruppi: SediaDisegnata[] = [];
+  const sedieGruppi: (SediaDisegnata & { spostata?: boolean })[] = [];
   const seggioloniGruppi: PostoSeggiolone[] = [];
   const sedieAlTavolo = new Map<Id, PostoAlTavolo[]>();
   const aggiuntiveUsate = new Map<Id, number>();
@@ -378,15 +405,21 @@ export function apparecchia(r: RichiestaApparecchiatura): Apparecchiatura {
     aMano.add(p.id);
     const zona = r.zonaDi(membri[0]!.salaId);
     const blocco = bloccoDi(membri);
+    // Tutte le sedie al tavolo (usate e no) vengono prima da quelle del tavolo; le non usate si contano libere e
+    // possono andare a un altro tavolo che ne ha bisogno (lì allora spariscono).
     const servono = vuoto();
+    const nonUsate: (SediaDisegnata & { spostata?: boolean })[] = [];
     for (const lato of LATI_PIANTINA) {
       const elenco = scelte.lati[lato] ?? [];
       postiSulLato(blocco, lato, elenco.length).forEach((q, i) => {
         const posto = elenco[i]!;
-        if (posto === 'seggiolone') seggioloniGruppi.push({ ...q, tavoloId: membri[0]!.id });
+        const tipo = tipoDelPosto(posto);
+        if (tipo === 'seggiolone') seggioloniGruppi.push({ ...q, tavoloId: membri[0]!.id });
         else {
-          sedieGruppi.push({ ...q, tipo: posto, tavoloId: membri[0]!.id });
-          servono[posto]++;
+          const sedia: SediaDisegnata & { spostata?: boolean } = { ...q, tipo, tavoloId: membri[0]!.id, ...(postoLibero(posto) ? { libera: true } : {}) };
+          sedieGruppi.push(sedia);
+          servono[tipo]++;
+          if (sedia.libera) nonUsate.push(sedia);
         }
       });
     }
@@ -399,8 +432,20 @@ export function apparecchia(r: RichiestaApparecchiatura): Apparecchiatura {
     for (const k of TIPI_SEDIA) {
       if (fisse[k] > servono[k]) fuori[zona][k] += fisse[k] - servono[k];
       else if (servono[k] > fisse[k]) {
-        richieste.push({ zona, salaId: membri[0]!.salaId, preferenze: () => [k], quante: servono[k] - fisse[k], chi: p.nome, assegna: () => {} });
+        richieste.push({
+          zona,
+          salaId: membri[0]!.salaId,
+          prenotazioneId: p.id,
+          preferenze: () => [k],
+          quante: servono[k] - fisse[k],
+          chi: p.nome,
+          assegna: () => {},
+        });
       }
+    }
+    for (const s of nonUsate) {
+      fuori[zona][s.tipo]++;
+      lasciate[zona][s.tipo].push({ sposta: () => (s.spostata = true), salaId: membri[0]!.salaId, prenotazioneId: p.id });
     }
   }
 
@@ -484,6 +529,7 @@ export function apparecchia(r: RichiestaApparecchiatura): Apparecchiatura {
       richieste.push({
         zona,
         salaId: membri[0]!.salaId,
+        prenotazioneId: p.id,
         preferenze: ordineDaFuori,
         quante: servono - tipi.length,
         chi: p.nome,
@@ -564,7 +610,7 @@ export function apparecchia(r: RichiestaApparecchiatura): Apparecchiatura {
         if (tipo === 'nera' || tipo === 'verde' || tipo === 'verde-senza') {
           const zona = r.zonaDi(c.t.salaId);
           fuori[zona][tipo]++;
-          lasciate[zona][tipo].push({ lista, k: c.k, salaId: c.t.salaId });
+          lasciate[zona][tipo].push({ sposta: () => (lista[c.k] = 'spostata'), salaId: c.t.salaId, prenotazioneId: p.id });
         }
       }
     }
@@ -580,6 +626,7 @@ export function apparecchia(r: RichiestaApparecchiatura): Apparecchiatura {
       richieste.push({
         zona: r.zonaDi(t.salaId),
         salaId: t.salaId,
+        prenotazioneId: p.id,
         preferenze: () => preferenze,
         quante: vuoti.length,
         chi: p.nome,
@@ -599,15 +646,17 @@ export function apparecchia(r: RichiestaApparecchiatura): Apparecchiatura {
     for (const z of [q.zona, altra]) {
       for (const k of preferenze) {
         while (presi.length < q.quante && fuori[z][k] > 0) {
-          presi.push(k);
           // Prima quelle che non sono a nessun tavolo; poi una lasciata libera a un altro tavolo (prima nella stessa
-          // sala), che da lì sparisce.
+          // sala), che da lì sparisce. Mai una lasciata libera dalla stessa prenotazione.
           const elenco = lasciate[z][k];
           if (fuori[z][k] <= elenco.length) {
-            const i = elenco.findLastIndex((x) => x.salaId === q.salaId);
-            const [l] = elenco.splice(i >= 0 ? i : elenco.length - 1, 1);
-            l!.lista[l!.k] = 'spostata';
+            const altre = (x: (typeof elenco)[number]) => x.prenotazioneId !== q.prenotazioneId;
+            let i = elenco.findLastIndex((x) => altre(x) && x.salaId === q.salaId);
+            if (i < 0) i = elenco.findLastIndex(altre);
+            if (i < 0) break;
+            elenco.splice(i, 1)[0]!.sposta();
           }
+          presi.push(k);
           fuori[z][k]--;
         }
       }
@@ -623,5 +672,13 @@ export function apparecchia(r: RichiestaApparecchiatura): Apparecchiatura {
     q.assegna(presi, preferenze[0]!);
   }
 
-  return { aggiuntiveUsate, tavoliInGruppo, sedieGruppi, seggioloniGruppi, sedieAlTavolo, fuori, mancanti: [...mancanti.values()] };
+  return {
+    aggiuntiveUsate,
+    tavoliInGruppo,
+    sedieGruppi: sedieGruppi.filter((s) => !s.spostata).map(({ spostata: _, ...s }) => s),
+    seggioloniGruppi,
+    sedieAlTavolo,
+    fuori,
+    mancanti: [...mancanti.values()],
+  };
 }

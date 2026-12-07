@@ -2446,6 +2446,30 @@ button.riga-agenda__modifica {
   padding: 0 var(--spazio-3) 0 var(--spazio-1);
 }
 
+.sedie-tavolo__uso {
+  display: flex;
+  gap: 0;
+}
+
+.sedie-tavolo__uso button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spazio-1);
+}
+
+.sedie-tavolo__uso button:first-child {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.sedie-tavolo__uso button:last-child {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  margin-left: -1px;
+  padding-left: var(--spazio-1);
+}
+
+.sedie-tavolo__uso button[aria-pressed='true'],
 .sedie-tavolo__tipi button[aria-pressed='true'] {
   border-color: var(--accento);
   box-shadow: inset 0 0 0 1px var(--accento);

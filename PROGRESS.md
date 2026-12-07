@@ -665,3 +665,15 @@ Decisioni dell'utente:
 - Logica (`apparecchia`): con le sedie scelte, il tavolo ha esattamente quelle, lato per lato, attorno al blocco.
   Quelle del tavolo che non servono vanno fuori. Quelle che mancano si prendono dello stesso tipo: prima fuori,
   poi libere agli altri tavoli (prima nella stessa sala). Se non ci sono, l'avviso dice quante mancano.
+
+## Sedie scelte a mano: "Usata / Non usata" (2026-12-07, richiesta del titolare)
+
+- Nell'editor, ogni sedia scelta ha l'interruttore **Usata / Non usata**. Una sedia non usata resta al tavolo
+  **tratteggiata**: non conta per le persone e si conta tra le libere. Così si capisce che è una sedia in più (es.
+  6 + 6b per 4 con i capotavola rimessi).
+- Deciso dal titolare: una sedia non usata **può andare a un altro tavolo** che ne ha bisogno (lì allora
+  sparisce), mai alla stessa prenotazione. Il **"+"**, quando le persone hanno già tutte una sedia, aggiunge una
+  sedia già "non usata".
+- L'editor parte dalle sedie di adesso, comprese le libere automatiche, che compaiono come non usate.
+- Dati: nuovi posti `nera-libera`, `verde-libera`, `verde-senza-libera` (**schema 24**, migrazione senza
+  conversioni). Logica: `tipoDelPosto`, `postoLibero`, `conUso`; `SediaDisegnata.libera`.
