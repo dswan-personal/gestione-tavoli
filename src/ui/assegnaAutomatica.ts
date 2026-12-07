@@ -2,7 +2,7 @@
 // di assegnazione, dalla lista delle prenotazioni e dalla Serata.
 
 import { getDati, type Id, type Prenotazione } from '../data';
-import { assegnaTutte, postiRichiesti, saleDaConsiderare, suggerisciTavoli, type Proposta } from '../logic/assegnazioneTavoli';
+import { assegnaTutte, postiRichiesti, saleDaConsiderare, suggerisciTavoli, turniDi, type Proposta } from '../logic/assegnazioneTavoli';
 import { tavoliUltimaVolta } from '../logic/clienti';
 import type { DatiGiorno } from './giorno';
 
@@ -58,7 +58,7 @@ export async function assegnaESalva(dati: DatiGiorno): Promise<EsitoAssegnazione
  */
 export function tavoliAdatti(
   dati: DatiGiorno,
-  r: { persone: number; seggioloni?: number; turno: 1 | 2; escludiId?: Id },
+  r: { persone: number; seggioloni?: number; turno: 1 | 2; tuttaSera?: boolean; escludiId?: Id },
   massimo = 6,
 ): Proposta[] {
   const posti = postiRichiesti({ persone: r.persone, seggioloni: r.seggioloni ?? 0 });
@@ -70,7 +70,7 @@ export function tavoliAdatti(
   return suggerisciTavoli({
     persone: posti,
     seggioloni: r.seggioloni ?? 0,
-    turno: r.turno,
+    turno: turniDi({ turno: r.turno, ...(r.tuttaSera ? { tuttaSera: true } : {}) }),
     sale,
     tavoli: dati.tavoli,
     unioni: dati.unioni,

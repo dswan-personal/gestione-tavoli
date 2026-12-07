@@ -624,6 +624,11 @@ export const MIGRAZIONI: Migrazione[] = [
     descrizione: 'Sedie scelte a mano: anche sedie lasciate al tavolo ma non usate (niente da convertire)',
     applica() {},
   },
+  {
+    versione: 25,
+    descrizione: 'Prenotazioni del 1° turno che tengono i tavoli tutta la sera (niente da convertire)',
+    applica() {},
+  },
 ];
 
 /** Altezze (y) dei tavoli centrali nella versione 18. */

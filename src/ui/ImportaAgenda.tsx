@@ -148,7 +148,8 @@ export function ImportaAgenda({ data, onChiudi, onImportato }: Props) {
     setErrori([]);
     try {
       const d = await getDati();
-      await d.creaPrenotazioni(prenotazioniDaAgenda(scelte, giorno, serata));
+      const { sogliaGruppoGrande } = await d.getImpostazioni();
+      await d.creaPrenotazioni(prenotazioniDaAgenda(scelte, giorno, serata, sogliaGruppoGrande));
       const n = scelte.length;
       let messaggio = n === 1 ? 'Inserita 1 prenotazione dall\'agenda.' : `Inserite ${n} prenotazioni dall'agenda.`;
       let incompleto = false;

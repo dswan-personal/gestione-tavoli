@@ -256,3 +256,18 @@ describe('tavoli e unioni', () => {
     expect((await d.getTavoli()).some((x) => x.id === 't-2')).toBe(true);
   });
 });
+
+describe('tutta la sera', () => {
+  it('salvando una prenotazione del 2° turno con tuttaSera il campo sparisce; al 1° resta', async () => {
+    const d = await dbNuovo();
+    const p1 = await d.creaPrenotazione(nuova({ turno: 1, tuttaSera: true }));
+    expect(p1.tuttaSera).toBe(true);
+    const p2 = await d.creaPrenotazione(nuova({ turno: 2, ora: '21:30' }));
+    const salvata = await d.salvaPrenotazione({ ...p2, tuttaSera: true });
+    expect('tuttaSera' in salvata).toBe(false);
+    const riletta = (await d.getPrenotazioni('2026-12-05')).find((p) => p.id === p2.id)!;
+    expect('tuttaSera' in riletta).toBe(false);
+    const salvata1 = await d.salvaPrenotazione({ ...p1, nome: 'Altro' });
+    expect(salvata1.tuttaSera).toBe(true);
+  });
+});

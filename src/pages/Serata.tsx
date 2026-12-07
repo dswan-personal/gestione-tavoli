@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { getDati, type Id, type Prenotazione, type StatoPrenotazione } from '../data';
 import { ID_SALA_SOTTERRANEA } from '../data/datiIniziali';
-import { conflitti, seggioloniUsati, tavoliOccupati } from '../logic/assegnazioneTavoli';
+import { conflitti, seggioloniUsati, tavoliOccupati, turniDi } from '../logic/assegnazioneTavoli';
 import { AssegnazioneTavoli } from '../ui/AssegnazioneTavoli';
 import { dataDaIndirizzo, dataLocale, spostaGiorno, turnoPerOra } from '../logic/date';
 import { assegnaESalva } from '../ui/assegnaAutomatica';
@@ -87,7 +87,7 @@ export function Serata() {
     setErrore(null);
     // Tornando al tavolo dopo "Andati via": solo se nel frattempo nessun altro l'ha preso.
     if (p.stato === 'andato_via' && stato === 'arrivato' && dati) {
-      const occupanti = conflitti(p.tavoliIds, dati.prenotazioni, p.turno, p.id);
+      const occupanti = conflitti(p.tavoliIds, dati.prenotazioni, turniDi(p), p.id);
       if (occupanti.length > 0) {
         setErrore(`Il tavolo di ${p.nome} è già stato dato a ${occupanti.map((o) => o.nome).join(', ')}: per rimetterli lì, prima sposta l'altra prenotazione.`);
         return;

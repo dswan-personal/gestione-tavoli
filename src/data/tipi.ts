@@ -199,6 +199,11 @@ export interface Prenotazione {
   salaId?: Id;
   /** 1 o 2. Nelle serate a turno unico è sempre 1. */
   turno: 1 | 2;
+  /**
+   * Solo per il 1° turno: la prenotazione tiene i suoi tavoli per tutta la sera, quindi al 2° turno restano
+   * occupati (e uniti come al 1°). Di solito per i gruppi grandi. Assente = solo il suo turno.
+   */
+  tuttaSera?: true;
   stato: StatoPrenotazione;
   arrivatoAlle?: string;
   /** Quando i clienti se ne sono andati e il tavolo si è liberato. Solo con lo stato 'andato_via'. */

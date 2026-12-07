@@ -1,7 +1,8 @@
 // Suggerimento dei tavoli per una prenotazione. Funzioni pure: nessun accesso ai dati.
 //
 // Regole concordate (fase 2):
-// - Un tavolo è occupato solo nel turno della sua prenotazione (in attesa o arrivata).
+// - Un tavolo è occupato solo nel turno della sua prenotazione (in attesa o arrivata); una prenotazione del 1° turno
+//   "tutta la sera" lo occupa anche al 2°.
 // - Prima le soluzioni che bastano con i posti ideali; i posti massimi solo se non c'è altro, in nessuna sala.
 // - A parità: meno posti sprecati, poi niente tavoli doppi divisi, poi tavolo doppio → tavolo singolo →
 //   unione frequente → unione libera (prima i tavoli da 6, poi il 10 + 9; cambiato il 2026-12-03), poi i tavoli a muro (i centrali restano liberi per le unioni),
@@ -45,16 +46,34 @@ export function occupaTavoli(p: Prenotazione): boolean {
   return p.stato === 'in_attesa' || p.stato === 'arrivato';
 }
 
+export type Turno = 1 | 2;
+
+/** Turni in cui la prenotazione tiene i suoi tavoli: il suo, e anche il 2° se resta tutta la sera. */
+export function turniDi(p: Pick<Prenotazione, 'turno' | 'tuttaSera'>): Turno[] {
+  return p.turno === 1 && p.tuttaSera ? [1, 2] : [p.turno];
+}
+
+/** La prenotazione è al tavolo in quel turno (il suo, o il 2° se resta tutta la sera). */
+export function nelTurno(p: Pick<Prenotazione, 'turno' | 'tuttaSera'>, turno: Turno): boolean {
+  return turniDi(p).includes(turno);
+}
+
+/** Uno o più turni da controllare: una prenotazione "tutta la sera" ha bisogno dei tavoli liberi in tutti e due. */
+const comeTurni = (t: Turno | readonly Turno[]): readonly Turno[] => (typeof t === 'number' ? [t] : t);
+const inTurni = (p: Pick<Prenotazione, 'turno' | 'tuttaSera'>, turni: readonly Turno[]) => turni.some((t) => nelTurno(p, t));
+
 /** Posti che servono al tavolo: le persone più i seggioloni. */
 export function postiRichiesti(p: Pick<Prenotazione, 'persone' | 'seggioloni'>): number {
   return p.persone + (p.seggioloni ?? 0);
 }
 
-/** Seggioloni già impegnati in un turno dalle prenotazioni attive. */
-export function seggioloniUsati(prenotazioni: Prenotazione[], turno: 1 | 2, escludiId?: Id): number {
-  return prenotazioni
-    .filter((p) => p.id !== escludiId && p.turno === turno && occupaTavoli(p))
-    .reduce((n, p) => n + (p.seggioloni ?? 0), 0);
+/** Seggioloni già impegnati in un turno (o nel più pieno dei turni dati) dalle prenotazioni attive. */
+export function seggioloniUsati(prenotazioni: Prenotazione[], turno: Turno | readonly Turno[], escludiId?: Id): number {
+  return Math.max(
+    ...comeTurni(turno).map((t) =>
+      prenotazioni.filter((p) => p.id !== escludiId && nelTurno(p, t) && occupaTavoli(p)).reduce((n, p) => n + (p.seggioloni ?? 0), 0),
+    ),
+  );
 }
 
 /** Colori delle sedie fisse dei tavoli (le sedie aggiuntive non contano: si sceglie quale portare). */
@@ -66,21 +85,25 @@ export function coloriSedie(tavoli: Tavolo[]): Set<ColoreSedia> {
   return colori;
 }
 
-/** Tavoli occupati in un turno, con la prenotazione che li occupa. */
-export function tavoliOccupati(prenotazioni: Prenotazione[], turno: 1 | 2, escludiId?: Id): Map<Id, Prenotazione> {
+/** Tavoli occupati in un turno (o in almeno uno dei turni dati), con la prenotazione che li occupa. */
+export function tavoliOccupati(prenotazioni: Prenotazione[], turno: Turno | readonly Turno[], escludiId?: Id): Map<Id, Prenotazione> {
+  const turni = comeTurni(turno);
   const occ = new Map<Id, Prenotazione>();
   for (const p of prenotazioni) {
-    if (p.id === escludiId || p.turno !== turno || !occupaTavoli(p)) continue;
+    if (p.id === escludiId || !inTurni(p, turni) || !occupaTavoli(p)) continue;
     for (const id of p.tavoliIds) occ.set(id, p);
   }
   return occ;
 }
 
-/** Prenotazioni che occupano già qualcuno dei tavoli scelti nello stesso turno. */
+/**
+ * Prenotazioni che occupano già qualcuno dei tavoli scelti nello stesso turno. Per una prenotazione
+ * "tutta la sera" si passano i suoi turni (`turniDi`).
+ */
 export function conflitti(
   tavoliIds: Id[],
   prenotazioni: Prenotazione[],
-  turno: 1 | 2,
+  turno: Turno | readonly Turno[],
   escludiId?: Id,
 ): Prenotazione[] {
   const occ = tavoliOccupati(prenotazioni, turno, escludiId);
@@ -176,7 +199,8 @@ export interface Proposta {
 export interface RichiestaAssegnazione {
   /** Posti richiesti: le persone più i seggioloni (vedi `postiRichiesti`). */
   persone: number;
-  turno: 1 | 2;
+  /** Turno, o tutti e due per una prenotazione che resta tutta la sera (`turniDi`). */
+  turno: Turno | readonly Turno[];
   /** Sale in cui cercare, già in ordine di preferenza (vedi `saleDaConsiderare`). */
   sale: Sala[];
   tavoli: Tavolo[];
@@ -441,7 +465,7 @@ export function assegnaTutte(r: RichiestaAssegnaTutte): EsitoAssegnaTutte {
       tavoliPrima.length === prima.length &&
       tavoliPrima.every((t) => t.attivo && t.salaId === tavoliPrima[0]!.salaId) &&
       sale.some((s) => s.id === tavoliPrima[0]!.salaId) &&
-      conflitti(prima, lavoro, p.turno, p.id).length === 0 &&
+      conflitti(prima, lavoro, turniDi(p), p.id).length === 0 &&
       (() => {
         const c = postiCombinazione(prima, r.tavoli, r.unioni, r.sale);
         return c.max >= posti && c.ideali - posti <= SPRECO_MASSIMO_ULTIMA_VOLTA;
@@ -454,7 +478,7 @@ export function assegnaTutte(r: RichiestaAssegnaTutte): EsitoAssegnaTutte {
       const [migliore] = suggerisciTavoli({
         persone: posti,
         seggioloni: p.seggioloni ?? 0,
-        turno: p.turno,
+        turno: turniDi(p),
         sale,
         tavoli: r.tavoli,
         unioni: r.unioni,

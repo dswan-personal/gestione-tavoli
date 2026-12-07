@@ -699,3 +699,29 @@ Decisioni dell'utente:
   `COME_TORNARE_INDIETRO.md`.
 - Verificato nell'anteprima: avviso, aggiornamento al tocco, schermata dei dati più nuovi, ripristino della copia.
   Nuovi test in `data/copieSicurezza.test.ts`.
+
+## Impostazioni allineate (2026-12-07, dal titolare)
+
+- Campi delle serate in `.griglia-campi` (due colonne uguali, allineati in basso); "Gruppo grande da" con la
+  spiegazione sotto. Campi orario senza l'aspetto di Safari (`appearance: none`, testo a sinistra). Regola
+  dell'allineamento nel design system. Da guardare su iPhone/iPad veri.
+
+## Tutta la sera e "Disponi i tavoli" come la serata (2026-12-07, deciso dal titolare)
+
+- **Tutta la sera** (`Prenotazione.tuttaSera`, **schema 25**, migrazione senza conversioni): solo al 1° turno, la
+  prenotazione tiene i suoi tavoli anche al 2°. Interruttore nel modulo (con doppio turno e orario del 1° turno),
+  **acceso da solo per i gruppi grandi** (soglia delle Impostazioni), si può spegnere; anche l'importazione
+  dall'agenda lo mette ai gruppi grandi del 1° turno. Si toglie salvando se il turno non è il 1°.
+- Logica: `turniDi` / `nelTurno` in `logic/assegnazioneTavoli.ts`; `tavoliOccupati`, `conflitti`,
+  `seggioloniUsati` e `suggerisciTavoli` accettano anche più turni. Al 2° turno i tavoli di chi resta sono occupati,
+  uniti e con il nome; **non compare nella lista del 2° turno e le persone non si contano due volte** (scelto dal
+  titolare). Dal 2° turno quei tavoli non si spostano né si scambiano ("si sposta dal 1° turno").
+- **"Disponi i tavoli" come la piantina della serata:** prima l'editor mostrava i tavoli separati, dove sono salvati,
+  mentre la serata li disegnava attaccati per le prenotazioni. Ora `EditorPiantina` riceve i gruppi del turno
+  scelto (scelta 1°/2° turno in Modifica sale) e li mostra attaccati (`accostaGruppi` in `logic/piantina.ts`, la
+  stessa funzione della `Piantina`). Trascinando un tavolo del gruppo **si sposta tutto il gruppo** (scelto dal
+  titolare) e le posizioni si salvano attaccate, solo per la serata: le due viste restano uguali.
+- Verificato nel browser (20 dicembre, dati di prova poi tolti): gruppo 45 + 46 unito in tutti e due i turni,
+  spostato insieme e uguale in "Assegna"; al 2° turno non si può dare a un altro; proposte del modulo senza i tavoli
+  presi al 2° turno; 9 + 8 e saletta 18 + 19 disegnati come prima. 230 test.
+

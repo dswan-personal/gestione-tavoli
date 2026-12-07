@@ -10,10 +10,10 @@ import { ErroreValidazione, nuovoId } from '../data/repository';
 import type { Prenotazione } from '../data/tipi';
 import { nomeCombinazione, occupaTavoli, postiCombinazione } from '../logic/assegnazioneTavoli';
 import { copiaPerSerata } from '../logic/disposizione';
-import { accostaTavoli } from '../logic/piantina';
+import { accostaGruppi, accostaTavoli } from '../logic/piantina';
 import { numeriDelleFile } from '../logic/numerazione';
 import { erroriTavolo, erroriUnione } from '../logic/validazione';
-import { ContenitorePiantina, Legenda, Piantina, type Spostamento, type StatoTavolo } from './Piantina';
+import { ContenitorePiantina, Legenda, Piantina, type GruppoTavoli, type Spostamento, type StatoTavolo } from './Piantina';
 import { PulsanteConferma } from './PulsanteConferma';
 
 /** Dove finiscono le modifiche della piantina. */
@@ -142,19 +142,34 @@ interface Props {
   perSempre: boolean;
   /** Contenuto in più nel pannello quando nessun tavolo è selezionato (es. ripristino). */
   extra?: ComponentChildren;
+  /**
+   * Solo per la serata: tavoli uniti per le prenotazioni del turno. Si vedono attaccati come nella piantina della
+   * serata e si spostano insieme; spostandoli, la nuova posizione vale per la serata.
+   */
+  gruppi?: ReadonlyArray<GruppoTavoli>;
+  /** Sopra la piantina, es. la scelta del turno. */
+  sopra?: ComponentChildren;
 }
 
 function numero(v: string): number {
   return v.trim() === '' ? Number.NaN : Number(v);
 }
 
-export function EditorPiantina({ sala, sale, tavoli, unioni, operazioni, esegui, errore, perSempre, extra }: Props) {
+export function EditorPiantina({ sala, sale, tavoli, unioni, operazioni, esegui, errore, perSempre, extra, gruppi, sopra }: Props) {
   const [selezionati, setSelezionati] = useState<Id[]>([]);
   const [avviso, setAvviso] = useState<string | null>(null);
   const tavoliSala = tavoli.filter((t) => t.salaId === sala.id);
   const idsSala = new Set(tavoliSala.map((t) => t.id));
   const unioniSala = unioni.filter((u) => u.tavoliIds.every((id) => idsSala.has(id)));
   const sel = selezionati.filter((id) => idsSala.has(id));
+  // Tavoli uniti per una prenotazione: attaccati come li vede la serata. Si salvano dove si vedono appena si
+  // sposta il gruppo, così le due piantine restano uguali.
+  const gruppiSala = (gruppi ?? []).filter((g) => g.ids.every((id) => idsSala.has(id)));
+  const { posizioni: attaccate } = accostaGruppi(tavoliSala, gruppiSala);
+  const tavoliVisti = tavoliSala.map((t) => {
+    const a = attaccate.get(t.id);
+    return a ? { ...t, ...a } : t;
+  });
 
   const stati = new Map<Id, StatoTavolo>();
   for (const t of tavoliSala) stati.set(t.id, !t.attivo ? 'inattivo' : sel.includes(t.id) ? 'selezionato' : 'libero');
@@ -201,15 +216,18 @@ export function EditorPiantina({ sala, sale, tavoli, unioni, operazioni, esegui,
   return (
     <div class="layout-piantina editor-piantina">
       <div class="editor-piantina__piantina">
+        {sopra}
         <p class="suggerimento">
-          Trascina i tavoli per spostarli (i tavoli uniti e attaccati si spostano insieme). Tocca per selezionare; con due o più tavoli
-          selezionati puoi unirli.
+          Trascina i tavoli per spostarli (i tavoli uniti e attaccati si spostano insieme
+          {gruppiSala.length > 0 ? ', anche quelli uniti per una prenotazione' : ''}). Tocca per selezionare; con due o più
+          tavoli selezionati puoi unirli.
         </p>
         <ContenitorePiantina>
           <Piantina
             sala={sala}
-            tavoli={tavoliSala}
+            tavoli={tavoliVisti}
             unioni={unioniSala}
+            gruppi={gruppiSala}
             stati={stati}
             nomiFisici
             numeri={numeriDelleFile(tavoli, [], FILE_NUMERATE)}

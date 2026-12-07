@@ -183,6 +183,22 @@ describe('prenotazioniDaAgenda', () => {
   });
 });
 
+describe('prenotazioniDaAgenda: tutta la sera', () => {
+  const r = righe('[{"nome":"Grandi","ora":"20:00","persone":12},{"nome":"Piccoli","ora":"20:00","persone":4},{"nome":"Tardi","ora":"21:30","persone":12}]');
+
+  it('il gruppo grande del 1° turno resta tutta la sera; piccolo o del 2° turno no', () => {
+    const nuove = prenotazioniDaAgenda(r, '2026-12-13', turni, 10);
+    expect(nuove[0]).toMatchObject({ turno: 1, tuttaSera: true });
+    expect(nuove[1]).not.toHaveProperty('tuttaSera');
+    expect(nuove[2]).toMatchObject({ turno: 2 });
+    expect(nuove[2]).not.toHaveProperty('tuttaSera');
+  });
+
+  it('senza soglia nessuno resta tutta la sera', () => {
+    expect(prenotazioniDaAgenda(r, '2026-12-13', turni).some((p) => 'tuttaSera' in p)).toBe(false);
+  });
+});
+
 describe('PROMPT_AGENDA.md', () => {
   it("l'esempio del prompt è accettato dall'app", async () => {
     const { default: prompt } = await import('../../PROMPT_AGENDA.md?raw');

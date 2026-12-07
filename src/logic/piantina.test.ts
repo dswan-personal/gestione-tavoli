@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TAVOLI_INIZIALI, TAVOLI_TAVOLONI } from '../data/datiIniziali';
 import type { Tavolo, Unione } from '../data/tipi';
-import { accostaTavoli, accostati, ingombro, tavoliDaSpostareInsieme } from './piantina';
+import { accostaGruppi, accostaTavoli, accostati, ingombro, tavoliDaSpostareInsieme } from './piantina';
 
 const t = (nome: string) => TAVOLI_INIZIALI.find((x) => x.nome === nome)!;
 const applica = (tavoli: Tavolo[]) => {
@@ -54,5 +54,31 @@ describe("spostare i tavoli uniti nell'editor", () => {
     expect(tavoliDaSpostareInsieme(t('10').id, tavoli, [unione([t('10').id, t('9').id])])).toEqual([t('10').id]);
     const doppio = unione([t('5').id, t('5b').id], 'standard');
     expect(tavoliDaSpostareInsieme(t('5b').id, tavoli, [doppio]).sort()).toEqual([t('5').id, t('5b').id].sort());
+  });
+});
+
+describe('accostare gruppi di tavoli', () => {
+  it('due tavoli vicini vengono attaccati', () => {
+    const r = accostaGruppi(TAVOLI_INIZIALI, [{ ids: [t('10').id, t('9').id] }]);
+    expect(r.attaccati.has(0)).toBe(true);
+    expect(r.posizioni.size).toBeGreaterThan(0);
+  });
+
+  it('un gruppo il cui blocco finirebbe sopra un terzo tavolo non viene attaccato', () => {
+    // Tre tavoli in fila su una riga: A e C sono lontani; attaccandoli il blocco copre B.
+    const base = t('9');
+    const larg = base.larghezza;
+    const A = { ...base, id: 'a', x: 0, y: 0 };
+    const B = { ...base, id: 'b', x: larg * 1.5, y: 0 };
+    const C = { ...base, id: 'c', x: larg * 4, y: 0 };
+    const r = accostaGruppi([A, B, C], [{ ids: ['a', 'c'] }]);
+    expect(r.attaccati.has(0)).toBe(false);
+    expect(r.posizioni.size).toBe(0);
+  });
+
+  it('un gruppo con un solo tavolo non viene toccato', () => {
+    const r = accostaGruppi(TAVOLI_INIZIALI, [{ ids: [t('10').id] }]);
+    expect(r.attaccati.size).toBe(0);
+    expect(r.posizioni.size).toBe(0);
   });
 });

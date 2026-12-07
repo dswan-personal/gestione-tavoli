@@ -119,6 +119,8 @@ function normalizzaPrenotazione(p: Prenotazione): Prenotazione {
   if (out.stato !== 'andato_via') delete out.andatoViaAlle;
   else out.andatoViaAlle ??= new Date().toISOString();
   if (out.tavoliIds.length > 0 || !out.salaId) delete out.salaId;
+  // "Tutta la sera" ha senso solo al 1° turno: chi passa al 2° lo perde.
+  if (out.tuttaSera !== true || out.turno !== 1) delete out.tuttaSera;
   // Sedie scelte a mano: valgono solo per i tavoli, le persone e i seggioloni di quando si sono scelte.
   if (out.sedie && !sedieSceltePer(out)) delete out.sedie;
   // Tag: niente elenco vuoto; il motivo solo per chi è da non riprendere.

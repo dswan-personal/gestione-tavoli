@@ -279,11 +279,20 @@ export function confrontaAgenda(righe: RigaAgenda[], delGiorno: Prenotazione[], 
   });
 }
 
-/** Prenotazioni da creare per le righe scelte, nel giorno scelto (turno ricavato dall'orario). */
-export function prenotazioniDaAgenda(righe: RigaAgenda[], data: string, turni: ConfigTurni): NuovaPrenotazione[] {
+/**
+ * Prenotazioni da creare per le righe scelte, nel giorno scelto (turno ricavato dall'orario). I gruppi grandi del
+ * 1° turno restano tutta la sera, come nel modulo.
+ */
+export function prenotazioniDaAgenda(
+  righe: RigaAgenda[],
+  data: string,
+  turni: ConfigTurni,
+  sogliaGruppoGrande = Infinity,
+): NuovaPrenotazione[] {
   return righe.flatMap((r) => {
     const c = r.campi;
     if (!c || !isOra(c.ora)) return [];
+    const turno = turnoPerOra(c.ora, turni);
     return [
       {
         data,
@@ -295,7 +304,8 @@ export function prenotazioniDaAgenda(righe: RigaAgenda[], data: string, turni: C
         ...(c.note ? { note: c.note } : {}),
         ...(c.tag.length > 0 ? { tag: c.tag } : {}),
         tavoliIds: [],
-        turno: turnoPerOra(c.ora, turni),
+        turno,
+        ...(turno === 1 && c.persone >= sogliaGruppoGrande ? { tuttaSera: true as const } : {}),
         stato: 'in_attesa' as const,
       },
     ];

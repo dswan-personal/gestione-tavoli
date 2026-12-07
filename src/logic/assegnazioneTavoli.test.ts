@@ -12,6 +12,8 @@ import {
 import type { Prenotazione, Tavolo } from '../data/tipi';
 import {
   conflitti,
+  nelTurno,
+  turniDi,
   nomeCombinazione,
   postiCombinazione,
   postiRichiesti,
@@ -387,5 +389,61 @@ describe('clienti andati via', () => {
     expect(conflitti([T('12')], [via], 1)).toEqual([]);
     const occupato = pren(['12'], { stato: 'arrivato' });
     expect(conflitti([T('12')], [occupato], 1)).toHaveLength(1);
+  });
+});
+
+describe('tutta la sera', () => {
+  it('turniDi e nelTurno: il 1° turno con tuttaSera sta in tutti e due, gli altri solo nel proprio', () => {
+    expect(turniDi({ turno: 1 })).toEqual([1]);
+    expect(turniDi({ turno: 1, tuttaSera: true })).toEqual([1, 2]);
+    expect(turniDi({ turno: 2 })).toEqual([2]);
+    expect(nelTurno({ turno: 1, tuttaSera: true }, 2)).toBe(true);
+    expect(nelTurno({ turno: 1 }, 2)).toBe(false);
+    expect(nelTurno({ turno: 2 }, 1)).toBe(false);
+    expect(nelTurno({ turno: 2 }, 2)).toBe(true);
+  });
+
+  it('tavoliOccupati al 2° turno include i tavoli di una tuttaSera del 1°, non quelli di una senza; la cancellata non occupa', () => {
+    const sera = pren(['1'], { tuttaSera: true });
+    const normale = pren(['2']);
+    const cancellata = pren(['3'], { tuttaSera: true, stato: 'cancellata' });
+    const occ = tavoliOccupati([sera, normale, cancellata], 2);
+    expect([...occ.keys()]).toEqual([T('1')]);
+    expect(tavoliOccupati([sera, normale, cancellata], [1, 2]).size).toBe(2);
+  });
+
+  it('conflitti: il 2° turno sui tavoli di una tuttaSera è in conflitto, e viceversa', () => {
+    const sera = pren(['1'], { tuttaSera: true });
+    expect(conflitti([T('1')], [sera], 2)).toEqual([sera]);
+    expect(conflitti([T('1')], [pren(['1'])], 2)).toEqual([]);
+    const secondo = pren(['5'], { turno: 2 });
+    expect(conflitti([T('5')], [secondo], [1, 2])).toEqual([secondo]);
+    expect(conflitti([T('5')], [secondo], 1)).toEqual([]);
+  });
+
+  it('suggerisciTavoli con turni [1,2] non propone i tavoli occupati al 2° turno', () => {
+    expect(primo(richiesta(2))?.nome).toBe('2');
+    const secondo = pren(['2'], { turno: 2 });
+    const r = richiesta(2, { turno: [1, 2], prenotazioni: [secondo] });
+    expect(nomi(r)).not.toContain('2');
+    expect(nomi(r).length).toBeGreaterThan(0);
+    expect(nomi(richiesta(2, { turno: 1, prenotazioni: [secondo] }))).toContain('2');
+  });
+
+  it('suggerisciTavoli al 2° turno non propone i tavoli di una tuttaSera del 1°', () => {
+    const sera = pren(['2'], { tuttaSera: true });
+    expect(nomi(richiesta(2, { turno: 2, prenotazioni: [sera] }))).not.toContain('2');
+    expect(nomi(richiesta(2, { turno: 2, prenotazioni: [pren(['2'])] }))).toContain('2');
+  });
+
+  it('seggioloniUsati al 2° turno conta quelli di una tuttaSera del 1°', () => {
+    const sera = pren(['1'], { tuttaSera: true, seggioloni: 2 });
+    const normale = pren(['2'], { seggioloni: 3 });
+    const secondo = pren(['5'], { turno: 2, seggioloni: 1 });
+    const tutte = [sera, normale, secondo];
+    expect(seggioloniUsati(tutte, 1)).toBe(5);
+    expect(seggioloniUsati(tutte, 2)).toBe(3);
+    expect(seggioloniUsati(tutte, [1, 2])).toBe(5);
+    expect(seggioloniUsati(tutte, 2, sera.id)).toBe(1);
   });
 });

@@ -5,7 +5,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ID_SALA_TAVOLONI } from '../data/datiIniziali';
 import type { ColoreSedia, ElementoPianta, Id, Lato, PostoScelto, Sala, Tavolo, Unione } from '../data/tipi';
-import { accostaTavoli, aggancia, contorno, ingombro, tavoliDaSpostareInsieme, type Rettangolo } from '../logic/piantina';
+import { accostaGruppi, aggancia, contorno, ingombro, tavoliDaSpostareInsieme, type Rettangolo } from '../logic/piantina';
 import { postoLibero, tipoDelPosto, type Apparecchiatura, type TipoSedia } from '../logic/sedie';
 import { Icona } from './Icone';
 
@@ -255,17 +255,8 @@ export function Piantina(p: Props) {
   // Tavoli uniti per una prenotazione: in sala si attaccano, quindi sulla piantina si mostrano attaccati
   // (solo nel disegno: le posizioni salvate non cambiano). Se attaccandoli si finisce su un altro tavolo,
   // restano dove sono.
-  const accostamenti = new Map<Id, { x: number; y: number }>();
-  const gruppi = (p.gruppi ?? []).filter((g) => {
-    const membri = p.tavoli.filter((t) => g.ids.includes(t.id));
-    if (membri.length < 2) return false;
-    const sp = accostaTavoli(membri);
-    const accostati = membri.map((t) => ({ ...t, ...sp.find((x) => x.id === t.id) }));
-    const r = contorno(accostati.map((t) => ingombro(t)));
-    if (p.tavoli.some((t) => !g.ids.includes(t.id) && siToccano(ingombro(t), r))) return false;
-    for (const x of sp) accostamenti.set(x.id, { x: x.x, y: x.y });
-    return true;
-  });
+  const { posizioni: accostamenti, attaccati } = accostaGruppi(p.tavoli, p.gruppi ?? []);
+  const gruppi = (p.gruppi ?? []).filter((_g, i) => attaccati.has(i));
 
   const [appenaSpostati, setAppenaSpostati] = useState<ReadonlyMap<Id, Spostamento> | null>(null);
   // Si azzera quando arrivano posizioni diverse (i dati salvati), non a ogni nuovo render del genitore.
@@ -420,8 +411,12 @@ export function Piantina(p: Props) {
   function inizia(e: PointerEvent, t: Tavolo) {
     if (!p.modifica || !svgRef.current || e.button > 0) return;
     e.preventDefault();
-    // Un doppio, o dei tavoli uniti e attaccati, si spostano interi.
+    // Un doppio, o dei tavoli uniti e attaccati, si spostano interi; così anche i tavoli uniti per una
+    // prenotazione ("Disponi i tavoli" della serata).
     const ids = tavoliDaSpostareInsieme(t.id, p.tavoli, p.unioni);
+    for (const g of gruppi) {
+      if (g.ids.some((id) => ids.includes(id))) for (const id of g.ids) if (!ids.includes(id)) ids.push(id);
+    }
     try {
       svgRef.current.setPointerCapture(e.pointerId);
     } catch {
@@ -825,11 +820,6 @@ function sediaCoperta(t: Tavolo, s: Sedia, altri: Rettangolo[]): boolean {
 function pavimentoArco(l: number, h: number): string {
   const r = l / 2;
   return `M 0 ${h} L 0 ${r} A ${r} ${r} 0 0 1 ${l} ${r} L ${l} ${h} Z`;
-}
-
-/** Due rettangoli si sovrappongono (anche di poco). */
-function siToccano(a: Rettangolo, b: Rettangolo): boolean {
-  return a.x < b.x + b.larghezza && b.x < a.x + a.larghezza && a.y < b.y + b.altezza && b.y < a.y + a.altezza;
 }
 
 /** Seggiolone al posto di una sedia: l'icona del set dentro un tondino, sempre dritta. */

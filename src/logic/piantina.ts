@@ -204,3 +204,33 @@ export function tavoliDaSpostareInsieme(id: Id, tavoli: Tavolo[], unioni: Unione
   }
   return [...insieme];
 }
+
+/** Due rettangoli si sovrappongono (anche di poco). */
+export function siSovrappongono(a: Rettangolo, b: Rettangolo): boolean {
+  return a.x < b.x + b.larghezza && b.x < a.x + a.larghezza && a.y < b.y + b.altezza && b.y < a.y + a.altezza;
+}
+
+/**
+ * Tavoli uniti per una prenotazione: in sala si attaccano, quindi sulla piantina si mostrano attaccati.
+ * Restituisce le posizioni dei tavoli da spostare e quali gruppi (indici) si possono attaccare: un gruppo che
+ * attaccandosi finirebbe su un altro tavolo resta com'è. Lo usano la piantina della serata e "Disponi i tavoli",
+ * così le due mostrano gli stessi tavoli attaccati.
+ */
+export function accostaGruppi(
+  tavoli: Tavolo[],
+  gruppi: ReadonlyArray<{ ids: readonly Id[] }>,
+): { posizioni: Map<Id, { x: number; y: number }>; attaccati: Set<number> } {
+  const posizioni = new Map<Id, { x: number; y: number }>();
+  const attaccati = new Set<number>();
+  gruppi.forEach((g, i) => {
+    const membri = tavoli.filter((t) => g.ids.includes(t.id));
+    if (membri.length < 2) return;
+    const sp = accostaTavoli(membri);
+    const accostatiOra = membri.map((t) => ({ ...t, ...sp.find((x) => x.id === t.id) }));
+    const r = contorno(accostatiOra.map((t) => ingombro(t)));
+    if (tavoli.some((t) => !g.ids.includes(t.id) && siSovrappongono(ingombro(t), r))) return;
+    for (const x of sp) posizioni.set(x.id, { x: x.x, y: x.y });
+    attaccati.add(i);
+  });
+  return { posizioni, attaccati };
+}

@@ -140,6 +140,7 @@ export function erroriPrenotazione(p: Prenotazione): string[] {
   if (p.sedie !== undefined && !sedieScelteValide(p.sedie)) e.push('Sedie scelte non valide.');
   if (p.salaId !== undefined && !idValido(p.salaId)) e.push('Sala non valida.');
   if (p.turno !== 1 && p.turno !== 2) e.push('Turno non valido.');
+  if (p.tuttaSera !== undefined && (p.tuttaSera !== true || p.turno !== 1)) e.push('"Tutta la sera" vale solo per il 1° turno.');
   if (!STATI_PRENOTAZIONE.includes(p.stato)) e.push('Stato non valido.');
   if (p.arrivatoAlle !== undefined && !isoValido(p.arrivatoAlle)) e.push('Orario di arrivo non valido.');
   if (p.andatoViaAlle !== undefined && !isoValido(p.andatoViaAlle)) e.push('Orario di uscita non valido.');

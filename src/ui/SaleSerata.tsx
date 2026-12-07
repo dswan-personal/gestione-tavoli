@@ -7,7 +7,8 @@ import { salaDispostaPerSerata } from '../logic/disposizione';
 import { AssegnazioneTavoli } from './AssegnazioneTavoli';
 import { EditorPiantina, operazioniSerata } from './EditorPiantina';
 import { messaggioErrore } from './errori';
-import { sedieTurno, titoloData, type DatiGiorno } from './giorno';
+import { decorazioniPiantina, sedieTurno, titoloData, type DatiGiorno } from './giorno';
+import { nelTurno, occupaTavoli } from '../logic/assegnazioneTavoli';
 import { SedieFuori } from './SedieFuori';
 import { PulsanteConferma } from './PulsanteConferma';
 import { SchedeSale } from './SchedeSale';
@@ -24,6 +25,8 @@ interface Props {
 
 export function SaleSerata({ dati, onCambiato, onModifica, onChiudi }: Props) {
   const [modo, setModo] = useState<Modo>('disponi');
+  /** Turno di cui "Disponi i tavoli" mostra i tavoli uniti per le prenotazioni. */
+  const [turnoDisponi, setTurnoDisponi] = useState<1 | 2>(1);
   const [salaId, setSalaId] = useState<Id>(dati.sale[0]?.id ?? '');
   const [errore, setErrore] = useState<string | null>(null);
   const [avviso, setAvviso] = useState<string | null>(null);
@@ -56,6 +59,21 @@ export function SaleSerata({ dati, onCambiato, onModifica, onChiudi }: Props) {
   const disposta = sala ? salaDispostaPerSerata(dati.serata, sala.id) : false;
 
   const turni: (1 | 2)[] = dati.serata.doppioTurno ? [1, 2] : [1];
+  const turnoVisto: 1 | 2 = dati.serata.doppioTurno ? turnoDisponi : 1;
+  // Tavoli uniti per le prenotazioni del turno (chi resta tutta la sera anche al 2°): gli stessi della serata.
+  const gruppiTurno = decorazioniPiantina(
+    dati.prenotazioni.filter((p) => occupaTavoli(p) && nelTurno(p, turnoVisto) && p.tavoliIds.length > 1),
+    dati,
+  ).gruppi;
+  const sceltaTurno = dati.serata.doppioTurno && (
+    <div class="schede-sale" role="tablist" aria-label="Turno">
+      {turni.map((t) => (
+        <button key={t} type="button" role="tab" class="schede-sale__voce" aria-selected={turnoVisto === t} onClick={() => setTurnoDisponi(t)}>
+          {t}° turno · {t === 1 ? dati.serata.inizioTurno1 : dati.serata.inizioTurno2}
+        </button>
+      ))}
+    </div>
+  );
   const sedieFuori = turni.map((t) => (
     <SedieFuori key={t} apparecchiatura={sedieTurno(dati, t)} titolo={turni.length > 1 ? `Sedie fuori · ${t}° turno` : 'Sedie fuori'} />
   ));
@@ -138,6 +156,8 @@ export function SaleSerata({ dati, onCambiato, onModifica, onChiudi }: Props) {
               esegui={esegui}
               errore={errore}
               perSempre={false}
+              gruppi={gruppiTurno}
+              sopra={sceltaTurno}
               extra={
                 <>
                   {sedieFuori}

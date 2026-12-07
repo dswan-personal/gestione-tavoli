@@ -1,7 +1,7 @@
 import { getDati } from '../data';
 import type { NomeIcona } from './iconeDati';
 import type { TagPrenotazione, Id, Impostazioni, Prenotazione, Sala, Serata, StatoPrenotazione, Tavolo, Unione } from '../data/tipi';
-import { nomeCombinazione } from '../logic/assegnazioneTavoli';
+import { nelTurno, nomeCombinazione } from '../logic/assegnazioneTavoli';
 import { piantinaSerata } from '../logic/disposizione';
 import { nomeConNumeri, numeriDelleFile } from '../logic/numerazione';
 import { FILE_NUMERATE, ID_SALA_TAVOLONI, SEDIE_DEL_LOCALE } from '../data/datiIniziali';
@@ -32,7 +32,7 @@ export const NOMI_STATO: Record<StatoPrenotazione, string> = {
  * un numero per ogni tavolo che vedono (con 10, 9 e 8 uniti, il 7 diventa il 9).
  */
 export function numeriTurno(d: Pick<DatiGiorno, 'tavoli' | 'prenotazioni'>, turno: 1 | 2): Map<Id, string> {
-  return numeriDelleFile(d.tavoli, d.prenotazioni.filter((p) => p.turno === turno), FILE_NUMERATE);
+  return numeriDelleFile(d.tavoli, d.prenotazioni.filter((p) => nelTurno(p, turno)), FILE_NUMERATE);
 }
 
 /** Nome di un gruppo di tavoli nel turno: il numero dei camerieri, altrimenti i nomi dei tavoli ("10 + 9"). */
@@ -128,7 +128,7 @@ export function decorazioniPiantina(
 
 /** Sedie di un turno: quante restano fuori e quante mancano. */
 export function sedieTurno(d: Pick<DatiGiorno, 'tavoli' | 'unioni' | 'prenotazioni'> & Partial<Pick<DatiGiorno, 'sale'>>, turno: 1 | 2): Apparecchiatura {
-  return decorazioniPiantina(d.prenotazioni.filter((p) => p.turno === turno && p.tavoliIds.length > 0), d).apparecchiatura;
+  return decorazioniPiantina(d.prenotazioni.filter((p) => nelTurno(p, turno) && p.tavoliIds.length > 0), d).apparecchiatura;
 }
 
 /** Nome e icona di ogni tag della prenotazione (design system: pagina Icone). */

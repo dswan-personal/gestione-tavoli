@@ -99,7 +99,7 @@ function pulisciUnione(o: Grezzo): Unione {
 function pulisciPrenotazione(o: Grezzo): Prenotazione {
   const p = scegli<Prenotazione>(o, [
     'id', 'data', 'ora', 'nome', 'persone', 'seggioloni', 'telefono', 'note', 'tavoliIds', 'salaId',
-    'turno', 'stato', 'arrivatoAlle', 'andatoViaAlle', 'creataIl', 'modificataIl', 'tag', 'motivoBlocco', 'sedie',
+    'turno', 'tuttaSera', 'stato', 'arrivatoAlle', 'andatoViaAlle', 'creataIl', 'modificataIl', 'tag', 'motivoBlocco', 'sedie',
   ]);
   if (isOggetto(p.sedie)) {
     const s = scegli<SedieScelte>(p.sedie, ['tavoliIds', 'persone', 'seggioloni', 'lati']);

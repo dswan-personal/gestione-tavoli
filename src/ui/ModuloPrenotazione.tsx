@@ -11,6 +11,7 @@ import {
   postiCombinazione,
   postiRichiesti,
   seggioloniUsati,
+  turniDi,
 } from '../logic/assegnazioneTavoli';
 import { cercaClienti, clientiNoti, segnalazioneTelefono, type ClienteNoto } from '../logic/clienti';
 import { TAG_PRENOTAZIONE, type TagPrenotazione } from '../data/tipi';
@@ -50,6 +51,8 @@ export function ModuloPrenotazione({ dati, iniziale, predefiniti, onChiudi, onSa
   const [salaId, setSalaId] = useState<Id | undefined>(iniziale?.salaId);
   const [tag, setTag] = useState<TagPrenotazione[]>(iniziale?.tag ?? []);
   const [motivoBlocco, setMotivoBlocco] = useState(iniziale?.motivoBlocco ?? '');
+  /** "Tutta la sera" scelto a mano; `null` = automatico (acceso per i gruppi grandi). */
+  const [tuttaSeraScelta, setTuttaSeraScelta] = useState<boolean | null>(iniziale ? iniziale.tuttaSera === true : null);
   /** Tutte le prenotazioni salvate: clienti già noti e numeri segnati "da non riprendere". */
   const [storico, setStorico] = useState<Prenotazione[]>([]);
   const [clienti, setClienti] = useState<ClienteNoto[]>([]);
@@ -81,9 +84,12 @@ export function ModuloPrenotazione({ dati, iniziale, predefiniti, onChiudi, onSa
 
   const personeValide = Number.isInteger(persone) && persone >= 1 && persone <= LIMITI.persone;
   const turno = isOra(ora) ? turnoPerOra(ora, dati.serata) : 1;
+  // Solo al 1° turno: i tavoli restano anche al 2°. Di solito per i gruppi grandi, che il 2° turno non lo fanno.
+  const tuttaSera = turno === 1 && (tuttaSeraScelta ?? persone >= dati.impostazioni.sogliaGruppoGrande);
+  const turni = turniDi({ turno, ...(tuttaSera ? { tuttaSera: true as const } : {}) });
   // Ogni seggiolone occupa un posto al tavolo.
   const postiNecessari = postiRichiesti({ persone, seggioloni });
-  const seggioloniLiberi = dati.impostazioni.seggioloni - seggioloniUsati(dati.prenotazioni, turno, iniziale?.id);
+  const seggioloniLiberi = dati.impostazioni.seggioloni - seggioloniUsati(dati.prenotazioni, turni, iniziale?.id);
   const posti = postiCombinazione(tavoliIds, dati.tavoli, dati.unioni, dati.sale);
 
   const suggeriti = iniziale || suggerimentiChiusi ? [] : cercaClienti(clienti, nome);
@@ -110,6 +116,7 @@ export function ModuloPrenotazione({ dati, iniziale, predefiniti, onChiudi, onSa
       seggioloni,
       tavoliIds: [],
       turno,
+      ...(tuttaSera ? { tuttaSera: true as const } : {}),
       stato: 'in_attesa',
       creataIl: '9999',
       modificataIl: '9999',
@@ -123,15 +130,15 @@ export function ModuloPrenotazione({ dati, iniziale, predefiniti, onChiudi, onSa
       sogliaGruppoGrande: dati.impostazioni.sogliaGruppoGrande,
     });
     return !esito.senzaTavolo.includes(finta.id);
-  }, [tavoliIds.length, salaId, personeValide, ora, persone, seggioloni, turno, dati, iniziale?.id]);
+  }, [tavoliIds.length, salaId, personeValide, ora, persone, seggioloni, turno, tuttaSera, dati, iniziale?.id]);
 
   // Tavoli liberi adatti, da scegliere con un tocco (facoltativo).
   const proposte = useMemo(
     () =>
       tavoliIds.length > 0 || salaId || !personeValide || !isOra(ora)
         ? []
-        : tavoliAdatti(dati, { persone, seggioloni, turno, escludiId: iniziale?.id }),
-    [tavoliIds.length, salaId, personeValide, ora, persone, seggioloni, turno, dati, iniziale?.id],
+        : tavoliAdatti(dati, { persone, seggioloni, turno, tuttaSera, escludiId: iniziale?.id }),
+    [tavoliIds.length, salaId, personeValide, ora, persone, seggioloni, turno, tuttaSera, dati, iniziale?.id],
   );
 
   async function salva(e: Event) {
@@ -146,10 +153,13 @@ export function ModuloPrenotazione({ dati, iniziale, predefiniti, onChiudi, onSa
           : `In questo turno resta ${seggioloniLiberi === 1 ? '1 seggiolone libero' : `${seggioloniLiberi} seggioloni liberi`}.`,
       );
     }
-    const occupanti = conflitti(tavoliIds, dati.prenotazioni, turno, iniziale?.id);
+    const occupanti = conflitti(tavoliIds, dati.prenotazioni, turni, iniziale?.id);
     if (occupanti.length > 0) {
+      const chi = occupanti.map((p) => `${p.nome} (${p.ora})`).join(', ');
       return setErrore(
-        `Nel nuovo turno il tavolo è già occupato da: ${occupanti.map((p) => `${p.nome} (${p.ora})`).join(', ')}. Togli il tavolo e riassegnalo dalla piantina.`,
+        turni.length > 1
+          ? `Per tutta la sera il tavolo è già occupato da: ${chi}. Togli il tavolo e riassegnalo dalla piantina, oppure spegni «Tutta la sera».`
+          : `Nel nuovo turno il tavolo è già occupato da: ${chi}. Togli il tavolo e riassegnalo dalla piantina.`,
       );
     }
     const campi: NuovaPrenotazione = {
@@ -165,6 +175,7 @@ export function ModuloPrenotazione({ dati, iniziale, predefiniti, onChiudi, onSa
       tavoliIds,
       salaId,
       turno,
+      tuttaSera: tuttaSera ? true : undefined,
       stato,
     };
     setSalvataggio(true);
@@ -312,6 +323,14 @@ export function ModuloPrenotazione({ dati, iniziale, predefiniti, onChiudi, onSa
                 2° turno {dati.serata.inizioTurno2}
               </button>
             </div>
+          )}
+          {dati.serata.doppioTurno && turno === 1 && (
+            <label class="campo-spunta">
+              <input type="checkbox" checked={tuttaSera} onChange={(e) => setTuttaSeraScelta(e.currentTarget.checked)} />
+              <span>
+                Tutta la sera <span class="sottotitolo">· i tavoli restano anche al 2° turno</span>
+              </span>
+            </label>
           )}
 
           <div class="riepilogo-tavolo" aria-live="polite">

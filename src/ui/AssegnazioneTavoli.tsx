@@ -14,6 +14,7 @@ import {
   postiCombinazione,
   postiRichiesti,
   tavoliOccupati,
+  turniDi,
 } from '../logic/assegnazioneTavoli';
 import { calcolaAssegnazione, tavoliAdatti } from './assegnaAutomatica';
 import { messaggioErrore } from './errori';
@@ -98,12 +99,20 @@ export function AssegnazioneTavoli(props: Props) {
   // "Togli tutti i tavoli": tutta la serata (come "Assegna tavoli"), ma non chi è già seduto.
   const daTogliere = dati.prenotazioni.filter((p) => p.stato === 'in_attesa' && (p.tavoliIds.length > 0 || p.salaId));
   const occupanti = tavoliOccupati(dati.prenotazioni, turnoVisto);
+  /** Prenotazioni del turno visto: le altre sul piano sono quelle del 1° turno che restano tutta la sera. */
+  const idsDelTurno = new Set(delTurno.map((p) => p.id));
+  const restaDal1 = (p: Prenotazione) => !idsDelTurno.has(p.id);
+  /** Tavoli già presi per `p`: chi resta tutta la sera ha bisogno dei tavoli liberi anche al 2° turno. */
+  const occupantiPer = (p: Prenotazione) =>
+    serata.doppioTurno && turniDi(p).length > 1 ? tavoliOccupati(dati.prenotazioni, turniDi(p)) : occupanti;
   const scelta = delTurno.find((p) => p.id === sceltaId) ?? null;
   const conBozza = (p: Prenotazione): Prenotazione =>
     bozzaSedie && p.id === sceltaId
       ? { ...p, sedie: { tavoliIds: p.tavoliIds, persone: p.persone, seggioloni: p.seggioloni ?? 0, lati: bozzaSedie } }
       : p;
-  const decorazioni = decorazioniPiantina(conTavolo.map(conBozza), dati);
+  // Al 2° turno si disegnano anche i tavoli di chi resta dal 1° (uniti e con il nome).
+  const dal1 = [...new Set(occupanti.values())].filter(restaDal1);
+  const decorazioni = decorazioniPiantina([...conTavolo, ...dal1].map(conBozza), dati);
 
   // Cambiando prenotazione (o tavolo) la bozza delle sedie si chiude.
   const chiaveScelta = scelta ? `${scelta.id}:${scelta.tavoliIds.join('|')}:${scelta.persone}:${scelta.seggioloni ?? 0}` : '';
@@ -147,10 +156,19 @@ export function AssegnazioneTavoli(props: Props) {
   const tavoliSala = sala ? dati.tavoli.filter((t) => t.salaId === sala.id) : [];
 
   // Tavoli liberi adatti alla prenotazione scelta: in elenco e "proposti" sulla piantina.
-  const adatti = scelta && !unisci ? tavoliAdatti(dati, { persone: scelta.persone, seggioloni: scelta.seggioloni, turno: turnoVisto, escludiId: scelta.id }) : [];
+  const adatti =
+    scelta && !unisci
+      ? tavoliAdatti(dati, {
+          persone: scelta.persone,
+          seggioloni: scelta.seggioloni,
+          turno: turnoVisto,
+          tuttaSera: serata.doppioTurno && scelta.tuttaSera === true,
+          escludiId: scelta.id,
+        })
+      : [];
   const proposti = new Set(adatti.flatMap((a) => a.tavoliIds).filter((id) => !scelta?.tavoliIds.includes(id)));
   const libero = liberoId && !scelta && !occupanti.has(liberoId) ? dati.tavoli.find((t) => t.id === liberoId && t.attivo) : undefined;
-  const liberiScelti = libero ? tavoliDa(libero.id, '') : [];
+  const liberiScelti = libero ? tavoliDa(libero.id) : [];
 
   // Stato dei tavoli: chi è seduto dove, e la prenotazione scelta in evidenza.
   const stati = new Map<Id, StatoTavolo>();
@@ -174,7 +192,8 @@ export function AssegnazioneTavoli(props: Props) {
               : 'prenotato',
       );
       note.set(t.id, occ.nome.slice(0, 10));
-      trascinabili.add(t.id);
+      // Chi resta dal 1° turno si sposta dal 1° turno.
+      if (!restaDal1(occ)) trascinabili.add(t.id);
     } else if (liberiScelti.includes(t.id)) {
       stati.set(t.id, 'selezionato');
     } else if (proposti.has(t.id)) {
@@ -197,11 +216,13 @@ export function AssegnazioneTavoli(props: Props) {
   }
 
   /** Tavoli da dare toccando `id`: un doppio libero si prende intero. */
-  function tavoliDa(id: Id, perId: Id): Id[] {
+  function tavoliDa(id: Id, per?: Prenotazione): Id[] {
+    const perId = per?.id;
     const doppio = dati.unioni.find((u) => u.tipo === 'standard' && u.tavoliIds.includes(id));
     if (!doppio) return [id];
+    const occ = per ? occupantiPer(per) : occupanti;
     const liberi = doppio.tavoliIds.every((x) => {
-      const o = occupanti.get(x);
+      const o = occ.get(x);
       return !o || o.id === perId;
     });
     return liberi ? doppio.tavoliIds.filter((x) => dati.tavoli.some((t) => t.id === x && t.attivo)) : [id];
@@ -211,7 +232,18 @@ export function AssegnazioneTavoli(props: Props) {
   function assegna(p: Prenotazione, tavoloId: Id) {
     const t = dati.tavoli.find((x) => x.id === tavoloId);
     if (!t || !t.attivo) return;
-    const occ = occupanti.get(tavoloId);
+    const occupantiP = occupantiPer(p);
+    const occ = occupantiP.get(tavoloId);
+    // Tavoli che non si possono scambiare: di chi resta dal 1° turno, o presi al 2° turno da un'altra prenotazione
+    // (per chi resta tutta la sera).
+    if (occ && occ.id !== p.id && restaDal1(occ)) {
+      setMessaggio({ tipo: 'errore', testo: `Il tavolo ${t.nome} è di ${occ.nome}, che resta tutta la sera.` });
+      return;
+    }
+    if (occ && occ.id !== p.id && occupanti.get(tavoloId)?.id !== occ.id) {
+      setMessaggio({ tipo: 'errore', testo: `${p.nome} resta tutta la sera, ma al 2° turno il tavolo ${t.nome} è di ${occ.nome}.` });
+      return;
+    }
 
     if (unisci && p.tavoliIds.length > 0) {
       if (occ && occ.id !== p.id) {
@@ -228,13 +260,13 @@ export function AssegnazioneTavoli(props: Props) {
         ? p.tavoliIds.length > 1
           ? p.tavoliIds.filter((x) => x !== tavoloId)
           : p.tavoliIds
-        : [...p.tavoliIds, ...tavoliDa(tavoloId, p.id).filter((x) => !p.tavoliIds.includes(x))];
+        : [...p.tavoliIds, ...tavoliDa(tavoloId, p).filter((x) => !p.tavoliIds.includes(x))];
       void salvaTutte([{ ...p, tavoliIds: nuovi, salaId: undefined }]);
       return;
     }
 
     if (occ?.id === p.id) return;
-    const nuovi = tavoliDa(tavoloId, p.id);
+    const nuovi = tavoliDa(tavoloId, p);
     if (occ) {
       if (p.tavoliIds.length === 0) {
         setMessaggio({
@@ -255,7 +287,7 @@ export function AssegnazioneTavoli(props: Props) {
     }
     // I tavoli presi devono essere tutti liberi (o già suoi).
     const liberi = nuovi.filter((x) => {
-      const o = occupanti.get(x);
+      const o = occupantiP.get(x);
       return !o || o.id === p.id;
     });
     void salvaTutte([{ ...p, tavoliIds: liberi, salaId: undefined }]);
@@ -359,7 +391,8 @@ export function AssegnazioneTavoli(props: Props) {
       return;
     }
     const occ = occupanti.get(id);
-    if (occ) setSceltaId(occ.id);
+    if (occ && restaDal1(occ)) setMessaggio({ tipo: 'ok', testo: `${occ.nome} resta qui tutta la sera: si sposta dal 1° turno.` });
+    else if (occ) setSceltaId(occ.id);
     else if (props.tavoloLibero) setLiberoId(liberoId === id ? null : id);
   }
 
@@ -451,7 +484,7 @@ export function AssegnazioneTavoli(props: Props) {
                 onGiro={(g) => setGiri((x) => (x[sala.id] === g ? x : { ...x, [sala.id]: g }))}
                 onPremi={(id, e) => {
                   const occ = occupanti.get(id);
-                  if (occ) inizia(occ, e, true);
+                  if (occ && !restaDal1(occ)) inizia(occ, e, true);
                 }}
                 etichetta={`Assegna i tavoli: ${sala.nome}`}
               />
