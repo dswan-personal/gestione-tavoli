@@ -116,6 +116,10 @@ Regole grafiche dell'app. Valgono per ogni pagina nuova e per ogni modifica alla
   tavolo). Mai a "T".
 - **Seggiolone:** prende il posto di una sedia (a capotavola, se c'è): al suo posto l'icona del set nel tondino,
   sempre dritta. La sedia che lascia si conta tra quelle che avanzano.
+- **Sedie scelte a mano:** nella scheda della prenotazione, schema del tavolo (rovere, con il numero) e i quattro
+  lati attorno, orientati come la piantina sullo schermo. Ogni sedia è un tasto con il disegno della piantina;
+  quella scelta ha il bordo terracotta. "+" e "Sposta qui" tratteggiati. Il conto sotto è rosso se non torna.
+  Le sedie libere lasciate al tavolo sono tratteggiate.
 - **Sedie che avanzano:** riquadro accanto alla piantina della serata, con il numero grande per sopra (sala e
   saletta) e per la sala tavoloni, e sotto quali sono.
 - **Divanetti** lungo i muri tra le colonne; **colonne** dei due lati alla stessa altezza; **forma della sala**
