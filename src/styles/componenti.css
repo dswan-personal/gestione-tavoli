@@ -110,6 +110,34 @@ textarea:focus-visible {
   flex-wrap: wrap;
 }
 
+/*
+ * Campi dello stesso livello in colonne uguali, due per riga. I campi stanno allineati in basso: se un'etichetta
+ * va a capo, il suo campo non scende rispetto agli altri.
+ */
+.griglia-campi {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--spazio-3);
+  align-items: end;
+}
+
+/*
+ * Orari: Safari (iPhone, iPad) disegna il campo a modo suo, con altezza e larghezza proprie e il testo al
+ * centro. Così resta come gli altri campi: stessa altezza, larghezza della colonna, testo a sinistra.
+ */
+input[type='time'] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  min-width: 0;
+  text-align: left;
+}
+
+input[type='time']::-webkit-date-and-time-value {
+  text-align: left;
+  margin: 0;
+}
+
 .campo-spunta {
   display: flex;
   align-items: center;

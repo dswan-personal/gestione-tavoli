@@ -230,7 +230,7 @@ export function Impostazioni() {
           <input type="checkbox" checked={doppio} onChange={(e) => setDoppio(e.currentTarget.checked)} />
           <span>Doppio turno di solito</span>
         </label>
-        <div class="riga-campi">
+        <div class="griglia-campi">
           <label class="campo">
             <span>Inizio 1° turno</span>
             <input type="time" required value={turno1} onInput={(e) => setTurno1(e.currentTarget.value)} />
@@ -240,7 +240,7 @@ export function Impostazioni() {
             <input type="time" required value={turno2} onInput={(e) => setTurno2(e.currentTarget.value)} />
           </label>
           <label class="campo">
-            <span>Gruppo grande da (persone)</span>
+            <span>Gruppo grande da</span>
             <input
               type="number"
               inputMode="numeric"
@@ -264,7 +264,9 @@ export function Impostazioni() {
             />
           </label>
         </div>
-        <p class="sottotitolo">I gruppi grandi vanno prima nella sala tavoloni, quando è aperta.</p>
+        <p class="sottotitolo">
+          Da quante persone un gruppo è grande: va prima nella sala tavoloni, quando è aperta.
+        </p>
         <div class="azioni">
           <button type="submit" class="primario">
             Salva

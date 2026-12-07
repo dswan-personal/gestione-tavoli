@@ -51,6 +51,11 @@ Regole grafiche dell'app. Valgono per ogni pagina nuova e per ogni modifica alla
 - Griglia da 4 px. Raggi: 6 (chip, campi), 10 (bottoni, righe, tavoli), 16 (card e pannelli), pillola (chip
   dei tag, con parsimonia).
 - Anello di focus terracotta, 2 px con 2 px di distacco.
+- **Elementi dello stesso livello allineati** (indicazione del titolare): campi affiancati della stessa
+  importanza hanno la stessa larghezza e stanno alla stessa altezza, anche se un'etichetta va a capo
+  (`.griglia-campi`: colonne uguali, campi allineati in basso). Etichette brevi; le spiegazioni vanno nel testo
+  sotto. Nessun campo deve risultare sproporzionato sul telefono: gli orari hanno la stessa forma degli altri
+  campi anche su Safari.
 
 ## Icone
 
