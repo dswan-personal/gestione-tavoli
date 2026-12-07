@@ -793,8 +793,11 @@ function sedieDaDisegnare(t: Tavolo, a: Apparecchiatura | undefined): Sedia[] {
   // quello che si vede è quello che si conta.
   const posti = a.sedieAlTavolo.get(t.id);
   if (!posti) return out;
-  return out.map((s, i) => {
+  // Sedie che non servono: restano al tavolo tratteggiate; quelle portate a un altro tavolo non si vedono.
+  return out.flatMap((s, i) => {
     const q = posti[i];
+    if (q === 'spostata') return [];
+    if (q === 'libera') return [{ ...s, aggiuntiva: true }];
     if (q === 'seggiolone') return { ...s, seggiolone: true };
     if (q === 'nera' || q === 'verde' || q === 'verde-senza') return { ...s, colore: COLORE_TIPO[q], braccioli: q !== 'verde-senza' };
     return s;

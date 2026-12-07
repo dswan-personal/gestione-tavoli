@@ -97,17 +97,39 @@ describe('sedie della serata', () => {
     expect(a.fuori.tavoloni['verde-senza']).toBe(2);
   });
 
-  it('ai tavoli senza divanetto tante sedie quante persone', () => {
-    // Una persona sola all'8 e in saletta: una sedia, l'altra va fuori.
+  it('con meno persone le sedie restano al tavolo: quelle in più sono libere (tratteggiate) e si contano', () => {
+    // Una persona sola all'8 e in saletta: le sedie restano, una per tavolo è libera.
     const uno = pren(['t-8'], 1);
     const saletta = pren(['t-saletta-18'], 1);
     const a = apparecchia(richiesta([uno, saletta]));
-    expect(a.sedieGruppi.filter((s) => s.tavoloId === 't-8')).toHaveLength(1);
-    expect(a.sedieGruppi.filter((s) => s.tavoloId === 't-saletta-18')).toHaveLength(1);
+    expect(a.tavoliInGruppo.size).toBe(0);
+    expect(a.sedieAlTavolo.get('t-8')!.filter((x) => x === 'libera')).toHaveLength(1);
+    expect(a.sedieAlTavolo.get('t-saletta-18')!.filter((x) => x === 'libera')).toHaveLength(1);
     expect(a.fuori.sopra.nera).toBe(2);
-    // Due persone al 6 + 6b (4 sedie): due sedie.
-    const due = pren(['t-6', 't-6b'], 2);
-    expect(apparecchia(richiesta([due])).sedieGruppi).toHaveLength(2);
+    // 4 persone al 6 + 6b (6 sedie): libere le due verdi a capotavola.
+    const b = apparecchia(richiesta([pren(['t-6', 't-6b'], 4)]));
+    const tutte = [...b.sedieAlTavolo.values()].flat();
+    expect(tutte.filter((x) => x === 'libera')).toHaveLength(2);
+    expect(tutte.filter((x) => x === 'verde-senza')).toHaveLength(4);
+    expect(b.fuori.sopra.verde).toBe(2);
+  });
+
+  it('ai tavoli uniti le sedie in più si prendono tra quelle libere dello stesso tipo, anche da un altro tavolo', () => {
+    // 6 persone a 8 + 9 (4 nere): le 2 nere libere al 10 (una persona sola) vanno lì, non le verdi da fuori.
+    const unito = pren(['t-8', 't-9'], 6);
+    const solo = pren(['t-10'], 1);
+    const a = apparecchia(richiesta([unito, solo], [{ ids: unito.tavoliIds, prenotazioneId: unito.id }]));
+    expect(a.sedieGruppi.map((s) => s.tipo)).toEqual(['nera', 'nera', 'nera', 'nera', 'nera', 'nera']);
+    // Al 10 le due nere prese non si vedono più.
+    expect(a.sedieAlTavolo.get('t-10')!.filter((x) => x === 'spostata')).toHaveLength(2);
+    expect(a.sedieAlTavolo.get('t-10')!.filter((x) => x === 'libera')).toHaveLength(0);
+    expect(a.fuori.sopra).toEqual({ nera: 0, verde: 0, 'verde-senza': 2 });
+    expect(a.mancanti).toEqual([]);
+    // Con una sedia nera libera anche in saletta, si prendono prima quelle della stessa sala.
+    const saletta = pren(['t-saletta-18'], 1);
+    const b = apparecchia(richiesta([unito, solo, saletta], [{ ids: unito.tavoliIds, prenotazioneId: unito.id }]));
+    expect(b.sedieAlTavolo.get('t-saletta-18')).toContain('libera');
+    expect(b.sedieAlTavolo.get('t-10')!.filter((x) => x === 'spostata')).toHaveLength(2);
   });
 
   it('ai tavoli a muro con il divanetto le sedie restano quelle del tavolo', () => {
@@ -185,11 +207,12 @@ describe('sedie della serata', () => {
   });
 
   it('il seggiolone prende il posto di una sedia', () => {
-    // 3 + 1 al 6 + 6b (6 sedie): 3 sedie e il seggiolone; le altre 3 vanno fuori.
+    // 3 + 1 al 6 + 6b (6 sedie): 3 sedie e il seggiolone; le altre 2 restano libere, quella del seggiolone va fuori.
     const famiglia = pren(['t-6', 't-6b'], 3, { seggioloni: 1 });
     const a = apparecchia(richiesta([famiglia]));
-    expect(a.sedieGruppi).toHaveLength(3);
-    expect(a.seggioloniGruppi).toHaveLength(1);
+    const alTavolo = [...a.sedieAlTavolo.values()].flat();
+    expect(alTavolo.filter((x) => x === 'seggiolone')).toHaveLength(1);
+    expect(alTavolo.filter((x) => x === 'libera')).toHaveLength(2);
     const fuoriSopra = (x: typeof a) => x.fuori.sopra.nera + x.fuori.sopra.verde + x.fuori.sopra['verde-senza'];
     expect(fuoriSopra(a)).toBe(2 + 3);
     // 5 + 1 al 6 + 6b: le 6 sedie tornano, il seggiolone ne sostituisce una che va fuori.

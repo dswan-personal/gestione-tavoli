@@ -635,3 +635,16 @@ Decisioni dell'utente:
 - Deciso dal titolare: **si tengono le sedie già ai tavoli.** Se bastano (meno persone), si tengono quelle con
   meno tipi; se non bastano si usano tutte e le mancanti si prendono fuori con meno tipi nuovi possibile (prima
   i tipi già al tavolo). Es. 1 + 2 per 5: le 2 verdi e la verde senza braccioli che ci sono.
+
+## Sedie libere al tavolo e sedie prese dagli altri tavoli (2026-12-07, segnalati dal titolare)
+
+- **Con meno persone le sedie restano al tavolo.** Prima un tavolo con meno persone delle sedie diventava un
+  gruppo e le sedie in più sparivano. Ora restano lì, **tratteggiate** (`'libera'` in `sedieAlTavolo`), e si
+  contano tra quelle fuori. Prima si liberano i capotavola: le sedie senza sedie di fronte, poi quelle dei lati
+  con meno sedie. Es. 6 + 6b per 4: libere le 2 verdi con braccioli in testa. Il gruppo resta solo quando le
+  persone sono più dei posti (e nella sala tavoloni).
+- **Le sedie in più si prendono prima dello stesso tipo, anche da un altro tavolo.** Prima il tipo delle sedie da
+  aggiungere ai tavoli uniti si decideva prima di sapere quali sedie avanzavano agli altri tavoli. Così 8 + 9 per 6
+  prendeva 2 verdi senza braccioli anche con 2 nere libere. Ora le preferenze si calcolano alla fine. Si prendono
+  prima quelle che non sono a nessun tavolo, poi quelle libere agli altri tavoli, prima nella stessa sala. Una
+  sedia presa da un altro tavolo lì non si disegna più (`'spostata'`). Test in `sedie.test.ts`.

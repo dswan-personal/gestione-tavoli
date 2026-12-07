@@ -28,8 +28,12 @@ export interface SediaDisegnata {
   tavoloId: Id;
 }
 
-/** Cosa c'è a un posto di un tavolo: una sedia di un tipo, una sedia senza colore (non si conta) o il seggiolone. */
-export type PostoAlTavolo = TipoSedia | 'senza-colore' | 'seggiolone' | 'da-prendere';
+/**
+ * Cosa c'è a un posto di un tavolo: una sedia di un tipo, una sedia senza colore (non si conta), il seggiolone,
+ * una sedia del tavolo che non serve (`libera`: resta lì, tratteggiata, e si conta tra quelle libere) o che è
+ * stata portata a un altro tavolo (`spostata`: non si disegna).
+ */
+export type PostoAlTavolo = TipoSedia | 'senza-colore' | 'seggiolone' | 'da-prendere' | 'libera' | 'spostata';
 
 /** Dove sta un seggiolone di un gruppo: al posto di una sedia. */
 export interface PostoSeggiolone {
@@ -247,7 +251,13 @@ export function apparecchia(r: RichiestaApparecchiatura): Apparecchiatura {
     for (const k of TIPI_SEDIA) fuori[r.zonaDi(t.salaId)][k] -= c[k];
   }
 
-  const richieste: { zona: Zona; preferenze: TipoSedia[]; quante: number; chi: string; assegna: (tipi: TipoSedia[]) => void }[] = [];
+  // Le preferenze si calcolano quando si prendono le sedie: allora si sa quali sono libere in tutta la serata.
+  const richieste: { zona: Zona; salaId: Id; preferenze: () => TipoSedia[]; quante: number; chi: string; assegna: (tipi: TipoSedia[], ripiego: TipoSedia) => void }[] = [];
+  // Sedie libere lasciate ai tavoli (contate anche in `fuori`): si prendono solo quando le altre sono finite.
+  const lasciate: Record<Zona, Record<TipoSedia, { lista: PostoAlTavolo[]; k: number; salaId: Id }[]>> = {
+    sopra: { nera: [], verde: [], 'verde-senza': [] },
+    tavoloni: { nera: [], verde: [], 'verde-senza': [] },
+  };
   const tavoliInGruppo = new Set<Id>();
   const sedieGruppi: SediaDisegnata[] = [];
   const seggioloniGruppi: PostoSeggiolone[] = [];
@@ -255,12 +265,11 @@ export function apparecchia(r: RichiestaApparecchiatura): Apparecchiatura {
   const aggiuntiveUsate = new Map<Id, number>();
   const tavoliDi = (p: Prenotazione) => p.tavoliIds.map((id) => perId.get(id)).filter((t): t is Tavolo => t !== undefined);
 
-  // A un tavolo senza divanetto ci sono tante sedie quante persone, né una di più né una di meno (2026-12-05).
-  // Quando le sedie configurate non tornano (meno persone, o più di quelle che le aggiuntive coprono) e nella
-  // sala tavoloni, il tavolo si tratta come un gruppo: le sedie si dispongono attorno, quelle che avanzano
-  // vanno fuori e si contano. Ai tavoli a muro con il divanetto le sedie restano quelle del tavolo se le persone
-  // ci stanno (anche se sono meno); se sono di più dei posti (sedie, divanetto e aggiuntive), si aggiungono sedie
-  // finché ogni persona ha il suo posto, mai sul lato del divanetto (2026-12-07).
+  // A un tavolo con meno persone delle sedie, le sedie restano quelle del tavolo: quelle che non servono (prima i
+  // capotavola) si disegnano tratteggiate e si contano tra le libere (2026-12-07). Quando le persone sono più di
+  // quelle che le aggiuntive coprono, e nella sala tavoloni, il tavolo si tratta come un gruppo: le sedie si
+  // dispongono attorno, una per persona. Ai tavoli a muro si aggiungono sedie finché ogni persona ha il suo
+  // posto, mai sul lato del divanetto.
   const gruppi = [...r.gruppi];
   const giaInGruppo = new Set(r.gruppi.flatMap((g) => g.ids));
   for (const p of prenotazioni.values()) {
@@ -270,7 +279,7 @@ export function apparecchia(r: RichiestaApparecchiatura): Apparecchiatura {
     const fisse = tavoli.reduce((n, t) => n + totale(sedieFisse(t)), 0);
     const aggiuntive = tavoli.reduce((n, t) => n + t.sedute.filter((s) => s.aggiuntiva && tipoSedia(s)).reduce((m, s) => m + s.quantita, 0), 0);
     const divanetto = tavoli.reduce((n, t) => n + postiDivanetto(t), 0);
-    const tornano = divanetto > 0 ? posti <= fisse + divanetto + aggiuntive : posti >= fisse && posti <= fisse + aggiuntive;
+    const tornano = posti <= fisse + divanetto + aggiuntive;
     if (!tornano || r.zonaDi(tavoli[0]!.salaId) === 'tavoloni') gruppi.push({ ids: tavoli.map((t) => t.id), prenotazioneId: p.id });
   }
 
@@ -291,19 +300,16 @@ export function apparecchia(r: RichiestaApparecchiatura): Apparecchiatura {
     // Si tengono le sedie che sono già ai tavoli (2026-12-07): se bastano, si scelgono tra quelle con meno tipi
     // possibile; se non bastano si usano tutte e quelle che mancano si prendono fuori, con meno tipi nuovi possibile
     // (prima i tipi già al tavolo).
+    // Il tipo di quelle da prendere si decide alla fine, quando si sa quali sono libere in tutta la serata (anche
+    // quelle che avanzano agli altri tavoli): prima lo stesso tipo di quelle al tavolo.
     const alTavolo = TIPI_SEDIA.reduce((n, k) => n + fisse[k], 0);
-    let scelti: TipoSedia[];
-    let daFuori: TipoSedia[];
-    if (servono <= alTavolo) {
-      scelti = tipiPerGruppo(servono, fisse, fisse);
-      daFuori = scelti;
-    } else {
-      scelti = perPreferenza(fisse).filter((k) => fisse[k] > 0);
+    const scelti = servono <= alTavolo ? tipiPerGruppo(servono, fisse, fisse) : perPreferenza(fisse).filter((k) => fisse[k] > 0);
+    const ordineDaFuori = () => {
       const liberi = vuoto();
       for (const k of TIPI_SEDIA) liberi[k] = Math.max(0, fuori[zona][k]);
-      daFuori = tipiPerGruppo(servono - alTavolo, fisse, liberi);
-    }
-    const ordine = [...daFuori, ...TIPI_SEDIA.filter((k) => !daFuori.includes(k))];
+      const daFuori = tipiPerGruppo(Math.max(1, servono - alTavolo), fisse, liberi);
+      return [...daFuori, ...TIPI_SEDIA.filter((k) => !daFuori.includes(k))];
+    };
     const tipi: TipoSedia[] = [];
     const usate = vuoto();
     for (const k of scelti) {
@@ -339,12 +345,19 @@ export function apparecchia(r: RichiestaApparecchiatura): Apparecchiatura {
     const postiSedie = posti.slice(0, servono);
     for (const q of posti.slice(servono)) seggioloniGruppi.push({ ...q, tavoloId: membri[0]!.id });
     // Le sedie si disegnano sempre tutte, anche se mancano (l'avviso dice quante).
-    const disegna = (presi: TipoSedia[]) =>
-      postiSedie.forEach((q, i) => sedieGruppi.push({ ...q, tipo: presi[i] ?? ordine[0]!, tavoloId: membri[0]!.id }));
+    const disegna = (presi: TipoSedia[], ripiego: TipoSedia) =>
+      postiSedie.forEach((q, i) => sedieGruppi.push({ ...q, tipo: presi[i] ?? ripiego, tavoloId: membri[0]!.id }));
     if (tipi.length < servono) {
-      richieste.push({ zona, preferenze: ordine, quante: servono - tipi.length, chi: p.nome, assegna: (presi) => disegna([...tipi, ...presi]) });
+      richieste.push({
+        zona,
+        salaId: membri[0]!.salaId,
+        preferenze: ordineDaFuori,
+        quante: servono - tipi.length,
+        chi: p.nome,
+        assegna: (presi, ripiego) => disegna([...tipi, ...presi], ripiego),
+      });
     } else {
-      disegna(tipi);
+      disegna(tipi, scelti[0] ?? 'nera');
     }
   }
 
@@ -358,7 +371,15 @@ export function apparecchia(r: RichiestaApparecchiatura): Apparecchiatura {
     const postiFissi = tavoli.reduce((n, t) => n + totale(sedieFisse(t)) + postiDivanetto(t), 0);
     let mancano = p.persone + (p.seggioloni ?? 0) - postiFissi;
     const posti = new Map<Id, PostoAlTavolo[]>();
+    // Per ogni posto, quanto è "capotavola": le sedie da lasciare libere sono prima quelle senza sedie di fronte
+    // (il capo di un tavolo doppio), poi quelle dei lati con meno sedie.
+    const sulLato = new Map<Id, number[]>();
     for (const t of tavoli) {
+      const perLato = new Map<Lato, number>();
+      for (const x of t.sedute) if (x.tipo === 'sedia' && !x.aggiuntiva) perLato.set(x.lato, (perLato.get(x.lato) ?? 0) + x.quantita);
+      const opposto: Record<Lato, Lato> = { nord: 'sud', sud: 'nord', est: 'ovest', ovest: 'est' };
+      const capo = (l: Lato) => ((perLato.get(opposto[l]) ?? 0) === 0 ? 0 : 100) + (perLato.get(l) ?? 0);
+      const lati: number[] = [];
       const aggiuntiveTavolo = t.sedute.filter((x) => x.tipo === 'sedia' && x.aggiuntiva).reduce((n, x) => n + x.quantita, 0);
       const quante = Math.max(0, Math.min(mancano, aggiuntiveTavolo));
       mancano -= quante;
@@ -368,14 +389,18 @@ export function apparecchia(r: RichiestaApparecchiatura): Apparecchiatura {
       for (const x of t.sedute) {
         if (x.tipo !== 'sedia') continue;
         for (let k = 0; k < x.quantita; k++) {
-          if (!x.aggiuntiva) lista.push(tipoSedia(x) ?? 'senza-colore');
-          else if (aggiunte < quante) {
+          if (!x.aggiuntiva) {
+            lista.push(tipoSedia(x) ?? 'senza-colore');
+            lati.push(capo(x.lato));
+          } else if (aggiunte < quante) {
             lista.push('da-prendere');
+            lati.push(Infinity);
             aggiunte++;
           }
         }
       }
       posti.set(t.id, lista);
+      sulLato.set(t.id, lati);
     }
     // Seggioloni sulle ultime sedie, dall'ultimo tavolo.
     let seggioloni = p.seggioloni ?? 0;
@@ -385,7 +410,29 @@ export function apparecchia(r: RichiestaApparecchiatura): Apparecchiatura {
         const prima = lista[k]!;
         lista[k] = 'seggiolone';
         seggioloni--;
-        if (prima !== 'da-prendere' && prima !== 'senza-colore' && prima !== 'seggiolone') fuori[r.zonaDi(t.salaId)][prima]++;
+        if (prima === 'nera' || prima === 'verde' || prima === 'verde-senza') fuori[r.zonaDi(t.salaId)][prima]++;
+      }
+    }
+    // Meno persone che posti: le sedie che avanzano restano al tavolo, libere (prima chi siede sul divanetto).
+    let avanzano = postiFissi - p.persone - (p.seggioloni ?? 0);
+    if (avanzano > 0) {
+      const candidati = tavoli.flatMap((t, i) =>
+        posti.get(t.id)!.flatMap((x, k) =>
+          x === 'seggiolone' || x === 'da-prendere' ? [] : [{ t, i, k, lato: sulLato.get(t.id)![k]! }],
+        ),
+      );
+      candidati.sort((a, b) => a.lato - b.lato || b.k - a.k || b.i - a.i);
+      for (const c of candidati) {
+        if (avanzano <= 0) break;
+        const lista = posti.get(c.t.id)!;
+        const tipo = lista[c.k]!;
+        lista[c.k] = 'libera';
+        avanzano--;
+        if (tipo === 'nera' || tipo === 'verde' || tipo === 'verde-senza') {
+          const zona = r.zonaDi(c.t.salaId);
+          fuori[zona][tipo]++;
+          lasciate[zona][tipo].push({ lista, k: c.k, salaId: c.t.salaId });
+        }
       }
     }
     // Le sedie aggiuntive ancora da prendere, del tipo configurato se c'è fuori.
@@ -399,7 +446,8 @@ export function apparecchia(r: RichiestaApparecchiatura): Apparecchiatura {
       const preferenze = [tipo, ...TIPI_SEDIA.filter((k) => k !== tipo)];
       richieste.push({
         zona: r.zonaDi(t.salaId),
-        preferenze,
+        salaId: t.salaId,
+        preferenze: () => preferenze,
         quante: vuoti.length,
         chi: p.nome,
         // Se non bastano, si disegnano comunque (del tipo preferito) e l'avviso dice quante mancano.
@@ -413,24 +461,33 @@ export function apparecchia(r: RichiestaApparecchiatura): Apparecchiatura {
   const mancanti = new Map<string, Mancanza>();
   for (const q of richieste) {
     const presi: TipoSedia[] = [];
+    const preferenze = q.preferenze();
     const altra: Zona = q.zona === 'sopra' ? 'tavoloni' : 'sopra';
     for (const z of [q.zona, altra]) {
-      for (const k of q.preferenze) {
+      for (const k of preferenze) {
         while (presi.length < q.quante && fuori[z][k] > 0) {
           presi.push(k);
+          // Prima quelle che non sono a nessun tavolo; poi una lasciata libera a un altro tavolo (prima nella stessa
+          // sala), che da lì sparisce.
+          const elenco = lasciate[z][k];
+          if (fuori[z][k] <= elenco.length) {
+            const i = elenco.findLastIndex((x) => x.salaId === q.salaId);
+            const [l] = elenco.splice(i >= 0 ? i : elenco.length - 1, 1);
+            l!.lista[l!.k] = 'spostata';
+          }
           fuori[z][k]--;
         }
       }
     }
     if (presi.length < q.quante) {
-      const k = q.preferenze[0]!;
+      const k = preferenze[0]!;
       const chiave = `${q.zona}:${k}`;
       const m = mancanti.get(chiave) ?? { zona: q.zona, tipo: k, quante: 0, perChi: [] };
       m.quante += q.quante - presi.length;
       if (!m.perChi.includes(q.chi)) m.perChi.push(q.chi);
       mancanti.set(chiave, m);
     }
-    q.assegna(presi);
+    q.assegna(presi, preferenze[0]!);
   }
 
   return { aggiuntiveUsate, tavoliInGruppo, sedieGruppi, seggioloniGruppi, sedieAlTavolo, fuori, mancanti: [...mancanti.values()] };
