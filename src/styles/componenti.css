@@ -2340,3 +2340,117 @@ button.riga-agenda__modifica {
   font-weight: 600;
 }
 
+
+/* Sedie del tavolo scelte a mano: i quattro lati attorno al tavolo, come sulla piantina. */
+.sedie-tavolo {
+  margin-top: var(--spazio-3);
+  padding-top: var(--spazio-3);
+  border-top: 1px solid var(--bordo);
+}
+
+.sedie-tavolo__schema {
+  display: grid;
+  grid-template-columns: minmax(var(--tocco-minimo), auto) minmax(0, 1fr) minmax(var(--tocco-minimo), auto);
+  grid-template-areas:
+    '. nord .'
+    'ovest tavolo est'
+    '. sud .';
+  gap: var(--spazio-2);
+  align-items: center;
+  margin: var(--spazio-3) 0;
+}
+
+.sedie-tavolo__lato {
+  display: flex;
+  gap: var(--spazio-1);
+  align-items: center;
+  justify-content: center;
+}
+
+.sedie-tavolo__lato--nord,
+.sedie-tavolo__lato--sud {
+  flex-wrap: wrap;
+}
+
+.sedie-tavolo__lato--nord {
+  grid-area: nord;
+}
+
+.sedie-tavolo__lato--sud {
+  grid-area: sud;
+}
+
+.sedie-tavolo__lato--ovest,
+.sedie-tavolo__lato--est {
+  flex-direction: column;
+}
+
+.sedie-tavolo__lato--ovest {
+  grid-area: ovest;
+}
+
+.sedie-tavolo__lato--est {
+  grid-area: est;
+}
+
+.sedie-tavolo__tavolo {
+  grid-area: tavolo;
+  min-height: 96px;
+  display: grid;
+  place-items: center;
+  padding: var(--spazio-2);
+  border-radius: var(--raggio);
+  background: var(--tavolo);
+  color: var(--tavolo-testo);
+  font-family: var(--font-numeri);
+  font-weight: 600;
+  font-size: 1.25rem;
+  text-align: center;
+}
+
+.sedie-tavolo__posto {
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+
+.sedie-tavolo__posto[aria-pressed='true'] {
+  border-color: var(--accento);
+  box-shadow: inset 0 0 0 2px var(--accento);
+}
+
+.sedie-tavolo__aggiungi {
+  padding: 0 var(--spazio-2);
+  color: var(--testo-secondario);
+  border-style: dashed;
+  font-size: var(--testo-piccolo);
+}
+
+.sedie-tavolo__scelta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spazio-2);
+  margin-bottom: var(--spazio-3);
+}
+
+.sedie-tavolo__tipi {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spazio-2);
+}
+
+.sedie-tavolo__tipi button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spazio-1);
+  padding: 0 var(--spazio-3) 0 var(--spazio-1);
+}
+
+.sedie-tavolo__tipi button[aria-pressed='true'] {
+  border-color: var(--accento);
+  box-shadow: inset 0 0 0 1px var(--accento);
+}
+
+.sedie-tavolo__conto {
+  margin: 0 0 var(--spazio-2);
+}

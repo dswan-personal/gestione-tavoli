@@ -4,6 +4,7 @@
 import {
   COLORI_SEDIA,
   FORME_SALA,
+  POSTI_SCELTI,
   STATI_PRENOTAZIONE,
   TAG_PRENOTAZIONE,
   type ColoreSedia,
@@ -68,6 +69,19 @@ export function isOggetto(v: unknown): v is Record<string, unknown> {
 }
 
 const LATI: readonly string[] = ['nord', 'sud', 'est', 'ovest'];
+
+/** Sedie scelte a mano: lati conosciuti, posti conosciuti, non più posti di quanti ne stanno attorno a un tavolo. */
+function sedieScelteValide(s: unknown): boolean {
+  if (!isOggetto(s) || !elencoId(s.tavoliIds) || !interoTra(s.persone, 1, LIMITI.persone)) return false;
+  if (!interoTra(s.seggioloni, 0, LIMITI.seggioloni) || !isOggetto(s.lati)) return false;
+  let posti = 0;
+  for (const [lato, elenco] of Object.entries(s.lati)) {
+    if (!LATI.includes(lato) || !Array.isArray(elenco) || elenco.length > LIMITI.posti) return false;
+    if (!elenco.every((x) => (POSTI_SCELTI as readonly unknown[]).includes(x))) return false;
+    posti += elenco.length;
+  }
+  return posti <= LIMITI.persone + LIMITI.seggioloni;
+}
 const TIPI_ELEMENTO: readonly string[] = TIPI_ELEMENTI;
 
 function sedutaValida(s: unknown): boolean {
@@ -123,6 +137,7 @@ export function erroriPrenotazione(p: Prenotazione): string[] {
     }
   }
   if (!elencoId(p.tavoliIds)) e.push('Elenco tavoli non valido.');
+  if (p.sedie !== undefined && !sedieScelteValide(p.sedie)) e.push('Sedie scelte non valide.');
   if (p.salaId !== undefined && !idValido(p.salaId)) e.push('Sala non valida.');
   if (p.turno !== 1 && p.turno !== 2) e.push('Turno non valido.');
   if (!STATI_PRENOTAZIONE.includes(p.stato)) e.push('Stato non valido.');

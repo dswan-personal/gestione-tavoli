@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ID_SALA_PRINCIPALE, ID_SALA_TAVOLONI, SALA_PRINCIPALE, SEDIE_DEL_LOCALE, TAVOLI_INIZIALI, TAVOLI_SALETTA, TAVOLI_TAVOLONI } from '../data/datiIniziali';
 import type { Prenotazione } from '../data/tipi';
-import { apparecchia, latiDivanetto, latoSullaPiantina, postiAttorno, tipiPerGruppo, type RichiestaApparecchiatura } from './sedie';
+import { apparecchia, latiAttuali, latiNellaSala, latiSulloSchermo, latiDivanetto, latoSullaPiantina, postiAttorno, sedieSceltePer, tipiPerGruppo, type RichiestaApparecchiatura } from './sedie';
 
 let n = 0;
 const pren = (tavoli: string[], persone: number, over: Partial<Prenotazione> = {}): Prenotazione => ({
@@ -260,5 +260,79 @@ describe('sedie della serata', () => {
     const r = { x: 0, y: 0, larghezza: 70, altezza: 210 };
     expect(postiAttorno(r, 6, 3).map((p) => p.lato).sort()).toEqual(['est', 'est', 'est', 'ovest', 'ovest', 'ovest']);
     expect(postiAttorno(r, 8, 3).filter((p) => p.lato === 'nord' || p.lato === 'sud')).toHaveLength(2);
+  });
+});
+
+describe('sedie scelte a mano', () => {
+  it('ci sono esattamente le sedie scelte, lato per lato; quelle del tavolo in più vanno fuori', () => {
+    // Al 10 (3 nere) per 2: una nera sopra e una verde con braccioli sotto.
+    const p = pren(['t-10'], 2, {
+      sedie: { tavoliIds: ['t-10'], persone: 2, seggioloni: 0, lati: { nord: ['nera'], sud: ['verde'] } },
+    });
+    const a = apparecchia(richiesta([p]));
+    expect(a.tavoliInGruppo.has('t-10')).toBe(true);
+    expect(a.sedieGruppi.map((x) => [x.lato, x.tipo])).toEqual([
+      ['nord', 'nera'],
+      ['sud', 'verde'],
+    ]);
+    // 2 nere del 10 tornano fuori; la verde si prende fuori (non ce ne sono libere): manca.
+    expect(a.fuori.sopra.nera).toBe(2);
+    expect(a.mancanti).toEqual([{ zona: 'sopra', tipo: 'verde', quante: 1, perChi: [p.nome] }]);
+  });
+
+  it('la verde che manca si prende da un altro tavolo che la ha libera', () => {
+    const p = pren(['t-10'], 2, {
+      sedie: { tavoliIds: ['t-10'], persone: 2, seggioloni: 0, lati: { nord: ['nera'], sud: ['verde'] } },
+    });
+    const altro = pren(['t-6', 't-6b'], 4);
+    const a = apparecchia(richiesta([p, altro]));
+    expect(a.mancanti).toEqual([]);
+    expect([...a.sedieAlTavolo.values()].flat().filter((x) => x === 'spostata')).toHaveLength(1);
+  });
+
+  it('il seggiolone va dove si è scelto', () => {
+    const p = pren(['t-8'], 2, {
+      seggioloni: 1,
+      sedie: { tavoliIds: ['t-8'], persone: 2, seggioloni: 1, lati: { ovest: ['nera', 'nera'], est: ['seggiolone'] } },
+    });
+    const a = apparecchia(richiesta([p]));
+    expect(a.seggioloniGruppi.map((x) => x.lato)).toEqual(['est']);
+    expect(a.sedieGruppi).toHaveLength(2);
+  });
+
+  it('se cambiano tavoli o persone la scelta non vale più', () => {
+    const sedie = { tavoliIds: ['t-10'], persone: 2, seggioloni: 0, lati: { nord: ['nera' as const] } };
+    expect(sedieSceltePer(pren(['t-10'], 2, { sedie }))).toBe(sedie);
+    expect(sedieSceltePer(pren(['t-10'], 3, { sedie }))).toBeUndefined();
+    expect(sedieSceltePer(pren(['t-9'], 2, { sedie }))).toBeUndefined();
+    expect(sedieSceltePer(pren(['t-10'], 2, { sedie, seggioloni: 1 }))).toBeUndefined();
+  });
+
+  it('le sedie di adesso, lato per lato, come punto di partenza', () => {
+    const p = pren(['t-6', 't-6b'], 4);
+    const a = apparecchia(richiesta([p]));
+    const lati = latiAttuali(a, p, tutti);
+    expect(lati.nord.length + lati.sud.length + lati.est.length + lati.ovest.length).toBe(4);
+    expect([...lati.est, ...lati.ovest].every((x) => x === 'verde-senza')).toBe(true);
+    // Ai tavoli uniti: quelle disegnate attorno.
+    const g = pren(['t-8', 't-9'], 6);
+    const b = apparecchia(richiesta([g], [{ ids: g.tavoliIds, prenotazioneId: g.id }]));
+    const lg = latiAttuali(b, g, tutti);
+    expect(lg.nord.length + lg.sud.length + lg.est.length + lg.ovest.length).toBe(6);
+  });
+
+  it('lati come si vedono sullo schermo con la piantina girata, e ritorno', () => {
+    const lati = { nord: [1, 2], sud: [3], est: [4, 5], ovest: [6] };
+    // Sala principale in orizzontale (girata in senso antiorario): il lato destro della sala va in alto.
+    const ccw = latiSulloSchermo(lati, -90);
+    expect(ccw).toEqual({ nord: [4, 5], ovest: [2, 1], sud: [6], est: [3] });
+    expect(latiNellaSala(ccw, -90)).toEqual(lati);
+    // Sala tavoloni (in senso orario): il lato in alto va a destra.
+    const cw = latiSulloSchermo(lati, 90);
+    expect(cw.est).toEqual([1, 2]);
+    expect(cw.nord).toEqual([6]);
+    expect(cw.sud).toEqual([5, 4]);
+    expect(latiNellaSala(cw, 90)).toEqual(lati);
+    expect(latiSulloSchermo(lati, 0)).toEqual(lati);
   });
 });

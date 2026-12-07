@@ -16,6 +16,7 @@ import {
 import { IMPOSTAZIONI_INIZIALI, PIANTINE_STANDARD } from './datiIniziali';
 import { applicaMigrazioni } from './migrazioni';
 import { NOME_DATABASE, VERSIONE_SCHEMA, type SchemaDb } from './schema';
+import { sedieSceltePer } from '../logic/sedie';
 import { VENUTI, type DisposizioneSerata, type Id, type Impostazioni, type Prenotazione, type Sala, type Serata, type Tavolo, type Unione } from './tipi';
 
 export class ErroreValidazione extends Error {
@@ -117,6 +118,8 @@ function normalizzaPrenotazione(p: Prenotazione): Prenotazione {
   if (out.stato !== 'andato_via') delete out.andatoViaAlle;
   else out.andatoViaAlle ??= new Date().toISOString();
   if (out.tavoliIds.length > 0 || !out.salaId) delete out.salaId;
+  // Sedie scelte a mano: valgono solo per i tavoli, le persone e i seggioloni di quando si sono scelte.
+  if (out.sedie && !sedieSceltePer(out)) delete out.sedie;
   // Tag: niente elenco vuoto; il motivo solo per chi è da non riprendere.
   if (!out.tag?.length) delete out.tag;
   const motivo = out.motivoBlocco?.trim();

@@ -4,7 +4,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ID_SALA_TAVOLONI } from '../data/datiIniziali';
-import type { ColoreSedia, ElementoPianta, Id, Lato, Sala, Tavolo, Unione } from '../data/tipi';
+import type { ColoreSedia, ElementoPianta, Id, Lato, PostoScelto, Sala, Tavolo, Unione } from '../data/tipi';
 import { accostaTavoli, aggancia, contorno, ingombro, tavoliDaSpostareInsieme, type Rettangolo } from '../logic/piantina';
 import type { Apparecchiatura, TipoSedia } from '../logic/sedie';
 import { Icona } from './Icone';
@@ -67,6 +67,8 @@ interface Props {
   /** Tavoli che non si possono toccare (es. occupati). */
   disabilitati?: ReadonlySet<Id>;
   onTocca?: (id: Id) => void;
+  /** Come è girata la sala sullo schermo, in gradi in senso orario (0, 90 o -90): chi sta accanto la segue. */
+  onGiro?: (giro: 0 | 90 | -90) => void;
   onSposta?: (spostamenti: Spostamento[]) => void;
   /** Il tavolo trascinato finirebbe sopra un altro tavolo: lo spostamento non si fa. */
   onSovrapposto?: (nomeAltro: string) => void;
@@ -240,6 +242,8 @@ export function Piantina(p: Props) {
     osservatore.observe(area);
     return () => osservatore.disconnect();
   }, [salaVerticale]);
+  const giro: 0 | 90 | -90 = orizzontale ? (giraOrario ? 90 : -90) : 0;
+  useEffect(() => p.onGiro?.(giro), [giro, p.sala.id]);
   const [trascina, setTrascina] = useState<Trascinamento | null>(null);
 
   /** Tavoli di questa sala: le sedie dei gruppi di altre sale non si disegnano qui. */
@@ -829,6 +833,22 @@ function siToccano(a: Rettangolo, b: Rettangolo): boolean {
 }
 
 /** Seggiolone al posto di una sedia: l'icona del set dentro un tondino, sempre dritta. */
+/** Una sedia (o il seggiolone) vista dall'alto, come sulla piantina: per l'editor delle sedie di un tavolo. */
+export function DisegnoPosto({ posto, lato }: { posto: PostoScelto; lato: Lato }) {
+  return (
+    <svg class="disegno-posto" viewBox="-14 -14 28 28" width="28" height="28" aria-hidden="true">
+      {posto === 'seggiolone' ? (
+        <SeggiolonePosto x={0} y={0} scala={0.95} />
+      ) : (
+        <g class={`piantina__sedia piantina__sedia--${posto === 'nera' ? 'nera' : 'verde'}`} transform={`rotate(${ANGOLO_LATO[lato]})`}>
+          <Seduta />
+          <path class="piantina__schienale" d={posto === 'verde-senza' ? SCHIENALE_SENZA_BRACCIOLI : SCHIENALE_CON_BRACCIOLI} />
+        </g>
+      )}
+    </svg>
+  );
+}
+
 function SeggiolonePosto({ x, y, scala = 1 }: { x: number; y: number; scala?: number }) {
   return (
     <g class="piantina__seggiolone" transform={`translate(${x} ${y})${scala !== 1 ? ` scale(${scala})` : ''}`} aria-hidden="true">

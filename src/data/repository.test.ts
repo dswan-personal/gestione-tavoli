@@ -89,6 +89,16 @@ describe('prenotazioni', () => {
     expect(await d.getPrenotazioniTra('2026-12-01', '2026-12-07')).toHaveLength(2);
   });
 
+  it('le sedie scelte a mano si tolgono quando cambiano tavoli o persone', async () => {
+    const d = await dbNuovo();
+    const p = await d.creaPrenotazione(nuova());
+    const sedie = { tavoliIds: p.tavoliIds, persone: p.persone, seggioloni: 0, lati: { nord: Array(p.persone).fill('nera') } };
+    const conSedie = await d.salvaPrenotazione({ ...p, sedie });
+    expect(conSedie.sedie).toEqual(sedie);
+    const piu = await d.salvaPrenotazione({ ...conSedie, persone: p.persone + 1 });
+    expect(piu.sedie).toBeUndefined();
+  });
+
   it('rifiuta dati non validi senza salvarli', async () => {
     const d = await dbNuovo();
     await expect(d.creaPrenotazione(nuova({ persone: 0 }))).rejects.toBeInstanceOf(ErroreValidazione);

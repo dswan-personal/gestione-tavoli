@@ -141,6 +141,22 @@ export const TAG_PRENOTAZIONE: readonly TagPrenotazione[] = [
   'da-non-riprendere',
 ];
 
+/** Cosa c'è a un posto scelto a mano: una sedia di un tipo o un seggiolone. */
+export type PostoScelto = 'nera' | 'verde' | 'verde-senza' | 'seggiolone';
+export const POSTI_SCELTI: readonly PostoScelto[] = ['nera', 'verde', 'verde-senza', 'seggiolone'];
+
+/**
+ * Sedie scelte a mano per il tavolo di una prenotazione (versione 23): per ogni lato del blocco di tavoli, come si
+ * vede sulla piantina, i posti in ordine (da sinistra a destra, dall'alto in basso). Valgono solo finché tavoli,
+ * persone e seggioloni restano quelli di quando si sono scelte: se cambiano, si torna alle sedie automatiche.
+ */
+export interface SedieScelte {
+  tavoliIds: Id[];
+  persone: number;
+  seggioloni: number;
+  lati: Partial<Record<Lato, PostoScelto[]>>;
+}
+
 export interface Prenotazione {
   id: Id;
   data: string;
@@ -159,6 +175,8 @@ export interface Prenotazione {
    */
   motivoBlocco?: string;
   tavoliIds: Id[];
+  /** Sedie scelte a mano dalla piantina (versione 23); senza, le decide l'app. */
+  sedie?: SedieScelte;
   /** Sala scelta quando il tavolo non è ancora deciso (es. una sala senza piantina). Solo con `tavoliIds` vuoto. */
   salaId?: Id;
   /** 1 o 2. Nelle serate a turno unico è sempre 1. */

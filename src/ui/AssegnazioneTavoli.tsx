@@ -21,7 +21,9 @@ import { decorazioniPiantina, nomeTavoli, postoPrenotazione, testoPersone, type 
 import { ContenitorePiantina, Legenda, Piantina, type StatoTavolo } from './Piantina';
 import { PulsanteConferma } from './PulsanteConferma';
 import { SchedeSale } from './SchedeSale';
+import { SedieDelTavolo, type LatiSedie } from './SedieDelTavolo';
 import { SedieFuori } from './SedieFuori';
+import { latiAttuali, sedieSceltePer } from '../logic/sedie';
 import { TavoliAdatti } from './TavoliAdatti';
 
 interface Props {
@@ -74,6 +76,10 @@ export function AssegnazioneTavoli(props: Props) {
   /** Tavolo libero toccato senza una prenotazione scelta (solo se c'è `tavoloLibero`). */
   const [liberoId, setLiberoId] = useState<Id | null>(null);
   const [unisci, setUnisci] = useState(false);
+  /** Sedie del tavolo della prenotazione scelta, mentre si cambiano a mano (la piantina le mostra subito). */
+  const [bozzaSedie, setBozzaSedie] = useState<LatiSedie | null>(null);
+  /** Come è girata sullo schermo ogni sala vista (l'editor delle sedie mostra i lati come si vedono). */
+  const [giri, setGiri] = useState<Record<Id, 0 | 90 | -90>>({});
   const [messaggio, setMessaggio] = useState<Messaggio | null>(null);
   const [occupato, setOccupato] = useState(false);
   const [trascina, setTrascina] = useState<Trascinamento | null>(null);
@@ -93,7 +99,32 @@ export function AssegnazioneTavoli(props: Props) {
   const daTogliere = dati.prenotazioni.filter((p) => p.stato === 'in_attesa' && (p.tavoliIds.length > 0 || p.salaId));
   const occupanti = tavoliOccupati(dati.prenotazioni, turnoVisto);
   const scelta = delTurno.find((p) => p.id === sceltaId) ?? null;
-  const decorazioni = decorazioniPiantina(conTavolo, dati);
+  const conBozza = (p: Prenotazione): Prenotazione =>
+    bozzaSedie && p.id === sceltaId
+      ? { ...p, sedie: { tavoliIds: p.tavoliIds, persone: p.persone, seggioloni: p.seggioloni ?? 0, lati: bozzaSedie } }
+      : p;
+  const decorazioni = decorazioniPiantina(conTavolo.map(conBozza), dati);
+
+  // Cambiando prenotazione (o tavolo) la bozza delle sedie si chiude.
+  const chiaveScelta = scelta ? `${scelta.id}:${scelta.tavoliIds.join('|')}:${scelta.persone}:${scelta.seggioloni ?? 0}` : '';
+  useEffect(() => setBozzaSedie(null), [chiaveScelta]);
+
+  function apriSedie(p: Prenotazione) {
+    const salvate = sedieSceltePer(p);
+    const lati = salvate
+      ? { nord: [], sud: [], est: [], ovest: [], ...salvate.lati }
+      : latiAttuali(decorazioni.apparecchiatura, p, dati.tavoli);
+    setBozzaSedie(lati as LatiSedie);
+  }
+
+  async function salvaSedie(p: Prenotazione, lati: LatiSedie | null) {
+    const { sedie: _vecchie, ...senza } = p;
+    const aggiornata: Prenotazione = lati
+      ? { ...senza, sedie: { tavoliIds: p.tavoliIds, persone: p.persone, seggioloni: p.seggioloni ?? 0, lati } }
+      : senza;
+    await salvaTutte([aggiornata], lati ? 'Sedie salvate.' : 'Sedie di nuovo automatiche.');
+    setBozzaSedie(null);
+  }
 
   useEffect(() => {
     if (!scorriAllaScelta.current || !sceltaId) return;
@@ -417,6 +448,7 @@ export function AssegnazioneTavoli(props: Props) {
                 disabilitati={disabilitati}
                 trascinabili={trascinabili}
                 onTocca={toccaTavolo}
+                onGiro={(g) => setGiri((x) => (x[sala.id] === g ? x : { ...x, [sala.id]: g }))}
                 onPremi={(id, e) => {
                   const occ = occupanti.get(id);
                   if (occ) inizia(occ, e, true);
@@ -476,6 +508,21 @@ export function AssegnazioneTavoli(props: Props) {
               )}
             </p>
             {props.azioniScelta && <div class="azioni azioni--piccole">{props.azioniScelta(scelta)}</div>}
+            {bozzaSedie && scelta.tavoliIds.length > 0 && (
+              <SedieDelTavolo
+                nomeTavolo={postoPrenotazione(scelta, dati) ?? ''}
+                persone={scelta.persone}
+                seggioloni={scelta.seggioloni ?? 0}
+                lati={bozzaSedie}
+                giro={giri[dati.tavoli.find((t) => t.id === scelta.tavoliIds[0])?.salaId ?? ''] ?? 0}
+                onCambia={setBozzaSedie}
+                sceltaSalvata={sedieSceltePer(scelta) !== undefined}
+                disabled={occupato}
+                onSalva={() => void salvaSedie(scelta, bozzaSedie)}
+                onAutomatiche={() => void salvaSedie(scelta, null)}
+                onChiudi={() => setBozzaSedie(null)}
+              />
+            )}
             {!unisci && (
               <>
                 <h3 class="titolo-sezione">
@@ -496,6 +543,11 @@ export function AssegnazioneTavoli(props: Props) {
               </>
             )}
             <div class="azioni azioni--piccole">
+              {scelta.tavoliIds.length > 0 && !bozzaSedie && (
+                <button type="button" onClick={() => apriSedie(scelta)}>
+                  {sedieSceltePer(scelta) ? 'Sedie scelte a mano' : 'Scegli le sedie'}
+                </button>
+              )}
               {scelta.tavoliIds.length > 0 && (
                 <button type="button" aria-pressed={unisci} onClick={() => setUnisci(!unisci)}>
                   {unisci ? 'Fine unione' : 'Unisci altri tavoli'}

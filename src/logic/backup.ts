@@ -14,6 +14,7 @@ import type {
   Serata,
   Tavolo,
   Unione,
+  SedieScelte,
 } from '../data/tipi';
 import {
   erroriImpostazioni,
@@ -96,10 +97,16 @@ function pulisciUnione(o: Grezzo): Unione {
 }
 
 function pulisciPrenotazione(o: Grezzo): Prenotazione {
-  return scegli<Prenotazione>(o, [
+  const p = scegli<Prenotazione>(o, [
     'id', 'data', 'ora', 'nome', 'persone', 'seggioloni', 'telefono', 'note', 'tavoliIds', 'salaId',
-    'turno', 'stato', 'arrivatoAlle', 'andatoViaAlle', 'creataIl', 'modificataIl', 'tag', 'motivoBlocco',
+    'turno', 'stato', 'arrivatoAlle', 'andatoViaAlle', 'creataIl', 'modificataIl', 'tag', 'motivoBlocco', 'sedie',
   ]);
+  if (isOggetto(p.sedie)) {
+    const s = scegli<SedieScelte>(p.sedie, ['tavoliIds', 'persone', 'seggioloni', 'lati']);
+    if (isOggetto(s.lati)) s.lati = scegli<SedieScelte['lati']>(s.lati, ['nord', 'sud', 'est', 'ovest']);
+    p.sedie = s;
+  }
+  return p;
 }
 
 function pulisciSerata(o: Grezzo): Serata {

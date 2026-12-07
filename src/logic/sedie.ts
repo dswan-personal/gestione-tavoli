@@ -3,7 +3,7 @@
 // (capotavola, sedie aggiuntive) si prendono da quelle fuori, preferendo lo stesso colore.
 // Si contano a parte sopra (sala principale e saletta) e nella sala tavoloni. Funzioni pure.
 
-import type { Id, Lato, Prenotazione, Seduta, Tavolo } from '../data/tipi';
+import type { Id, Lato, PostoScelto, Prenotazione, SedieScelte, Seduta, Tavolo } from '../data/tipi';
 import { occupaTavoli } from './assegnazioneTavoli';
 import { accostaTavoli, contorno, ingombro, modoUnione, versoLungo, type Rettangolo } from './piantina';
 
@@ -239,6 +239,103 @@ export function postiAttorno(
   return out;
 }
 
+const LATI: readonly Lato[] = ['nord', 'sud', 'est', 'ovest'];
+
+
+/**
+ * La piantina può essere girata di 90° sullo schermo: un lato della sala si vede su un altro lato, e a volte le
+ * sedie si leggono al contrario (da destra a sinistra). L'editor lavora sui lati come si vedono.
+ */
+function alContrario(latoSala: Lato, giro: number): boolean {
+  // Verso in cui crescono le sedie lungo il lato (nella sala), girato come sullo schermo.
+  const [x, y] = latoSala === 'nord' || latoSala === 'sud' ? [1, 0] : [0, 1];
+  const [gx, gy] = giro === 90 ? [-y, x] : giro === -90 ? [y, -x] : [x, y];
+  const sulloSchermo = latoSullaPiantina(latoSala, giro);
+  return (sulloSchermo === 'nord' || sulloSchermo === 'sud' ? gx : gy) < 0;
+}
+
+export function latiSulloSchermo<T>(lati: Record<Lato, T[]>, giro: number): Record<Lato, T[]> {
+  const out: Record<Lato, T[]> = { nord: [], sud: [], est: [], ovest: [] };
+  for (const l of LATI) out[latoSullaPiantina(l, giro)] = alContrario(l, giro) ? [...lati[l]].reverse() : [...lati[l]];
+  return out;
+}
+
+export function latiNellaSala<T>(lati: Record<Lato, T[]>, giro: number): Record<Lato, T[]> {
+  const out: Record<Lato, T[]> = { nord: [], sud: [], est: [], ovest: [] };
+  for (const l of LATI) {
+    const s = latoSullaPiantina(l, giro);
+    out[l] = alContrario(l, giro) ? [...lati[s]].reverse() : [...lati[s]];
+  }
+  return out;
+}
+
+/** Sedie scelte a mano ancora valide per la prenotazione (stessi tavoli, persone e seggioloni), se ci sono. */
+export function sedieSceltePer(p: Pick<Prenotazione, 'sedie' | 'tavoliIds' | 'persone' | 'seggioloni'>): SedieScelte | undefined {
+  const s = p.sedie;
+  if (!s) return undefined;
+  const stessi = s.tavoliIds.length === p.tavoliIds.length && s.tavoliIds.every((id) => p.tavoliIds.includes(id));
+  return stessi && s.persone === p.persone && s.seggioloni === (p.seggioloni ?? 0) ? s : undefined;
+}
+
+/** Contorno di un blocco di tavoli attaccati, come lo disegna la piantina. */
+function bloccoDi(membri: Tavolo[]): Rettangolo {
+  const sp = accostaTavoli(membri);
+  return contorno(membri.map((t) => ingombro({ ...t, ...sp.find((x) => x.id === t.id) })));
+}
+
+/** Posti in fila lungo un lato del blocco, distribuiti in modo uguale (stessa distanza di `postiAttorno`). */
+function postiSulLato(r: Rettangolo, lato: Lato, quanti: number): { x: number; y: number; lato: Lato }[] {
+  const d = 17;
+  return Array.from({ length: quanti }, (_, i) => {
+    const f = (i + 1) / (quanti + 1);
+    if (lato === 'nord' || lato === 'sud') return { x: r.x + r.larghezza * f, y: lato === 'nord' ? r.y - d : r.y + r.altezza + d, lato };
+    return { x: lato === 'ovest' ? r.x - d : r.x + r.larghezza + d, y: r.y + r.altezza * f, lato };
+  });
+}
+
+export const LATI_PIANTINA: readonly Lato[] = ['nord', 'ovest', 'est', 'sud'];
+
+/**
+ * Le sedie di una prenotazione come sono ora, lato per lato (lati della piantina): il punto di partenza per
+ * sceglierle a mano. Ai tavoli uniti sono quelle disegnate attorno al blocco; agli altri quelle del tavolo.
+ */
+export function latiAttuali(a: Apparecchiatura, p: Prenotazione, tavoli: Tavolo[]): Record<Lato, PostoScelto[]> {
+  const out: Record<Lato, { posto: PostoScelto; ordine: number }[]> = { nord: [], sud: [], est: [], ovest: [] };
+  const lungo = (lato: Lato, x: number, y: number) => (lato === 'nord' || lato === 'sud' ? x : y);
+  const primo = p.tavoliIds[0];
+  if (primo && a.tavoliInGruppo.has(primo)) {
+    for (const s of a.sedieGruppi) if (s.tavoloId === primo) out[s.lato].push({ posto: s.tipo, ordine: lungo(s.lato, s.x, s.y) });
+    for (const s of a.seggioloniGruppi) if (s.tavoloId === primo) out[s.lato].push({ posto: 'seggiolone', ordine: lungo(s.lato, s.x, s.y) });
+  } else {
+    p.tavoliIds.forEach((id) => {
+      const t = tavoli.find((x) => x.id === id);
+      const posti = a.sedieAlTavolo.get(id);
+      if (!t || !posti) return;
+      const cx = t.x + t.larghezza / 2;
+      const cy = t.y + t.altezza / 2;
+      let i = 0;
+      // Le aggiuntive non prese non sono nell'elenco (stesso ordine di `apparecchia`).
+      let aggiuntive = a.aggiuntiveUsate.get(id) ?? 0;
+      for (const x of t.sedute) {
+        if (x.tipo !== 'sedia') continue;
+        for (let k = 0; k < x.quantita; k++) {
+          if (x.aggiuntiva) {
+            if (aggiuntive <= 0) continue;
+            aggiuntive--;
+          }
+          const q = posti[i++];
+          if (q === undefined || q === 'libera' || q === 'spostata') continue;
+          const lato = latoSullaPiantina(x.lato, t.rotazione);
+          const posto: PostoScelto = q === 'seggiolone' ? 'seggiolone' : q === 'senza-colore' || q === 'da-prendere' ? 'nera' : q;
+          out[lato].push({ posto, ordine: lungo(lato, cx, cy) + k });
+        }
+      }
+    });
+  }
+  const ordinati = (l: Lato) => out[l].sort((x, y) => x.ordine - y.ordine).map((x) => x.posto);
+  return { nord: ordinati('nord'), sud: ordinati('sud'), est: ordinati('est'), ovest: ordinati('ovest') };
+}
+
 export function apparecchia(r: RichiestaApparecchiatura): Apparecchiatura {
   const attivi = r.tavoli.filter((t) => t.attivo);
   const perId = new Map(attivi.map((t) => [t.id, t]));
@@ -270,11 +367,48 @@ export function apparecchia(r: RichiestaApparecchiatura): Apparecchiatura {
   // quelle che le aggiuntive coprono, e nella sala tavoloni, il tavolo si tratta come un gruppo: le sedie si
   // dispongono attorno, una per persona. Ai tavoli a muro si aggiungono sedie finché ogni persona ha il suo
   // posto, mai sul lato del divanetto.
-  const gruppi = [...r.gruppi];
+  // Sedie scelte a mano dalla piantina (2026-12-07): ci sono esattamente quelle, lato per lato. Quelle del
+  // tavolo che non servono vanno fuori; quelle che mancano si prendono fuori dello stesso tipo (anche libere agli
+  // altri tavoli), se no l'avviso dice quante mancano.
+  const aMano = new Set<Id>();
+  for (const p of prenotazioni.values()) {
+    const scelte = sedieSceltePer(p);
+    const membri = tavoliDi(p);
+    if (!scelte || membri.length === 0) continue;
+    aMano.add(p.id);
+    const zona = r.zonaDi(membri[0]!.salaId);
+    const blocco = bloccoDi(membri);
+    const servono = vuoto();
+    for (const lato of LATI_PIANTINA) {
+      const elenco = scelte.lati[lato] ?? [];
+      postiSulLato(blocco, lato, elenco.length).forEach((q, i) => {
+        const posto = elenco[i]!;
+        if (posto === 'seggiolone') seggioloniGruppi.push({ ...q, tavoloId: membri[0]!.id });
+        else {
+          sedieGruppi.push({ ...q, tipo: posto, tavoloId: membri[0]!.id });
+          servono[posto]++;
+        }
+      });
+    }
+    for (const t of membri) tavoliInGruppo.add(t.id);
+    const fisse = vuoto();
+    for (const t of membri) {
+      const c = sedieFisse(t);
+      for (const k of TIPI_SEDIA) fisse[k] += c[k];
+    }
+    for (const k of TIPI_SEDIA) {
+      if (fisse[k] > servono[k]) fuori[zona][k] += fisse[k] - servono[k];
+      else if (servono[k] > fisse[k]) {
+        richieste.push({ zona, salaId: membri[0]!.salaId, preferenze: () => [k], quante: servono[k] - fisse[k], chi: p.nome, assegna: () => {} });
+      }
+    }
+  }
+
+  const gruppi = r.gruppi.filter((g) => !aMano.has(g.prenotazioneId));
   const giaInGruppo = new Set(r.gruppi.flatMap((g) => g.ids));
   for (const p of prenotazioni.values()) {
     const tavoli = tavoliDi(p);
-    if (tavoli.length === 0 || tavoli.some((t) => giaInGruppo.has(t.id))) continue;
+    if (aMano.has(p.id) || tavoli.length === 0 || tavoli.some((t) => giaInGruppo.has(t.id))) continue;
     const posti = p.persone + (p.seggioloni ?? 0);
     const fisse = tavoli.reduce((n, t) => n + totale(sedieFisse(t)), 0);
     const aggiuntive = tavoli.reduce((n, t) => n + t.sedute.filter((s) => s.aggiuntiva && tipoSedia(s)).reduce((m, s) => m + s.quantita, 0), 0);
@@ -321,8 +455,7 @@ export function apparecchia(r: RichiestaApparecchiatura): Apparecchiatura {
     for (const k of TIPI_SEDIA) fuori[zona][k] += fisse[k] - usate[k];
     for (const t of membri) tavoliInGruppo.add(t.id);
 
-    const sp = accostaTavoli(membri);
-    const blocco = contorno(membri.map((t) => ingombro({ ...t, ...sp.find((x) => x.id === t.id) })));
+    const blocco = bloccoDi(membri);
     // A quadrato (tavoli affiancati sul lato lungo): sui lati lunghi le sedie di un tavolo solo, a ogni capo un
     // posto per tavolo. Per lungo (o tavoli quadrati in fila): sui lati lunghi le sedie di tutti i tavoli.
     const quadrato = modoUnione(membri) === 'quadrato';

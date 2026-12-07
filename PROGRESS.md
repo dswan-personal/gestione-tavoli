@@ -648,3 +648,20 @@ Decisioni dell'utente:
   prendeva 2 verdi senza braccioli anche con 2 nere libere. Ora le preferenze si calcolano alla fine. Si prendono
   prima quelle che non sono a nessun tavolo, poi quelle libere agli altri tavoli, prima nella stessa sala. Una
   sedia presa da un altro tavolo lì non si disegna più (`'spostata'`). Test in `sedie.test.ts`.
+
+## Sedie scelte a mano dalla piantina (2026-12-07, richiesta del titolare)
+
+- Scelto dal titolare: **tipo e lato di ogni sedia**, e la scelta **resta legata alla prenotazione**.
+- Nella scheda della prenotazione scelta (piantina della Serata, Modifica sale, Prenotazioni): "Scegli le sedie".
+  Si apre lo schema del tavolo con i quattro lati, **come si vedono sullo schermo**: se la piantina è girata,
+  anche lo schema lo è (`onGiro` di `Piantina`, `latiSulloSchermo` / `latiNellaSala`). Si parte dalle sedie di
+  adesso (`latiAttuali`). Un tocco su una sedia la sceglie: se ne cambia il tipo (nera, verde con braccioli, verde
+  senza, seggiolone), la si toglie o la si sposta con "Sposta qui". "+" aggiunge una sedia su un lato. Sotto lo
+  schema c'è il conto (sedie e seggioloni per le persone, in rosso se non torna). La piantina e "Sedie fuori" si
+  aggiornano subito. Poi "Salva le sedie", "Torna automatiche" o "Annulla".
+- Dati: `Prenotazione.sedie` (`SedieScelte`, **schema 23**, migrazione senza conversioni). La scelta salva anche
+  tavoli, persone e seggioloni: se cambiano, la scelta non vale più e si toglie al salvataggio
+  (`sedieSceltePer`, `normalizzaPrenotazione`). Controllata in `erroriPrenotazione` e pulita nei backup.
+- Logica (`apparecchia`): con le sedie scelte, il tavolo ha esattamente quelle, lato per lato, attorno al blocco.
+  Quelle del tavolo che non servono vanno fuori. Quelle che mancano si prendono dello stesso tipo: prima fuori,
+  poi libere agli altri tavoli (prima nella stessa sala). Se non ci sono, l'avviso dice quante mancano.
