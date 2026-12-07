@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { ID_SALA_TAVOLONI, SEDIE_DEL_LOCALE, TAVOLI_INIZIALI, TAVOLI_SALETTA, TAVOLI_TAVOLONI } from '../data/datiIniziali';
+import { ID_SALA_PRINCIPALE, ID_SALA_TAVOLONI, SALA_PRINCIPALE, SEDIE_DEL_LOCALE, TAVOLI_INIZIALI, TAVOLI_SALETTA, TAVOLI_TAVOLONI } from '../data/datiIniziali';
 import type { Prenotazione } from '../data/tipi';
-import { apparecchia, latiDivanetto, latoSullaPiantina, postiAttorno, type RichiestaApparecchiatura } from './sedie';
+import { apparecchia, latiDivanetto, latoSullaPiantina, postiAttorno, tipiPerGruppo, type RichiestaApparecchiatura } from './sedie';
 
 let n = 0;
 const pren = (tavoli: string[], persone: number, over: Partial<Prenotazione> = {}): Prenotazione => ({
@@ -137,6 +137,36 @@ describe('sedie della serata', () => {
     expect(b.sedieGruppi.some((s) => sulMuro(uniti.tavoliIds).has(s.lato))).toBe(false);
     // Se ci stanno, al tavolo a muro le sedie restano quelle del tavolo.
     expect(apparecchia(richiesta([pren(['t-5', 't-5b'], 5)])).sedieGruppi).toHaveLength(0);
+  });
+
+  it('nei tavoli uniti nessuna sedia sopra una colonna: si mette altrove, finché il tavolo non si sposta', () => {
+    const colonne = SALA_PRINCIPALE.elementi.filter((e) => e.tipo === 'colonna');
+    const conColonne = (): RichiestaApparecchiatura['ostacoli'] => new Map([[ID_SALA_PRINCIPALE, colonne]]);
+    const sopraUnaColonna = (x: number, y: number) => colonne.some((c) => x + 10 > c.x && x - 10 < c.x + c.larghezza && y + 10 > c.y && y - 10 < c.y + c.altezza);
+    // 14 + 15 per 6: il 14 ha la colonna subito sopra. 4 sedie, nessuna sulla colonna né contro il muro.
+    const uniti = pren(['t-14', 't-15'], 6);
+    const a = apparecchia({ ...richiesta([uniti], [{ ids: uniti.tavoliIds, prenotazioneId: uniti.id }]), ostacoli: conColonne() });
+    expect(a.sedieGruppi).toHaveLength(4);
+    expect(a.sedieGruppi.some((q) => sopraUnaColonna(q.x, q.y))).toBe(false);
+    expect(a.sedieGruppi.filter((q) => q.lato === 'nord')).toHaveLength(0);
+    // Spostando i tavoli verso il centro della sala, la sedia in testa torna.
+    const spostati = tutti.map((t) => (t.id === 't-14' || t.id === 't-15' ? { ...t, x: t.x + 30 } : t));
+    const b = apparecchia({ ...richiesta([uniti], [{ ids: uniti.tavoliIds, prenotazioneId: uniti.id }]), tavoli: spostati, ostacoli: conColonne() });
+    expect(b.sedieGruppi.filter((q) => q.lato === 'nord')).toHaveLength(1);
+  });
+
+  it('nei tavoli uniti si usano meno tipi di sedia possibile', () => {
+    const c = (nera: number, verde: number, senza: number) => ({ nera, verde, 'verde-senza': senza });
+    // Un tipo solo basta: si usano solo nere, anche se al tavolo c'è una verde.
+    expect(tipiPerGruppo(4, c(2, 1, 0), c(5, 1, 0))).toEqual(['nera']);
+    // Un tipo solo non basta: due tipi, prima quelli già al tavolo.
+    expect(tipiPerGruppo(4, c(2, 2, 0), c(2, 3, 2))).toEqual(['verde', 'nera']);
+    // Tre tipi solo se proprio serve.
+    expect(tipiPerGruppo(6, c(2, 2, 0), c(2, 2, 2))).toHaveLength(3);
+    // Nel disegno: 10 + 9 + 8 per 8 (tutte nere al tavolo) restano tutte nere se fuori ce n'è una.
+    const greco = pren(['t-10', 't-9', 't-8'], 8);
+    const a = apparecchia(richiesta([greco], [{ ids: greco.tavoliIds, prenotazioneId: greco.id }]));
+    expect(new Set(a.sedieGruppi.map((q) => q.tipo)).size).toBeLessThanOrEqual(2);
   });
 
   it('i lati del tavolo girano con la rotazione', () => {

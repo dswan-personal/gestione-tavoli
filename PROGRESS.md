@@ -620,3 +620,17 @@ Decisioni dell'utente:
   ad altezza zero. Ora `.pannello > *` non si restringe: scorre il pannello.
 - Verificato nel browser con prenotazioni da 6 su doppi, unioni, tavoli a muro e doppio turno (poi cancellate).
 - Da vedere col titolare: unendo mezzi doppi diversi (es. 7b + 6) la piantina mostra due numeri "8".
+
+## Sedie dei tavoli uniti: colonne e tipi (2026-12-07, regole del titolare)
+
+- Lo schema iniziale delle sedie di ogni tavolo è giusto e non cambia: queste regole valgono **quando si uniscono
+  i tavoli** (gruppi in `apparecchia`).
+- **Niente sedie sopra colonne, muri, banconi, piante o altri tavoli** (`ostacoli` per sala, passati da
+  `decorazioniPiantina`; `postiAttorno` con `libero`): il lato bloccato perde la sedia, che va su un altro lato
+  (prima la testa libera, poi stringendosi sul corridoio). Es. 14 + 15 per 6: niente sedia dalla parte della
+  colonna; spostando i tavoli verso il centro la sedia in testa torna (detto dal titolare).
+- **Meno tipi di sedia possibile** (`tipiPerGruppo`): prima un tipo solo, poi due, tre solo se proprio serve;
+  tra le scelte che bastano quella che usa più sedie già al tavolo. Es. 10 + 9 + 8 per 8: 7 nere e 1 verde senza
+  braccioli (nere libere fuori non ce ne sono).
+- Da confermare col titolare: 1 + 2 per 5 ora prende 3 verdi senza braccioli (un tipo solo) e lascia fuori le 2
+  verdi con braccioli del tavolo, invece di tenere le sedie che c'erano (2 tipi).

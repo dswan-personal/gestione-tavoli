@@ -87,7 +87,7 @@ export function testoPersone(p: Pick<Prenotazione, 'persone' | 'seggioloni'>): s
  */
 export function decorazioniPiantina(
   prenotazioni: Prenotazione[],
-  d: Pick<DatiGiorno, 'tavoli' | 'unioni'>,
+  d: Pick<DatiGiorno, 'tavoli' | 'unioni'> & Partial<Pick<DatiGiorno, 'sale'>>,
 ): { gruppi: GruppoTavoli[]; seggioloni: Map<string, number>; numeri: Map<Id, string>; apparecchiatura: Apparecchiatura } {
   // `prenotazioni` sono quelle di un turno: i numeri della colonna centrale dipendono da come sono uniti i tavoli.
   const numeri = numeriDelleFile(d.tavoli, prenotazioni, FILE_NUMERATE);
@@ -115,12 +115,19 @@ export function decorazioniPiantina(
     gruppi: gruppiSedie,
     totali: { sopra: { ...SEDIE_DEL_LOCALE.sopra }, tavoloni: { ...SEDIE_DEL_LOCALE.tavoloni } },
     zonaDi: (salaId) => (salaId === ID_SALA_TAVOLONI ? 'tavoloni' : 'sopra'),
+    // Dove una sedia non può stare: colonne, muri, banconi e piante.
+    ostacoli: new Map(
+      (d.sale ?? []).map((s) => [
+        s.id,
+        s.elementi.filter((e) => e.tipo === 'colonna' || e.tipo === 'muro' || e.tipo === 'bancone' || e.tipo === 'pianta'),
+      ]),
+    ),
   });
   return { gruppi, seggioloni, numeri, apparecchiatura };
 }
 
 /** Sedie di un turno: quante restano fuori e quante mancano. */
-export function sedieTurno(d: Pick<DatiGiorno, 'tavoli' | 'unioni' | 'prenotazioni'>, turno: 1 | 2): Apparecchiatura {
+export function sedieTurno(d: Pick<DatiGiorno, 'tavoli' | 'unioni' | 'prenotazioni'> & Partial<Pick<DatiGiorno, 'sale'>>, turno: 1 | 2): Apparecchiatura {
   return decorazioniPiantina(d.prenotazioni.filter((p) => p.turno === turno && p.tavoliIds.length > 0), d).apparecchiatura;
 }
 
