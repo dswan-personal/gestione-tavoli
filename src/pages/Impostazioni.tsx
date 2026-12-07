@@ -14,6 +14,7 @@ import { isOra } from '../logic/date';
 import { LIMITI } from '../logic/validazione';
 import { messaggioErrore } from '../ui/errori';
 import { PulsanteConferma } from '../ui/PulsanteConferma';
+import { aggiornaAdesso, seguiAggiornamento, VERSIONE_APP } from '../ui/aggiornamento';
 import { applicaTema } from '../ui/tema';
 
 const TEMI: { valore: Imp['tema']; etichetta: string }[] = [
@@ -41,6 +42,8 @@ export function Impostazioni() {
   const [messaggio, setMessaggio] = useState<{ tipo: 'ok' | 'errore'; testo: string } | null>(null);
   const [importazione, setImportazione] = useState<Importazione | null>(null);
   const [occupato, setOccupato] = useState(false);
+  const [aggiornamentoPronto, setAggiornamentoPronto] = useState(false);
+  useEffect(() => seguiAggiornamento(setAggiornamentoPronto), []);
 
   async function carica() {
     const i = await (await getDati()).getImpostazioni();
@@ -278,6 +281,28 @@ export function Impostazioni() {
           </label>
         ))}
       </fieldset>
+
+      <section class="scheda modulo" aria-labelledby="titolo-versione">
+        <h2 id="titolo-versione">Versione dell’app</h2>
+        <p>
+          In uso: <strong class="cifre">{VERSIONE_APP}</strong>
+        </p>
+        {aggiornamentoPronto ? (
+          <>
+            <p class="sottotitolo">È pronta una versione nuova. Aggiorna quando non sei in servizio.</p>
+            <div class="azioni">
+              <button type="button" class="primario" onClick={() => void aggiornaAdesso()}>
+                Aggiorna adesso
+              </button>
+            </div>
+          </>
+        ) : (
+          <p class="sottotitolo">
+            Le versioni nuove si scaricano da sole e si usano solo quando tocchi «Aggiorna». Prima di ogni cambio
+            nel formato dei dati l’app ne fa una copia, per poter tornare alla versione precedente.
+          </p>
+        )}
+      </section>
     </section>
   );
 }

@@ -543,7 +543,7 @@ Decisioni dell'utente:
 - PWA (`vite.config.ts`): manifest "23 Pizzeria · Sala" (scuro, standalone, `start_url`/`scope` relativi), icone in
   `public/icone/` (192, 512, maskable 512, apple-touch 180: versione scura dell'icona B, generate con Edge senza
   finestra), service worker Workbox con tutto in cache (offline verificato a server spento).
-  `skipWaiting` + `clientsClaim`: la versione nuova subentra da sola, la pagina aperta non si ricarica.
+  Dal 2026-12-07 l'aggiornamento è su richiesta (vedi "Aggiornamenti a scelta e ritorno indietro").
 - Pubblicazione: `.github/workflows/pubblica.yml` a ogni push su `main` → test, tipi, build, GitHub Pages.
   Pages attivato dal titolare (Source "GitHub Actions"); prima pubblicazione riuscita il 2026-12-06 e verificata
   (app, service worker, manifest e icone all'indirizzo pubblico).
@@ -677,3 +677,25 @@ Decisioni dell'utente:
 - L'editor parte dalle sedie di adesso, comprese le libere automatiche, che compaiono come non usate.
 - Dati: nuovi posti `nera-libera`, `verde-libera`, `verde-senza-libera` (**schema 24**, migrazione senza
   conversioni). Logica: `tipoDelPosto`, `postoLibero`, `conUso`; `SediaDisegnata.libera`.
+
+## Aggiornamenti a scelta e ritorno indietro (2026-12-07, richiesta del titolare)
+
+- **Aggiornamento su richiesta:** `registerType: 'prompt'` (niente `skipWaiting` automatico). La versione nuova si
+  scarica da sola e resta in attesa; in basso compare "Nuova versione disponibile" con *Aggiorna* / *Più tardi*
+  (`ui/AvvisoAggiornamento.tsx`, logica in `ui/aggiornamento.ts`: controllo ogni ora e quando l'app torna visibile).
+  Impostazioni → "Versione dell'app" mostra data e codice della build (`__DATA_VERSIONE__`/`__CODICE_VERSIONE__`
+  da git in `vite.config.ts`) e "Aggiorna adesso" se c'è una versione pronta.
+- **Copia di sicurezza automatica** (`data/copieSicurezza.ts`): prima di convertire i dati a uno schema più nuovo,
+  `apriDatabase` copia tutti i record così come sono nel database `gestionale-tavoli-copie` (chiave = versione
+  dello schema, tenute le ultime 3).
+- **Dati più nuovi dell'app** (si è tornati a una versione precedente): `ErroreDatiPiuNuovi`; l'app mostra
+  `ui/DatiPiuNuovi.tsx` al posto delle pagine e propone di ripristinare la copia più recente che sa leggere
+  (ricrea il database alla versione della copia, poi le migrazioni di sempre). Senza copia: ricominciare vuoti e
+  caricare un backup. Vale solo per le versioni da questa in poi.
+- `blocking` del database: se un'altra scheda deve cambiare lo schema, la pagina chiude il database e si ricarica
+  (prima restava bloccata; trovato provando).
+- **Pubblicare una versione precedente senza Claude:** `pubblica.yml` → "Run workflow" con il campo `versione`
+  (codice della modifica, controllato: solo esadecimale e già su `main`). Guida per il titolare:
+  `COME_TORNARE_INDIETRO.md`.
+- Verificato nell'anteprima: avviso, aggiornamento al tocco, schermata dei dati più nuovi, ripristino della copia.
+  Nuovi test in `data/copieSicurezza.test.ts`.

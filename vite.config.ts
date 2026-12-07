@@ -1,9 +1,21 @@
 /// <reference types="vitest/config" />
+import { execSync } from 'node:child_process';
 import { defineConfig, type Plugin } from 'vite';
 import preact from '@preact/preset-vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
 const SFONDO = '#141716'; // tema scuro "Serata", quello principale
+
+/** Data e codice della modifica da cui nasce la build: si leggono in Impostazioni e servono per tornare indietro. */
+function daGit(comando: string, ripiego: string): string {
+  try {
+    return execSync(comando, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || ripiego;
+  } catch {
+    return ripiego;
+  }
+}
+const CODICE_VERSIONE = daGit('git rev-parse --short=7 HEAD', 'sviluppo');
+const DATA_VERSIONE = daGit('git log -1 --format=%cs', new Date().toISOString().slice(0, 10));
 
 /** SHA-256 in base64 (Web Crypto, presente anche in Node). */
 async function impronta(testo: string): Promise<string> {
@@ -47,13 +59,17 @@ function sicurezzaContenuti(): Plugin {
 export default defineConfig({
   // Percorso relativo: funziona sia in locale sia su GitHub Pages (sottocartella del repository).
   base: './',
+  define: {
+    __CODICE_VERSIONE__: JSON.stringify(CODICE_VERSIONE),
+    __DATA_VERSIONE__: JSON.stringify(DATA_VERSIONE),
+  },
   plugins: [
     preact(),
     VitePWA({
-      // Il nuovo service worker prende il posto del vecchio da solo; la pagina aperta non viene ricaricata
-      // (niente sorprese durante il servizio): la versione nuova si vede alla prossima apertura.
-      registerType: 'autoUpdate',
-      injectRegister: 'script',
+      // La versione nuova si scarica da sola ma resta in attesa: si usa solo quando l'utente tocca "Aggiorna"
+      // (src/ui/aggiornamento.ts). Così un aggiornamento non arriva mai a sorpresa durante il servizio.
+      registerType: 'prompt',
+      injectRegister: false,
       manifest: {
         name: '23 Pizzeria · Sala',
         short_name: '23 Pizzeria',
@@ -75,10 +91,6 @@ export default defineConfig({
         // Tutto l'occorrente per funzionare senza internet.
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         cleanupOutdatedCaches: true,
-        // La versione nuova subentra subito (senza aspettare che tutte le finestre dell'app siano chiuse:
-        // sul tablet l'app resta aperta per giorni). C'è un solo pacchetto di codice, già caricato dalla pagina.
-        skipWaiting: true,
-        clientsClaim: true,
       },
     }),
     sicurezzaContenuti(),

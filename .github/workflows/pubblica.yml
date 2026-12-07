@@ -1,10 +1,17 @@
 # Pubblica l'app su GitHub Pages a ogni push su main, solo se test, controllo dei tipi e build passano.
+# Per tornare a una versione precedente: Actions → "Pubblica su GitHub Pages" → "Run workflow", e nel campo
+# "versione" il codice della modifica da ripubblicare (vedi COME_TORNARE_INDIETRO.md).
 name: Pubblica su GitHub Pages
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      versione:
+        description: "Codice della versione da pubblicare (es. ff47f3e). Vuoto = l'ultima."
+        required: false
+        default: ''
 
 # Permessi minimi: leggere il codice e pubblicare su Pages.
 permissions:
@@ -21,6 +28,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # tutta la storia: serve per scegliere una versione precedente
+      - name: Scegli la versione da pubblicare
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.versione != '' }}
+        env:
+          VERSIONE: ${{ inputs.versione }}
+        run: |
+          # Solo un codice di modifica valido e già presente su main: niente altro può essere pubblicato.
+          if ! printf '%s' "$VERSIONE" | grep -Eq '^[0-9a-f]{7,40}$'; then
+            echo "::error::Il codice della versione deve essere di 7-40 caratteri tra 0-9 e a-f (es. ff47f3e)."
+            exit 1
+          fi
+          if ! git cat-file -e "$VERSIONE^{commit}" 2>/dev/null || ! git merge-base --is-ancestor "$VERSIONE" origin/main; then
+            echo "::error::La versione $VERSIONE non esiste su main."
+            exit 1
+          fi
+          git checkout --detach "$VERSIONE"
+          echo "Pubblico la versione: $(git log -1 --format='%h del %cs - %s')"
       - uses: actions/setup-node@v5
         with:
           node-version: 24

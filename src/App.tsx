@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'preact/hooks';
 import type { ComponentType } from 'preact';
-import { getDati } from './data';
+import { copiaDaRipristinare, ErroreDatiPiuNuovi, getDati, type CopiaSicurezza } from './data';
 import { richiediStoragePersistente } from './data/persistenza';
 import { Calendario } from './pages/Calendario';
 import { Impostazioni } from './pages/Impostazioni';
@@ -9,6 +9,9 @@ import { Serata } from './pages/Serata';
 import { Statistiche } from './pages/Statistiche';
 import { Tavoli } from './pages/Tavoli';
 import { Apertura } from './ui/Apertura';
+import { avviaAggiornamenti } from './ui/aggiornamento';
+import { AvvisoAggiornamento } from './ui/AvvisoAggiornamento';
+import { DatiPiuNuovi } from './ui/DatiPiuNuovi';
 import { PromemoriaBackup } from './ui/PromemoriaBackup';
 import { applicaTema } from './ui/tema';
 import {
@@ -42,6 +45,8 @@ export function App() {
   const [apertura, setApertura] = useState(true);
   // Cambiando indirizzo (es. un giorno scelto dal calendario) la pagina riparte da capo.
   const [indirizzo, setIndirizzo] = useState(location.hash);
+  /** Dati di una versione più nuova dell'app: al posto delle pagine si propone di ripristinare la copia. */
+  const [piuNuovi, setPiuNuovi] = useState<{ copia: CopiaSicurezza | undefined } | null>(null);
 
   useEffect(() => {
     const onHash = () => {
@@ -54,14 +59,27 @@ export function App() {
 
   useEffect(() => {
     // Tema e storage persistente all'avvio.
-    void getDati().then(async (d) => {
-      applicaTema((await d.getImpostazioni()).tema);
-    });
+    getDati().then(
+      async (d) => applicaTema((await d.getImpostazioni()).tema),
+      async (e: unknown) => {
+        if (e instanceof ErroreDatiPiuNuovi) setPiuNuovi({ copia: await copiaDaRipristinare().catch(() => undefined) });
+      },
+    );
     void richiediStoragePersistente();
+    avviaAggiornamenti();
   }, []);
 
   const Attiva = VOCI.find((v) => v.id === pagina)!.Pagina;
   const chiudiApertura = useCallback(() => setApertura(false), []);
+
+  if (piuNuovi) {
+    return (
+      <div class="app">
+        <DatiPiuNuovi copia={piuNuovi.copia} />
+        <AvvisoAggiornamento />
+      </div>
+    );
+  }
 
   return (
     <div class="app">
@@ -83,6 +101,7 @@ export function App() {
       </main>
       {/* Il promemoria del backup arriva dopo l'animazione d'apertura, una volta sola. */}
       {apertura ? <Apertura onFine={chiudiApertura} /> : <PromemoriaBackup />}
+      {!apertura && <AvvisoAggiornamento />}
     </div>
   );
 }

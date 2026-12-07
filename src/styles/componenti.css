@@ -2478,3 +2478,48 @@ button.riga-agenda__modifica {
 .sedie-tavolo__conto {
   margin: 0 0 var(--spazio-2);
 }
+
+/* ---- Avviso di una versione nuova dell'app: discreto, in basso, non blocca il lavoro ---- */
+
+.avviso-aggiornamento {
+  position: fixed;
+  right: var(--spazio-4);
+  bottom: calc(var(--spazio-4) + env(safe-area-inset-bottom));
+  z-index: 45;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spazio-2) var(--spazio-4);
+  max-width: min(560px, calc(100vw - 2 * var(--spazio-4)));
+  padding: var(--spazio-3) var(--spazio-4);
+  border: 1px solid var(--bordo);
+  border-radius: var(--raggio-grande);
+  background: var(--superficie-alta);
+}
+
+.avviso-aggiornamento p {
+  margin: 0;
+  flex: 1 1 220px;
+}
+
+.avviso-aggiornamento .azioni {
+  margin: 0;
+}
+
+@media (max-width: 820px) and (orientation: portrait), (max-width: 600px) {
+  /* Sopra il menu in basso */
+  .avviso-aggiornamento {
+    left: var(--spazio-3);
+    right: var(--spazio-3);
+    bottom: calc(74px + var(--spazio-3) + env(safe-area-inset-bottom));
+    max-width: none;
+  }
+}
+
+/* Schermata per i dati di una versione più nuova: senza menu, occupa tutta la larghezza */
+.dati-piu-nuovi {
+  grid-column: 1 / -1;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+}

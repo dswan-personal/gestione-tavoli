@@ -9,4 +9,5 @@ export function getDati(): Promise<Dati> {
 }
 
 export type { Dati } from './repository';
+export { ErroreDatiPiuNuovi, copiaDaRipristinare, ripristinaCopia, eliminaDati, type CopiaSicurezza } from './copieSicurezza';
 export * from './tipi';

@@ -14,6 +14,7 @@ import {
   erroriUnione,
 } from '../logic/validazione';
 import { IMPOSTAZIONI_INIZIALI, PIANTINE_STANDARD } from './datiIniziali';
+import { ErroreDatiPiuNuovi, salvaCopia, versioneSalvata } from './copieSicurezza';
 import { applicaMigrazioni } from './migrazioni';
 import { NOME_DATABASE, VERSIONE_SCHEMA, type SchemaDb } from './schema';
 import { sedieSceltePer } from '../logic/sedie';
@@ -129,14 +130,28 @@ function normalizzaPrenotazione(p: Prenotazione): Prenotazione {
 }
 
 export async function apriDatabase(nome: string = NOME_DATABASE): Promise<IDBPDatabase<SchemaDb>> {
+  const salvata = await versioneSalvata(nome);
+  // Dati di una versione più nuova dell'app (si è tornati indietro): non si possono aprire.
+  if (salvata > VERSIONE_SCHEMA) throw new ErroreDatiPiuNuovi(salvata);
+  if (salvata > 0 && salvata < VERSIONE_SCHEMA) {
+    // Prima di convertire i dati se ne fa una copia, per poter tornare alla versione precedente dell'app.
+    // Se la copia non riesce (es. spazio pieno) l'app si apre lo stesso: meglio che restare bloccati.
+    await salvaCopia(nome, salvata).catch((e: unknown) => console.error('Copia di sicurezza non riuscita', e));
+  }
   return openDB<SchemaDb>(nome, VERSIONE_SCHEMA, {
     upgrade(db, vecchiaVersione, nuovaVersione, tx) {
       applicaMigrazioni(db, tx, vecchiaVersione, nuovaVersione ?? VERSIONE_SCHEMA);
     },
-    blocking() {
-      // Un'altra scheda sta aggiornando lo schema: liberiamo il database.
-      // L'avviso di ricaricare la pagina arriva con la fase 6 (aggiornamenti della PWA).
+    blocking(_attuale, _richiesta, evento) {
+      // Un'altra scheda (con una versione diversa dell'app) deve cambiare lo schema: si libera il database e si
+      // ricarica la pagina, che riparte con i dati aggiornati (o propone la copia, se sono più nuovi di lei).
+      (evento.target as IDBDatabase).close();
+      if (typeof location !== 'undefined') location.reload();
     },
+  }).catch(async (e: unknown) => {
+    // Un'altra scheda ha aggiornato i dati proprio adesso.
+    if (e instanceof DOMException && e.name === 'VersionError') throw new ErroreDatiPiuNuovi(await versioneSalvata(nome));
+    throw e;
   });
 }
 
