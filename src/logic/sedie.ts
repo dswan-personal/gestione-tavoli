@@ -110,6 +110,10 @@ export function tipiPerGruppo(servono: number, alTavolo: ConteggioSedie, disponi
   return perPreferenza(alTavolo);
 }
 
+/** Nella sala tavoloni si usano solo le sedie verdi senza braccioli (2026-12-08, dal titolare). */
+export const SOLO_NELLA_SALA_TAVOLONI: TipoSedia = 'verde-senza';
+const tipoNellaZona = (tipo: TipoSedia, zona: Zona): TipoSedia => (zona === 'tavoloni' ? SOLO_NELLA_SALA_TAVOLONI : tipo);
+
 const vuoto = (): ConteggioSedie => ({ nera: 0, verde: 0, 'verde-senza': 0 });
 
 /** Tipo di una sedia; `undefined` per le sedie senza colore (tavoli aggiunti a mano): non si contano. */
@@ -413,7 +417,8 @@ export function apparecchia(r: RichiestaApparecchiatura): Apparecchiatura {
       const elenco = scelte.lati[lato] ?? [];
       postiSulLato(blocco, lato, elenco.length).forEach((q, i) => {
         const posto = elenco[i]!;
-        const tipo = tipoDelPosto(posto);
+        const scelto = tipoDelPosto(posto);
+        const tipo = scelto === 'seggiolone' ? scelto : tipoNellaZona(scelto, zona);
         if (tipo === 'seggiolone') seggioloniGruppi.push({ ...q, tavoloId: membri[0]!.id });
         else {
           const sedia: SediaDisegnata & { spostata?: boolean } = { ...q, tipo, tavoloId: membri[0]!.id, ...(postoLibero(posto) ? { libera: true } : {}) };
@@ -536,7 +541,7 @@ export function apparecchia(r: RichiestaApparecchiatura): Apparecchiatura {
         assegna: (presi, ripiego) => disegna([...tipi, ...presi], ripiego),
       });
     } else {
-      disegna(tipi, scelti[0] ?? 'nera');
+      disegna(tipi, scelti[0] ?? tipoNellaZona('nera', zona));
     }
   }
 
@@ -641,7 +646,8 @@ export function apparecchia(r: RichiestaApparecchiatura): Apparecchiatura {
   const mancanti = new Map<string, Mancanza>();
   for (const q of richieste) {
     const presi: TipoSedia[] = [];
-    const preferenze = q.preferenze();
+    // Nella sala tavoloni solo verdi senza braccioli: se mancano si portano giù da sopra, mai di un altro tipo.
+    const preferenze = q.zona === 'tavoloni' ? [SOLO_NELLA_SALA_TAVOLONI] : q.preferenze();
     const altra: Zona = q.zona === 'sopra' ? 'tavoloni' : 'sopra';
     for (const z of [q.zona, altra]) {
       for (const k of preferenze) {

@@ -263,6 +263,30 @@ describe('sedie della serata', () => {
   });
 });
 
+describe('sala tavoloni: solo verdi senza braccioli', () => {
+  it('se mancano, si portano giù solo le verdi senza braccioli, mai nere o verdi con braccioli', () => {
+    // Al 41 per 12: 6 fisse, 3 fuori giù, 2 verdi senza braccioli libere sopra; ne manca 1.
+    const p = pren(['t-tavoloni-41'], 12, { nome: 'Fontana' });
+    const a = apparecchia(richiesta([p]));
+    expect(a.sedieGruppi).toHaveLength(12);
+    expect(a.sedieGruppi.every((x) => x.tipo === 'verde-senza')).toBe(true);
+    expect(a.fuori.sopra).toEqual({ nera: 0, verde: 0, 'verde-senza': 0 });
+    expect(a.mancanti).toEqual([{ zona: 'tavoloni', tipo: 'verde-senza', quante: 1, perChi: ['Fontana'] }]);
+  });
+
+  it('anche scelte a mano, giù le sedie sono verdi senza braccioli', () => {
+    const p = pren(['t-tavoloni-45'], 2, {
+      sedie: { tavoliIds: ['t-tavoloni-45'], persone: 2, seggioloni: 0, lati: { nord: ['nera'], sud: ['verde'] } },
+    });
+    const a = apparecchia(richiesta([p]));
+    expect(a.sedieGruppi.map((x) => x.tipo)).toEqual(['verde-senza', 'verde-senza']);
+    expect(a.fuori.sopra).toEqual(SEDIE_FUORI_SOPRA_VUOTA);
+    expect(a.mancanti).toEqual([]);
+  });
+});
+
+const SEDIE_FUORI_SOPRA_VUOTA = { nera: 0, verde: 0, 'verde-senza': 2 };
+
 describe('sedie scelte a mano', () => {
   it('ci sono esattamente le sedie scelte, lato per lato; quelle del tavolo in più vanno fuori', () => {
     // Al 10 (3 nere) per 2: una nera sopra e una verde con braccioli sotto.

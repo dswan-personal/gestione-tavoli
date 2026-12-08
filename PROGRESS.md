@@ -826,3 +826,14 @@ non la usa mai (né il tasto, né l'importazione dall'agenda, né il controllo n
 - Logica: `daSistemareGiu` in `src/logic/assegnazioneTavoli.ts`; `assegnaTutte` restituisce anche `perGiu`.
 - Prova a locale pieno (dati finti al 26/12): 20 prenotazioni piccole (56 persone) sopra, 19 sistemate, 1 resta
   senza tavolo perché sopra è pieno; 5 gruppi (41 persone) nella lista "Da sistemare giù".
+
+## Tavolo unito intero, sedie verdi giù, "Togli i tavoli di questa sala" (2026-12-08, dal titolare)
+
+- Trascinando (o toccando) una prenotazione su un tavolo unito si prende tutto il blocco, se è libero: doppi e
+  unioni con i tavoli attaccati (`tavoliDaSpostareInsieme`). Così le sedie si dispongono attorno a tutto il
+  tavolo unito, non su metà.
+- Sala tavoloni: solo sedie verdi senza braccioli (`SOLO_NELLA_SALA_TAVOLONI` in `src/logic/sedie.ts`). Se
+  mancano si portano giù da sopra solo quelle; anche le sedie scelte a mano giù sono di quel tipo, e la scheda
+  delle sedie offre solo quello (più il seggiolone).
+- Accanto a "Togli tutti i tavoli" c'è "Togli i tavoli della <sala che si vede>": solo quella sala, chi è già
+  arrivato resta al suo tavolo.

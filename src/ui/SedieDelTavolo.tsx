@@ -32,6 +32,8 @@ interface Props {
   /** La prenotazione ha già le sedie scelte a mano: si può tornare a quelle automatiche. */
   sceltaSalvata: boolean;
   disabled?: boolean;
+  /** Nella sala tavoloni c'è un tipo di sedia solo (verdi senza braccioli). */
+  soloTipo?: TipoSedia;
   onSalva: () => void;
   onAutomatiche: () => void;
   onChiudi: () => void;
@@ -63,7 +65,7 @@ export function SedieDelTavolo(props: Props) {
       sedieTavolo.filter((x) => x === k).length > sedieTavolo.filter((x) => x === m).length ? k : m,
     );
     const ultimo = [...qui].map(tipoDelPosto).reverse().find((x): x is TipoSedia => x !== 'seggiolone');
-    const tipo = ultimo ?? (sedieTavolo.length > 0 ? piuPresente : 'nera');
+    const tipo = p.soloTipo ?? ultimo ?? (sedieTavolo.length > 0 ? piuPresente : 'nera');
     // Se le persone hanno già tutte una sedia, quella aggiunta è in più: parte "non usata".
     cambia(lato, [...qui, conUso(tipo, sedie < p.persone)]);
     setScelto({ lato, i: qui.length });
@@ -151,7 +153,7 @@ export function SedieDelTavolo(props: Props) {
       {scelto && postoScelto && (
         <div class="sedie-tavolo__scelta" role="group" aria-label="Sedia scelta">
           <div class="sedie-tavolo__tipi">
-            {TIPI.map((k) => (
+            {TIPI.filter((k) => !p.soloTipo || k === p.soloTipo || k === 'seggiolone').map((k) => (
               <button
                 key={k}
                 type="button"

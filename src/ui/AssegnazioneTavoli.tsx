@@ -8,6 +8,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { getDati, type Id, type Prenotazione, type Sala } from '../data';
+import { ID_SALA_TAVOLONI } from '../data/datiIniziali';
 import {
   daAssegnare,
   occupaTavoli,
@@ -24,7 +25,8 @@ import { PulsanteConferma } from './PulsanteConferma';
 import { SchedeSale } from './SchedeSale';
 import { SedieDelTavolo, type LatiSedie } from './SedieDelTavolo';
 import { SedieFuori } from './SedieFuori';
-import { latiAttuali, sedieSceltePer } from '../logic/sedie';
+import { latiAttuali, sedieSceltePer, SOLO_NELLA_SALA_TAVOLONI } from '../logic/sedie';
+import { tavoliDaSpostareInsieme } from '../logic/piantina';
 import { TavoliAdatti } from './TavoliAdatti';
 
 interface Props {
@@ -156,6 +158,10 @@ export function AssegnazioneTavoli(props: Props) {
 
   const sala = saleVisibili.find((s) => s.id === salaId) ?? saleVisibili[0];
   const tavoliSala = sala ? dati.tavoli.filter((t) => t.salaId === sala.id) : [];
+  // "Togli i tavoli di questa sala": come "Togli tutti i tavoli", ma solo la sala che si vede (2026-12-08).
+  const daTogliereSala = sala
+    ? daTogliere.filter((p) => p.salaId === sala.id || p.tavoliIds.some((id) => tavoliSala.some((t) => t.id === id)))
+    : [];
 
   // Tavoli liberi adatti alla prenotazione scelta: in elenco e "proposti" sulla piantina.
   const adatti =
@@ -217,17 +223,21 @@ export function AssegnazioneTavoli(props: Props) {
     setOccupato(false);
   }
 
-  /** Tavoli da dare toccando `id`: un doppio libero si prende intero. */
+  /**
+   * Tavoli da dare toccando `id`: un tavolo unito (doppio, o unione con i tavoli attaccati) si prende intero, se è
+   * tutto libero: è un tavolo solo, e le sedie si dispongono attorno a tutto il blocco (2026-12-08).
+   */
   function tavoliDa(id: Id, per?: Prenotazione): Id[] {
     const perId = per?.id;
-    const doppio = dati.unioni.find((u) => u.tipo === 'standard' && u.tavoliIds.includes(id));
-    if (!doppio) return [id];
+    const attivi = dati.tavoli.filter((t) => t.attivo);
+    const blocco = tavoliDaSpostareInsieme(id, attivi, dati.unioni).filter((x) => attivi.some((t) => t.id === x));
+    if (blocco.length < 2) return [id];
     const occ = per ? occupantiPer(per) : occupanti;
-    const liberi = doppio.tavoliIds.every((x) => {
+    const liberi = blocco.every((x) => {
       const o = occ.get(x);
       return !o || o.id === perId;
     });
-    return liberi ? doppio.tavoliIds.filter((x) => dati.tavoli.some((t) => t.id === x && t.attivo)) : [id];
+    return liberi ? blocco : [id];
   }
 
   /** Mette la prenotazione sul tavolo `tavoloId` (o lo aggiunge, in modalità "unisci"). */
@@ -583,6 +593,9 @@ export function AssegnazioneTavoli(props: Props) {
                 onCambia={setBozzaSedie}
                 sceltaSalvata={sedieSceltePer(scelta) !== undefined}
                 disabled={occupato}
+                soloTipo={
+                  dati.tavoli.find((t) => t.id === scelta.tavoliIds[0])?.salaId === ID_SALA_TAVOLONI ? SOLO_NELLA_SALA_TAVOLONI : undefined
+                }
                 onSalva={() => void salvaSedie(scelta, bozzaSedie)}
                 onAutomatiche={() => void salvaSedie(scelta, null)}
                 onChiudi={() => setBozzaSedie(null)}
@@ -637,6 +650,24 @@ export function AssegnazioneTavoli(props: Props) {
             Assegna sala principale e saletta
             {tutteDaAssegnare.length > 0 && ` (${tutteDaAssegnare.length})`}
           </button>
+          {sala && daTogliereSala.length > 0 && (
+            <PulsanteConferma
+              etichetta={`Togli i tavoli della ${nomeSalaMinuscolo(sala.nome)}`}
+              domanda={`Togliere il tavolo a ${
+                daTogliereSala.length === 1 ? '1 prenotazione' : `${daTogliereSala.length} prenotazioni`
+              } della ${nomeSalaMinuscolo(sala.nome)}? Tornano "senza tavolo". Chi è già arrivato resta al suo tavolo; le altre sale non cambiano.`}
+              conferma="Sì, togli i tavoli"
+              disabled={occupato}
+              onConferma={() => {
+                setSceltaId(null);
+                setUnisci(false);
+                void salvaTutte(
+                  daTogliereSala.map((p) => ({ ...p, tavoliIds: [], salaId: undefined })),
+                  daTogliereSala.length === 1 ? 'Tolto il tavolo a 1 prenotazione.' : `Tolti i tavoli a ${daTogliereSala.length} prenotazioni.`,
+                );
+              }}
+            />
+          )}
           {daTogliere.length > 0 && (
             <PulsanteConferma
               etichetta="Togli tutti i tavoli"
@@ -705,4 +736,9 @@ export function AssegnazioneTavoli(props: Props) {
       )}
     </div>
   );
+}
+
+/** "Sala tavoloni" → "sala tavoloni", per metterlo in mezzo a una frase. */
+function nomeSalaMinuscolo(nome: string): string {
+  return nome.charAt(0).toLowerCase() + nome.slice(1);
 }
