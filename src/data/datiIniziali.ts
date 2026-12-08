@@ -159,7 +159,6 @@ export const UNIONI_DIVISIBILI_INIZIALI: readonly string[] = ['u-6', 'u-7', 'u-1
  */
 export const FILA_CENTRALE = {
   ids: ['10', '9', '8', '7', '7b', '6', '6b'].map((n) => `t-${n}`),
-  primo: 10,
   passo: -1 as const,
 };
 
@@ -169,7 +168,6 @@ export const FILA_CENTRALE = {
  */
 export const FILA_TAVOLONI = {
   ids: ['41', '42', '43', '44', '45', '46'].map((n) => `t-tavoloni-${n}`),
-  primo: 41,
   passo: 1 as const,
 };
 
@@ -325,15 +323,17 @@ const tavolone = (nome: string, x: number, y: number, grande: boolean, rotazione
 
 /**
  * Numeri dati dal titolare (2026-12-05): il 41 è il primo in fondo a sinistra guardando dalle scale, poi verso
- * destra (42, 43); il piccolo in mezzo è il 44; nella fila vicino alle scale il 45 a destra e il 46 a sinistra.
+ * destra (42, 43); in mezzo il 44; nella fila vicino alle scale il 45 a destra e il 46 a sinistra.
+ * Dal 2026-12-08 (versione 26) il tavolo piccolo sta in fondo a destra e quello grande in mezzo: i numeri seguono
+ * il posto, quindi il 43 è piccolo e il 44 grande.
  */
 export const TAVOLI_TAVOLONI: Tavolo[] = [
   // In fondo, da sinistra a destra
   tavolone('41', 0, 155, true, 90, 0),
   tavolone('42', 295, 110, false, 90, 1),
-  tavolone('43', 495, 155, true, 90, 2),
+  tavolone('43', 530, 110, false, 90, 2),
   // In mezzo, all'altezza delle colonne
-  tavolone('44', 415, 450, false, 180, 3),
+  tavolone('44', 380, 450, true, 180, 3),
   // Vicino alle scale, da destra a sinistra
   tavolone('45', 460, 730, true, 90, 4),
   tavolone('46', 225, 725, true, 270, 5),

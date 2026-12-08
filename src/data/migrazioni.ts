@@ -11,6 +11,7 @@ import {
   SOGLIA_GRUPPO_GRANDE,
   SOGLIA_GRUPPO_GRANDE_V20,
   idTavolo,
+  TAVOLI_TAVOLONI,
   TAVOLI_INIZIALI,
   TAVOLI_SALETTA,
   TAVOLI_TAVOLONI_V21,
@@ -628,6 +629,25 @@ export const MIGRAZIONI: Migrazione[] = [
     versione: 25,
     descrizione: 'Prenotazioni del 1° turno che tengono i tavoli tutta la sera (niente da convertire)',
     applica() {},
+  },
+  {
+    versione: 26,
+    descrizione: 'Sala tavoloni: il tavolo piccolo in fondo a destra (43) e quello grande in mezzo (44)',
+    applica(_db, tx) {
+      return (async () => {
+        // Solo se il 43 e il 44 sono ancora come nella piantina di prima (non spostati né cambiati a mano). Si
+        // cambia la piantina, non le serate già disposte a parte: quelle restano come le ha lasciate l'utente.
+        const tavoli = tx.objectStore('tavoli');
+        const [t43, t44] = await Promise.all([tavoli.get('t-tavoloni-43'), tavoli.get('t-tavoloni-44')]);
+        const com = (t: Tavolo | undefined, x: number, y: number, larghezza: number, rotazione: number) =>
+          t?.x === x && t.y === y && t.larghezza === larghezza && t.rotazione === rotazione;
+        if (!com(t43, 495, 155, 200, 90) || !com(t44, 415, 450, 130, 180)) return;
+        for (const vecchio of [t43!, t44!]) {
+          const nuovo = TAVOLI_TAVOLONI.find((t) => t.id === vecchio.id)!;
+          await tavoli.put({ ...nuovo, nome: vecchio.nome, attivo: vecchio.attivo, unibile: vecchio.unibile });
+        }
+      })();
+    },
   },
 ];
 

@@ -8,21 +8,28 @@ import type { Id, Prenotazione, Tavolo } from '../data/tipi';
 import { occupaTavoli } from './assegnazioneTavoli';
 import { ingombro, siToccano } from './piantina';
 
-/** Una fila numerata dall'ingresso: i tavoli fisici in ordine e il numero del primo. */
+/** Una fila numerata dall'ingresso: i tavoli fisici che ne fanno parte e il verso dei numeri. */
 export interface FilaNumerata {
-  /** Tavoli fisici dall'ingresso verso il fondo. */
+  /** Tavoli fisici della fila (a parità di numero contano in quest'ordine, es. 7 prima di 7b). */
   ids: readonly Id[];
-  primo: number;
   /** +1 se i numeri crescono allontanandosi dall'ingresso, -1 se calano (10 → 6). */
   passo: 1 | -1;
 }
 
+/** Numero all'inizio del nome ("43" → 43, "7b" → 7); undefined se il nome non comincia con un numero. */
+function numeroDelNome(nome: string): number | undefined {
+  const m = /^\s*(\d+)/.exec(nome);
+  return m ? Number(m[1]) : undefined;
+}
+
 /**
- * Numero di ogni tavolo delle file, per una serata e un turno. Più tavoli della fila formano un tavolo solo se si
- * toccano (doppi, tavoli accostati) o se sono della stessa prenotazione del turno, anche se nella fila non sono
- * vicini (es. 43 + 45 nella sala tavoloni). Ogni tavolo che si vede prende il numero successivo, nell'ordine del
- * suo primo tavolo; quelli dopo scalano. I tavoli disattivati non contano. I tavoli che non sono in una fila non
- * compaiono.
+ * Numero di ogni tavolo delle file, per una serata e un turno. Il punto di partenza è il nome di ogni tavolo
+ * (rinominabile, anche solo per una serata: i camerieri contano per posto, 2026-12-08), in ordine dall'ingresso.
+ * Più tavoli della fila formano un tavolo solo se si toccano (doppi, tavoli accostati) o se sono della stessa
+ * prenotazione del turno, anche se nella fila non sono vicini (es. 43 + 45 nella sala tavoloni): il gruppo prende
+ * il numero del suo primo tavolo e quelli dopo scalano di un numero per ogni numero "assorbito" prima di loro.
+ * Anche i tavoli disattivati fanno scalare quelli dopo. I tavoli che non sono in una fila, o con un nome che non
+ * comincia con un numero, non compaiono (si mostra il loro nome).
  */
 export function numeriDelleFile(
   tavoli: Tavolo[],
@@ -32,16 +39,22 @@ export function numeriDelleFile(
   const out = new Map<Id, string>();
   const attive = prenotazioniTurno.filter(occupaTavoli);
   for (const fila of file) {
-    const membri = fila.ids
-      .map((id) => tavoli.find((t) => t.id === id && t.attivo))
-      .filter((t): t is Tavolo => t !== undefined);
-    // Gruppi: ogni tavolo punta al primo tavolo (nella fila) del suo gruppo.
+    const tutti = fila.ids
+      .map((id, i) => {
+        const t = tavoli.find((x) => x.id === id);
+        const num = t && numeroDelNome(t.nome);
+        return t && num !== undefined ? { t, num, i } : undefined;
+      })
+      .filter((m) => m !== undefined)
+      .sort((a, b) => (a.num - b.num) * fila.passo || a.i - b.i);
+    const membri = tutti.filter((m) => m.t.attivo);
+    // Gruppi: ogni tavolo punta al primo tavolo (nell'ordine della fila) del suo gruppo.
     const capo = membri.map((_, i) => i);
     const radice = (i: number): number => (capo[i] === i ? i : (capo[i] = radice(capo[i]!)));
     for (let i = 0; i < membri.length; i++) {
       for (let k = 0; k < i; k++) {
-        const a = membri[k]!;
-        const b = membri[i]!;
+        const a = membri[k]!.t;
+        const b = membri[i]!.t;
         const insieme =
           siToccano(ingombro(a), ingombro(b)) || attive.some((p) => p.tavoliIds.includes(a.id) && p.tavoliIds.includes(b.id));
         if (insieme) {
@@ -50,16 +63,22 @@ export function numeriDelleFile(
         }
       }
     }
-    const numeroDi = new Map<number, number>();
-    let prossimo = fila.primo;
-    membri.forEach((t, i) => {
-      const r = radice(i);
-      if (!numeroDi.has(r)) {
-        numeroDi.set(r, prossimo);
-        prossimo += fila.passo;
+    const numeriAttivi = new Set(membri.map((m) => m.num));
+    const visti = new Set<number>();
+    const numeroGruppo = new Map<number, number>();
+    let persi = 0;
+    for (const m of tutti) {
+      const nuovo = !visti.has(m.num);
+      visti.add(m.num);
+      if (!m.t.attivo) {
+        if (nuovo && !numeriAttivi.has(m.num)) persi++;
+        continue;
       }
-      out.set(t.id, String(numeroDi.get(r)));
-    });
+      const r = radice(membri.indexOf(m));
+      if (!numeroGruppo.has(r)) numeroGruppo.set(r, m.num - persi * fila.passo);
+      else if (nuovo) persi++;
+      out.set(m.t.id, String(numeroGruppo.get(r)));
+    }
   }
   return out;
 }

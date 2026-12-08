@@ -746,3 +746,19 @@ Decisioni dell'utente:
 - **Lo scambio si fa solo trascinando** un tavolo sull'altro. Restano i tocchi che assegnano: "Unisci altri
   tavoli" e chi è senza tavolo che tocca un tavolo libero.
 - Verificato nel browser (serata del 20 dicembre, prenotazioni di prova poi eliminate). 234 test.
+
+## Sala tavoloni: 43 piccolo, 44 grande; numeri rinominabili (2026-12-08, dal titolare)
+
+- **Nuova piantina standard della sala tavoloni** (schema 26): il tavolo piccolo sta in fondo a destra e quello
+  grande in mezzo, fra le colonne. I numeri seguono il posto (scelta del titolare): il **43 ora è piccolo (6)**, il
+  **44 grande (8)**. La migrazione 26 lo fa solo se i due tavoli erano ancora al posto di prima; le serate già
+  disposte a parte restano come sono. Conseguenza: per 14 persone i due grandi nello stesso verso sono 41 + 46.
+- **I numeri delle file (colonna centrale 10–6 e sala tavoloni 41–46) partono dal nome del tavolo**: rinominare
+  un tavolo cambia davvero il suo numero. Se sposti il 41 al posto del 43, rinomini il 41 in "43" e il 43 in
+  "41". Dalla serata (Modifica sale) vale solo per quella sera; dalla pagina Tavoli per sempre. Resta la regola
+  dei tavoli uniti: il gruppo prende il numero del primo e quelli dopo scalano (`numeriDelleFile`); un nome che
+  non comincia con un numero esce dalla fila e si mostra com'è.
+- Due tavoli con lo stesso numero ma lontani (a metà di uno scambio di nomi) restano due etichette: la piantina
+  scrive il numero una volta sola solo per tavoli che si toccano.
+- Verificato nel browser: piantine delle 3 sale, scambio dei nomi 41/43 sul 22 dicembre (poi rimessa la piantina
+  di sempre). 240 test.

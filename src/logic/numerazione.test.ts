@@ -78,4 +78,32 @@ describe('numeri della sala tavoloni', () => {
   it('anche tavoli lontani nella numerazione (43 + 45 per lungo) contano uno', () => {
     expect(giu(['43', '45'])).toEqual(['41', '42', '43', '44', '43', '45']);
   });
+
+  const rinominati = (nomi: Record<string, string>) =>
+    TAVOLI_TAVOLONI.map((t) => (nomi[t.nome] ? { ...t, nome: nomi[t.nome]! } : t));
+
+  it('i numeri seguono i nomi: 41 e 43 scambiati di posto e rinominati', () => {
+    const m = numeriDelleFile(rinominati({ '41': '43', '43': '41' }), [], FILE_NUMERATE);
+    expect(m.get('t-tavoloni-41')).toBe('43');
+    expect(m.get('t-tavoloni-43')).toBe('41');
+    expect(m.get('t-tavoloni-42')).toBe('42');
+  });
+
+  it('con i nomi scambiati, unendo il "41" e il "42" il "43" diventa il 42', () => {
+    const m = numeriDelleFile(rinominati({ '41': '43', '43': '41' }), [pren(['tavoloni-43', 'tavoloni-42'])], FILE_NUMERATE);
+    expect(['43', '42', '41', '44'].map((x) => m.get(`t-tavoloni-${x}`))).toEqual(['41', '41', '42', '43']);
+  });
+
+  it('un numero fuori sequenza resta quello; un nome senza numero non è nella fila', () => {
+    const m = numeriDelleFile(rinominati({ '46': '50', '45': 'Finestra' }), [], FILE_NUMERATE);
+    expect(m.get('t-tavoloni-46')).toBe('50');
+    expect(m.has('t-tavoloni-45')).toBe(false);
+    expect(m.get('t-tavoloni-44')).toBe('44');
+  });
+
+  it('un tavolo disattivato fa scalare quelli dopo', () => {
+    const tavoli = TAVOLI_TAVOLONI.map((t) => (t.nome === '42' ? { ...t, attivo: false } : t));
+    const m = numeriDelleFile(tavoli, [], FILE_NUMERATE);
+    expect(['41', '43', '44'].map((x) => m.get(`t-tavoloni-${x}`))).toEqual(['41', '42', '43']);
+  });
 });

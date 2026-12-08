@@ -331,14 +331,16 @@ describe('sala tavoloni (unioni libere)', () => {
     richiesta(persone, { sale: [SALA_TAVOLONI], tavoli: TAVOLI_TAVOLONI, unioni: [], ...over });
 
   it('posti: per lungo si perdono i capotavola, a quadrato le sedie dei lati che si toccano', () => {
-    // Per lungo (uno sotto l'altro): 43 + 45 = 8 + 8 − 2; 42 + 46 = 6 + 8 − 2.
-    expect(postiUnioneTavoloni([tav('43'), tav('45')])).toEqual({ ideali: 14, max: 14 });
+    // Per lungo (uno sotto l'altro): 41 + 46 = 8 + 8 − 2; 42 + 46 e 43 + 45 = 6 + 8 − 2.
+    expect(postiUnioneTavoloni([tav('41'), tav('46')])).toEqual({ ideali: 14, max: 14 });
+    expect(postiUnioneTavoloni([tav('43'), tav('45')])).toEqual({ ideali: 12, max: 12 });
     expect(postiUnioneTavoloni([tav('42'), tav('46')])).toEqual({ ideali: 12, max: 12 });
     // A quadrato (affiancati sul lato lungo): due grandi = 3 + 3 + 2 + 2.
     expect(postiUnioneTavoloni([tav('45'), tav('46')])).toEqual({ ideali: 10, max: 10 });
-    expect(postiCombinazione([tav('41').id, tav('43').id], TAVOLI_TAVOLONI, [], [SALA_TAVOLONI])).toEqual({ ideali: 10, max: 10 });
-    // Tre affiancati: restano i due lati esterni (3 + 3) e i sei capotavola.
-    expect(postiUnioneTavoloni([tav('41'), tav('42'), tav('43')])).toEqual({ ideali: 12, max: 12 });
+    // Un grande e un piccolo a quadrato: 3 + 2 e i quattro capotavola.
+    expect(postiCombinazione([tav('41').id, tav('43').id], TAVOLI_TAVOLONI, [], [SALA_TAVOLONI])).toEqual({ ideali: 9, max: 9 });
+    // Tre affiancati: restano i due lati esterni (3 del 41, 2 del 43 piccolo) e i sei capotavola.
+    expect(postiUnioneTavoloni([tav('41'), tav('42'), tav('43')])).toEqual({ ideali: 11, max: 11 });
     // Senza le sale si usa la regola della sala principale.
     expect(postiCombinazione([tav('41').id, tav('42').id], TAVOLI_TAVOLONI, [])).toEqual(postiUnioneLibera(2));
   });
@@ -371,7 +373,8 @@ describe('sala tavoloni (unioni libere)', () => {
   it('14 persone: due grandi per lungo, i più vicini tra loro', () => {
     const p = primo(nella(14));
     expect(p).toMatchObject({ tipo: 'libera', posti: { ideali: 14, max: 14 } });
-    expect(p?.nome).toBe('43 + 45');
+    // Dalla versione 26 in fondo a destra c'è il piccolo: i due grandi nello stesso verso sono il 41 e il 46.
+    expect(p?.nome).toBe('41 + 46');
   });
 
   it('usa i tavoli rimasti liberi in quel turno', () => {

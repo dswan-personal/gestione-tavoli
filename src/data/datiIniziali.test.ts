@@ -132,8 +132,8 @@ describe('sala tavoloni', () => {
     expect(erroriSala(SALA_TAVOLONI)).toEqual([]);
     expect(SALA_TAVOLONI).toMatchObject({ nome: 'Sala tavoloni', unioniLibere: true });
     expect(TAVOLI_TAVOLONI.map((t) => t.nome)).toEqual(['41', '42', '43', '44', '45', '46']);
-    // I piccoli sono il 42 (in fondo al centro) e il 44 (in mezzo).
-    expect(TAVOLI_TAVOLONI.map((t) => t.postiMax)).toEqual([8, 6, 8, 6, 8, 8]);
+    // I piccoli sono il 42 e il 43 (in fondo, al centro e a destra); il 44 in mezzo è grande (versione 26).
+    expect(TAVOLI_TAVOLONI.map((t) => t.postiMax)).toEqual([8, 6, 6, 8, 8, 8]);
     for (const t of TAVOLI_TAVOLONI) {
       expect(erroriTavolo(t), t.nome).toEqual([]);
       expect(t.postiIdeali, t.nome).toBe(t.postiMax);

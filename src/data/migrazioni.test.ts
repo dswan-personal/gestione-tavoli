@@ -338,9 +338,10 @@ describe('migrazione 13: sala tavoloni sistemata', () => {
     expect(sala.elementi.find((e) => e.id === 'el-tavoloni-scale')).toMatchObject({ x: 0, y: 880 });
     expect(sala.elementi.filter((e) => e.tipo === 'colonna')).toHaveLength(2);
     // Dopo la 13 (numeri dalle scale) la 22 mette i numeri giusti: 41 in fondo a sinistra, poi 42 e 43; il 44 in
-    // mezzo; vicino alle scale il 45 a destra e il 46 a sinistra. Ogni id segue il suo numero.
+    // mezzo; vicino alle scale il 45 a destra e il 46 a sinistra. Ogni id segue il suo numero. La 26 mette il
+    // piccolo in fondo a destra (43) e il grande in mezzo (44).
     const nomi = Object.fromEntries((await d.getTavoli('sala-sotterranea')).map((t) => [`${t.x},${t.y}`, t.nome]));
-    expect(nomi).toEqual({ '0,155': '41', '295,110': '42', '495,155': '43', '415,450': '44', '460,730': '45', '225,725': '46' });
+    expect(nomi).toEqual({ '0,155': '41', '295,110': '42', '530,110': '43', '380,450': '44', '460,730': '45', '225,725': '46' });
     for (const t of await d.getTavoli('sala-sotterranea')) expect(t.id).toBe(`t-tavoloni-${t.nome}`);
     d.chiudi();
   });
@@ -436,13 +437,46 @@ describe('migrazione 22: numeri giusti della sala tavoloni', () => {
     const d = await creaDati(nome);
     const giu = await d.getTavoli('sala-sotterranea');
     expect(giu.find((t) => t.nome === '41')).toMatchObject({ id: 't-tavoloni-41', x: 0, y: 155, postiMax: 8, ordine: 200 });
-    expect(giu.find((t) => t.nome === '44')).toMatchObject({ id: 't-tavoloni-44', x: 415, y: 450, postiMax: 6 });
+    expect(giu.find((t) => t.nome === '44')).toMatchObject({ id: 't-tavoloni-44', x: 380, y: 450, postiMax: 8 });
     expect([...giu].sort((a, b) => a.ordine - b.ordine)).toEqual(TAVOLI_TAVOLONI);
     const pren = Object.fromEntries((await d.getPrenotazioni('2026-12-05')).map((p) => [p.id, p.tavoliIds]));
     expect(pren['p-ferrara']).toEqual(['t-tavoloni-41']);
     expect(pren['p-bianchi']).toEqual(['t-tavoloni-44', 't-tavoloni-42']);
     expect(pren['p-sopra']).toEqual(['t-1']);
     expect((await d.getUnioni()).find((u) => u.id === 'u-giu')?.tavoliIds).toEqual(['t-tavoloni-46', 't-tavoloni-45']);
+    d.chiudi();
+  });
+});
+
+describe('migrazione 26: 43 piccolo in fondo a destra, 44 grande in mezzo', () => {
+  const versione25 = async (nome: string, cambia?: (t: Tavolo) => Tavolo) => {
+    const v25 = await openDB<SchemaDb>(nome, 25, {
+      upgrade(db, vecchia, _nuova, tx) {
+        applicaMigrazioni(db, tx, vecchia, 25);
+      },
+    });
+    if (cambia) await v25.put('tavoli', cambia((await v25.get('tavoli', 't-tavoloni-44'))!));
+    v25.close();
+  };
+
+  it('scambia il piccolo e il grande se sono ancora al loro posto, tenendo i numeri del posto', async () => {
+    const nome = `test-migrazione26-${Date.now()}`;
+    await versione25(nome);
+    const d = await creaDati(nome);
+    const giu = await d.getTavoli('sala-sotterranea');
+    expect(giu.find((t) => t.id === 't-tavoloni-43')).toMatchObject({ nome: '43', x: 530, y: 110, postiMax: 6 });
+    expect(giu.find((t) => t.id === 't-tavoloni-44')).toMatchObject({ nome: '44', x: 380, y: 450, postiMax: 8 });
+    expect([...giu].sort((a, b) => a.ordine - b.ordine)).toEqual(TAVOLI_TAVOLONI);
+    d.chiudi();
+  });
+
+  it('non tocca i tavoli spostati a mano', async () => {
+    const nome = `test-migrazione26-mano-${Date.now()}`;
+    await versione25(nome, (t) => ({ ...t, x: 300 }));
+    const d = await creaDati(nome);
+    const giu = await d.getTavoli('sala-sotterranea');
+    expect(giu.find((t) => t.id === 't-tavoloni-44')).toMatchObject({ x: 300, y: 450, postiMax: 6 });
+    expect(giu.find((t) => t.id === 't-tavoloni-43')).toMatchObject({ x: 495, y: 155, postiMax: 8 });
     d.chiudi();
   });
 });

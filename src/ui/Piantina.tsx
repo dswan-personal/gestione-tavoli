@@ -5,7 +5,7 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { ID_SALA_TAVOLONI } from '../data/datiIniziali';
 import type { ColoreSedia, ElementoPianta, Id, Lato, PostoScelto, Sala, Tavolo, Unione } from '../data/tipi';
-import { accostaGruppi, aggancia, contorno, ingombro, tavoliDaSpostareInsieme, type Rettangolo } from '../logic/piantina';
+import { accostaGruppi, aggancia, contorno, ingombro, siToccano, tavoliDaSpostareInsieme, type Rettangolo } from '../logic/piantina';
 import { postoLibero, tipoDelPosto, type Apparecchiatura, type TipoSedia } from '../logic/sedie';
 import { Icona } from './Icone';
 
@@ -297,12 +297,18 @@ export function Piantina(p: Props) {
   const inDoppioIntero = new Set(doppiInteri.flatMap((u) => u.tavoliIds));
 
   // Tavoli attaccati con lo stesso numero dei camerieri (es. uniti per la serata): il numero si scrive una volta.
-  const perNumero = new Map<string, Tavolo[]>();
+  // Solo se si toccano: due tavoli rinominati con lo stesso numero ma lontani restano due tavoli.
+  const perNumero: [string, Tavolo[]][] = [];
   for (const t of p.tavoli) {
     const n = p.numeri?.get(t.id);
-    if (n) perNumero.set(n, [...(perNumero.get(n) ?? []), t]);
+    if (!n) continue;
+    const r = ingombro(pos(t));
+    const vicini = perNumero.filter(([m, membri]) => m === n && membri.some((o) => siToccano(r, ingombro(pos(o)))));
+    const uniti: Tavolo[] = [t, ...vicini.flatMap(([, membri]) => membri)];
+    for (const v of vicini) perNumero.splice(perNumero.indexOf(v), 1);
+    perNumero.push([n, uniti]);
   }
-  const unitaNumerate = [...perNumero.entries()].filter(
+  const unitaNumerate = perNumero.filter(
     ([, membri]) => membri.length > 1 && !membri.every((t) => inDoppioIntero.has(t.id) || inGruppo.has(t.id)),
   );
   const inUnitaNumerata = new Set(unitaNumerate.flatMap(([, membri]) => membri.map((t) => t.id)));
@@ -697,7 +703,7 @@ export function Piantina(p: Props) {
         const r = contorno(membri.map((t) => ingombro(pos(t))));
         const nota = membri.map((t) => p.note?.get(t.id)).find(Boolean);
         return (
-          <g key={`u-${numero}`} class={`piantina__etichetta-doppio tavolo--${stato(membri[0]!)}`} aria-hidden="true">
+          <g key={`u-${numero}-${membri[0]!.id}`} class={`piantina__etichetta-doppio tavolo--${stato(membri[0]!)}`} aria-hidden="true">
             <text class="piantina__nome" x={r.x + r.larghezza / 2} y={r.y + r.altezza / 2 - (nota ? 6 : 0)}>
               {numero}
             </text>
