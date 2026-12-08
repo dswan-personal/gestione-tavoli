@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TAVOLI_INIZIALI, UNIONI_INIZIALI } from '../data/datiIniziali';
 import type { Prenotazione } from '../data/tipi';
-import { minutiRitardo, oraArrotondata, oraAttuale, riepilogoSerata } from './serata';
+import { corrispondeRicerca, minutiRitardo, oraArrotondata, oraAttuale, riepilogoSerata } from './serata';
 
 let n = 0;
 function pren(tavoli: string[], over: Partial<Prenotazione> = {}): Prenotazione {
@@ -55,6 +55,23 @@ describe('riepilogo della serata', () => {
     expect(r.tavoliLiberi).toBe(16);
   });
 
+  it('i tavoli uniti per una prenotazione contano come un tavolo solo', () => {
+    // 10 + 9 + 8 per un gruppo: da 16 tavoli a 14.
+    const r = riepilogoSerata([pren(['10', '9', '8'], { persone: 8 })], 1, TAVOLI_INIZIALI, UNIONI_INIZIALI);
+    expect(r.tavoliTotali).toBe(14);
+    expect(r.tavoliLiberi).toBe(13);
+  });
+
+  it("un'unione con i tavoli attaccati conta come un tavolo solo, anche libera", () => {
+    const [a, b] = TAVOLI_INIZIALI.filter((t) => t.nome === '9' || t.nome === '8');
+    const attaccato = { ...b!, x: a!.x + a!.larghezza, y: a!.y };
+    const tavoli = TAVOLI_INIZIALI.map((t) => (t.id === b!.id ? attaccato : t));
+    const u = { id: 'u', nome: '8', tipo: 'frequente' as const, tavoliIds: [a!.id, b!.id], postiMax: 8, postiIdeali: 6, divisibile: true };
+    expect(riepilogoSerata([], 1, tavoli, [...UNIONI_INIZIALI, u]).tavoliTotali).toBe(15);
+    // Se i tavoli sono staccati, l'unione è solo un suggerimento: restano due.
+    expect(riepilogoSerata([], 1, TAVOLI_INIZIALI, [...UNIONI_INIZIALI, u]).tavoliTotali).toBe(16);
+  });
+
   it('ignora i tavoli disattivati', () => {
     const tavoli = TAVOLI_INIZIALI.map((t) => (t.nome === '12' ? { ...t, attivo: false } : t));
     expect(riepilogoSerata([], 1, tavoli, UNIONI_INIZIALI).tavoliTotali).toBe(15);
@@ -73,5 +90,18 @@ describe('ritardi e orari', () => {
     expect(oraAttuale(new Date(2026, 11, 5, 9, 7))).toBe('09:07');
     expect(oraArrotondata(new Date(2026, 11, 5, 20, 33))).toBe('20:35');
     expect(oraArrotondata(new Date(2026, 11, 5, 23, 58))).toBe('00:00');
+  });
+});
+
+describe('ricerca della prenotazione', () => {
+  it('per una parte del nome, senza maiuscole né accenti, o per il telefono', () => {
+    const p = { nome: 'Compleanno Nicolò Fontana', telefono: '+39 333 123 4567' };
+    expect(corrispondeRicerca(p, 'fontana')).toBe(true);
+    expect(corrispondeRicerca(p, 'NICOLO')).toBe(true);
+    expect(corrispondeRicerca(p, '  ')).toBe(true);
+    expect(corrispondeRicerca(p, 'rossi')).toBe(false);
+    expect(corrispondeRicerca(p, '1234')).toBe(true);
+    expect(corrispondeRicerca(p, '99')).toBe(false);
+    expect(corrispondeRicerca({ nome: 'Rossi' }, '333')).toBe(false);
   });
 });

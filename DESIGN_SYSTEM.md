@@ -85,8 +85,11 @@ Regole grafiche dell'app. Valgono per ogni pagina nuova e per ogni modifica alla
   persone, note e telefono; poi i tasti (Arrivati / Non presentati, poi Andati via; Modifica sempre).
   In attesa: riga neutra. Arrivati: riga salvia tenue con la spunta. In ritardo: riga corallo tenue con
   l'orologio e i minuti. Il numero di persone si cambia da Modifica.
-- **Contatori della Serata:** una riga sottile; i contatori grandi restano nelle Statistiche.
-- **"Assegna tavoli (N)"** compare come avviso con il tasto in cima alla Serata e alla lista Prenotazioni
+- **Contatori della Serata:** una riga sottile; i contatori grandi restano nelle Statistiche. I tavoli uniti (doppi, unioni attaccate,
+  tavoli dati insieme a una prenotazione) contano come un tavolo solo.
+- **Ricerca nella Serata:** campo con la lente sopra le colonne (nome o telefono); filtra le righe, che mostrano
+  già il numero del tavolo; con il doppio turno cerca in tutti e due. Esc o "Mostra tutte" la svuotano.
+- **"Assegna sala principale e saletta (N)"** compare come avviso con il tasto in cima alla Serata e alla lista Prenotazioni
   quando ci sono prenotazioni senza tavolo.
 - **Backup:** niente riquadri fissi nelle pagine; un dialogo all'apertura dell'app se l'ultimo backup ha più
   di 7 giorni ("Fai il backup" / "Più tardi").

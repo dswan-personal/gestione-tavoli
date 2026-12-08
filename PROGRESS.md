@@ -837,3 +837,12 @@ non la usa mai (né il tasto, né l'importazione dall'agenda, né il controllo n
   delle sedie offre solo quello (più il seggiolone).
 - Accanto a "Togli tutti i tavoli" c'è "Togli i tavoli della <sala che si vede>": solo quella sala, chi è già
   arrivato resta al suo tavolo.
+
+## Tavoli uniti contati come uno, ricerca della prenotazione (2026-12-08, dal titolare)
+
+- Contatore "tavoli liberi" della Serata: i tavoli uniti contano come uno (doppi, unioni frequenti con i tavoli
+  attaccati, tavoli dati insieme alla stessa prenotazione). Es. 20 tavoli, 10 + 9 uniti per un gruppo → 19.
+  Un doppio con le metà a prenotazioni diverse conta ancora due. Logica: `unitaTavoli` in `src/logic/serata.ts`.
+- Ricerca nella Serata: campo "Cerca una prenotazione per nome o telefono" sopra le colonne; filtra le righe (che
+  mostrano il tavolo), senza maiuscole né accenti; il telefono dalle 3 cifre in su; con il doppio turno guarda
+  tutti e due i turni. Logica: `corrispondeRicerca` in `src/logic/serata.ts`.

@@ -967,6 +967,49 @@ button.azione-testo {
   }
 }
 
+/* Ricerca della prenotazione nella serata: nome o telefono, per sapere a che tavolo va */
+.ricerca-serata {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spazio-2) var(--spazio-3);
+  margin-bottom: var(--spazio-3);
+}
+
+.ricerca-serata__campo {
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-2);
+  flex: 1 1 18rem;
+  max-width: 28rem;
+  padding: 0 var(--spazio-3);
+  background: var(--superficie);
+  border: 1px solid var(--bordo);
+  border-radius: var(--raggio-piccolo);
+  color: var(--testo-secondario);
+}
+
+.ricerca-serata__campo:focus-within {
+  border-color: var(--accento);
+}
+
+.ricerca-serata__campo input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--testo-primario);
+  font: inherit;
+  padding: var(--spazio-2) 0;
+  min-height: 44px;
+  outline: none;
+}
+
+.ricerca-serata__esito {
+  font-size: var(--testo-piccolo);
+  color: var(--testo-secondario);
+}
+
 /* Contatori della serata in una riga sottile */
 .contatori-serata {
   display: flex;

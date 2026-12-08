@@ -2,7 +2,9 @@
 
 import { VENUTI, type Id, type Prenotazione, type Tavolo, type Unione } from '../data/tipi';
 import { tavoliOccupati } from './assegnazioneTavoli';
+import { normalizzaNome } from './clienti';
 import { minutiSerata } from './date';
+import { tavoliDaSpostareInsieme } from './piantina';
 
 /** Minuti dopo l'orario prenotato oltre i quali una prenotazione in attesa è "in ritardo". */
 export const MINUTI_RITARDO = 15;
@@ -21,23 +23,37 @@ export interface Riepilogo {
 }
 
 /**
- * Unità di tavoli come le contano i camerieri: un doppio intero è un tavolo solo.
- * Le metà di un doppio già diviso (una occupata, l'altra no) contano a parte.
+ * Unità di tavoli come le contano i camerieri: dei tavoli uniti sono un tavolo solo (2026-12-08). Uniti vuol dire:
+ * un doppio, un'unione con i tavoli attaccati (anche disposta solo per la serata) o i tavoli dati insieme a una
+ * prenotazione. Un doppio o un'unione con le metà a prenotazioni diverse (o una sola metà occupata) conta a parte.
  */
-function unitaTavoli(tavoli: Tavolo[], unioni: Unione[], occupati: ReadonlySet<Id>): Id[][] {
+function unitaTavoli(tavoli: Tavolo[], unioni: Unione[], occupati: ReadonlyMap<Id, Prenotazione>): Id[][] {
   const attivi = tavoli.filter((t) => t.attivo);
   const ids = new Set(attivi.map((t) => t.id));
-  const unita: Id[][] = [];
-  const usati = new Set<Id>();
+  const capo = new Map<Id, Id>(attivi.map((t) => [t.id, t.id]));
+  const trova = (id: Id): Id => {
+    let x = id;
+    while (capo.get(x) !== x) x = capo.get(x)!;
+    return x;
+  };
+  const unisci = (lista: readonly Id[]) => {
+    const dentro = lista.filter((id) => ids.has(id));
+    for (const id of dentro.slice(1)) capo.set(trova(id), trova(dentro[0]!));
+  };
   for (const u of unioni) {
-    if (u.tipo !== 'standard' || !u.tavoliIds.every((id) => ids.has(id))) continue;
-    const occ = u.tavoliIds.filter((id) => occupati.has(id));
-    if (occ.length === 0 || occ.length === u.tavoliIds.length) unita.push(u.tavoliIds);
-    else for (const id of u.tavoliIds) unita.push([id]);
-    u.tavoliIds.forEach((id) => usati.add(id));
+    if (!u.tavoliIds.every((id) => ids.has(id))) continue;
+    // Un'unione frequente conta come un tavolo solo se i tavoli sono davvero attaccati.
+    if (u.tipo !== 'standard' && tavoliDaSpostareInsieme(u.tavoliIds[0]!, attivi, [u]).length < u.tavoliIds.length) continue;
+    const chi = new Set(u.tavoliIds.map((id) => occupati.get(id)?.id ?? ''));
+    if (chi.size === 1) unisci(u.tavoliIds);
   }
-  for (const t of attivi) if (!usati.has(t.id)) unita.push([t.id]);
-  return unita;
+  for (const p of new Set(occupati.values())) if (p.tavoliIds.length > 1) unisci(p.tavoliIds);
+  const gruppi = new Map<Id, Id[]>();
+  for (const t of attivi) {
+    const c = trova(t.id);
+    gruppi.set(c, [...(gruppi.get(c) ?? []), t.id]);
+  }
+  return [...gruppi.values()];
 }
 
 export function riepilogoSerata(
@@ -50,7 +66,7 @@ export function riepilogoSerata(
   const somma = (lista: Prenotazione[]) => lista.reduce((s, p) => s + p.persone, 0);
   const attesa = delTurno.filter((p) => p.stato === 'in_attesa');
   const arrivati = delTurno.filter((p) => VENUTI.includes(p.stato));
-  const occupati = new Set(tavoliOccupati(prenotazioni, turno).keys());
+  const occupati = tavoliOccupati(prenotazioni, turno);
   const unita = unitaTavoli(tavoli, unioni, occupati);
   return {
     personeAttese: somma(attesa),
@@ -81,4 +97,16 @@ export function oraArrotondata(d: Date = new Date()): string {
   const m = Math.round((d.getHours() * 60 + d.getMinutes()) / 5) * 5;
   const h = Math.floor(m / 60) % 24;
   return `${String(h).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+}
+
+/**
+ * La prenotazione corrisponde a quello che si cerca (2026-12-08): una parte del nome (senza maiuscole né accenti)
+ * o, se si scrivono cifre, una parte del telefono. Testo vuoto: corrispondono tutte.
+ */
+export function corrispondeRicerca(p: Pick<Prenotazione, 'nome' | 'telefono'>, testo: string): boolean {
+  const q = normalizzaNome(testo);
+  if (q === '') return true;
+  if (normalizzaNome(p.nome).includes(q)) return true;
+  const cifre = testo.replace(/\D/g, '');
+  return cifre.length >= 3 && cifre.length === testo.replace(/[\s+]/g, '').length && (p.telefono ?? '').replace(/\D/g, '').includes(cifre);
 }

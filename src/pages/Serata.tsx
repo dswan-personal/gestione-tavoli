@@ -5,7 +5,7 @@ import { conflitti, seggioloniUsati, tavoliOccupati, turniDi } from '../logic/as
 import { AssegnazioneTavoli } from '../ui/AssegnazioneTavoli';
 import { dataDaIndirizzo, dataLocale, spostaGiorno, turnoPerOra } from '../logic/date';
 import { assegnaESalva, senzaTavoloDivise } from '../ui/assegnaAutomatica';
-import { minutiRitardo, oraArrotondata, oraAttuale, riepilogoSerata } from '../logic/serata';
+import { corrispondeRicerca, minutiRitardo, oraArrotondata, oraAttuale, riepilogoSerata } from '../logic/serata';
 import { messaggioErrore } from '../ui/errori';
 import { caricaGiorno, decorazioniPiantina, NOMI_STATO, NOMI_TAG, postoPrenotazione, testoPersone, titoloData, type DatiGiorno } from '../ui/giorno';
 import { ModuloPrenotazione } from '../ui/ModuloPrenotazione';
@@ -33,6 +33,8 @@ export function Serata() {
   const [piantinaAperta, setPiantinaAperta] = useState(false);
   const [messaggio, setMessaggio] = useState<string | null>(null);
   const [assegnando, setAssegnando] = useState(false);
+  /** Ricerca per nome (o telefono): a che tavolo va una prenotazione. */
+  const [ricerca, setRicerca] = useState('');
   const richiesta = useRef(data);
 
   async function carica(giorno: string) {
@@ -118,7 +120,10 @@ export function Serata() {
   const occupati = tavoliOccupati(dati.prenotazioni, turno);
   const decorazioni = decorazioniPiantina([...new Set(occupati.values())], dati);
 
-  const delTurno = dati.prenotazioni.filter((p) => p.turno === turno);
+  // Cercando, si guardano tutti e due i turni.
+  const cercando = ricerca.trim() !== '';
+  const delTurno = dati.prenotazioni.filter((p) => (cercando || p.turno === turno) && corrispondeRicerca(p, ricerca));
+  const trovate = cercando ? delTurno.filter((p) => p.stato !== 'cancellata').length : 0;
   const daArrivare = delTurno.filter((p) => p.stato === 'in_attesa');
   const arrivati = delTurno.filter((p) => p.stato === 'arrivato');
   const andatiVia = delTurno.filter((p) => p.stato === 'andato_via');
@@ -230,6 +235,32 @@ export function Serata() {
           )}
         </p>
       )}
+
+      <div class="ricerca-serata" role="search">
+        <label class="ricerca-serata__campo">
+          <Icona nome="cerca" />
+          <input
+            type="search"
+            value={ricerca}
+            maxLength={60}
+            placeholder="Cerca una prenotazione per nome o telefono"
+            aria-label="Cerca una prenotazione per nome o telefono"
+            onInput={(e) => setRicerca(e.currentTarget.value)}
+            onKeyDown={(e) => e.key === 'Escape' && setRicerca('')}
+          />
+        </label>
+        {cercando && (
+          <>
+            <span class="ricerca-serata__esito" aria-live="polite">
+              {trovate === 0 ? 'Nessuna prenotazione trovata' : trovate === 1 ? '1 prenotazione trovata' : `${trovate} prenotazioni trovate`}
+              {serata.doppioTurno && trovate > 0 && ' (tutti e due i turni)'}
+            </span>
+            <button type="button" onClick={() => setRicerca('')}>
+              Mostra tutte
+            </button>
+          </>
+        )}
+      </div>
 
       {/* Layout A: due colonne a tutta pagina, ognuna scorre per conto suo. */}
       <div class="colonne-serata">
