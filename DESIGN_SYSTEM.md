@@ -63,6 +63,8 @@ Regole grafiche dell'app. Valgono per ogni pagina nuova e per ogni modifica alla
   (`src/ui/iconeDati.ts`, componente `Icona`). Serata = forno acceso, Banco pizza = pala, Menu fisso = piatto e
   posate, sedute viste dall'alto.
 - Le icone di stato usano i colori del sistema: salvia per arrivato, corallo per il ritardo.
+- Annulla = freccia che torna indietro a uncino (aggiunta 2026-12-08 con lo stesso tratto), nel pulsante
+  "Annulla l'ultima modifica" in cima al pannello dell'editor delle sale: sempre visibile, spento se non c'è niente da annullare.
 
 ## Apertura e icona dell'app
 

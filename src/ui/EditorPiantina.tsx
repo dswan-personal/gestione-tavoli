@@ -3,7 +3,7 @@
 // (pagina Stasera, "Modifica sale"). Cambia solo dove si salvano, tramite `OperazioniPiantina`.
 
 import type { ComponentChildren } from 'preact';
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { getDati, type Id, type Sala, type Tavolo, type TipoUnione, type Unione } from '../data';
 import { FILE_NUMERATE, GUIDE_TAVOLI } from '../data/datiIniziali';
 import { ErroreValidazione, nuovoId } from '../data/repository';
@@ -14,6 +14,7 @@ import { accostaGruppi, accostaTavoli, ingombro, ruotaBlocco, siSovrappongono, s
 import { inUnaFila, numeriDelleFile } from '../logic/numerazione';
 import { erroriTavolo, erroriUnione } from '../logic/validazione';
 import { ContenitorePiantina, Legenda, Piantina, type GruppoTavoli, type Spostamento, type StatoTavolo } from './Piantina';
+import { Icona } from './Icone';
 import { PulsanteConferma } from './PulsanteConferma';
 
 /** Dove finiscono le modifiche della piantina. */
@@ -27,7 +28,29 @@ export interface OperazioniPiantina {
    * poi l'unione, nuova o aggiornata.
    */
   unisci(u: Unione, spostati: Tavolo[]): Promise<void>;
+  /** "Annulla": rimette la sala com'era nella fotografia. */
+  ripristina(foto: FotoSala): Promise<void>;
 }
+
+/** Com'era una sala prima di una modifica dell'editor, per "Annulla l'ultima modifica". */
+export interface FotoSala {
+  salaId: Id;
+  tavoli: Tavolo[];
+  unioni: Unione[];
+  /** Solo per la serata: la sala aveva già una disposizione solo per quella sera. */
+  disposta: boolean;
+}
+
+/** Modifiche annullabili per ogni piantina aperta (chiave: "sempre:sala" o "data:sala"), dalla più vecchia. */
+const storiaModifiche = new Map<string, FotoSala[]>();
+const MAX_ANNULLA = 30;
+
+/** Dimentica le modifiche annullabili di una piantina (es. dopo "Torna alla piantina di sempre"). */
+export function dimenticaModifiche(chiave: string) {
+  storiaModifiche.delete(chiave);
+}
+
+const stessa = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /** Modifiche per sempre: vanno nei dati delle sale. */
 export const operazioniPerSempre: OperazioniPiantina = {
@@ -48,6 +71,18 @@ export const operazioniPerSempre: OperazioniPiantina = {
     const d = await getDati();
     for (const t of spostati) await d.salvaTavolo(t);
     await d.salvaUnione(u);
+  },
+  async ripristina(foto) {
+    const d = await getDati();
+    const ora = await d.getTavoli(foto.salaId);
+    const idsFoto = new Set(foto.tavoli.map((t) => t.id));
+    const idsSala = new Set([...ora.map((t) => t.id), ...idsFoto]);
+    // Prima via le unioni cambiate (un tavolo di un doppio non si toglie), poi i tavoli, poi le unioni di prima.
+    const unioniOra = (await d.getUnioni()).filter((u) => u.tavoliIds.some((id) => idsSala.has(id)));
+    for (const u of unioniOra) if (!foto.unioni.some((f) => stessa(f, u))) await d.eliminaUnione(u.id);
+    for (const t of ora) if (!idsFoto.has(t.id)) await d.eliminaTavolo(t.id);
+    for (const t of foto.tavoli) if (!stessa(t, ora.find((o) => o.id === t.id))) await d.salvaTavolo(t);
+    for (const u of foto.unioni) if (!unioniOra.some((o) => stessa(o, u))) await d.salvaUnione(u);
   },
 };
 
@@ -132,6 +167,10 @@ export function operazioniSerata(
       else d.unioni.push(unione);
       await salva(d);
     },
+    async ripristina(foto) {
+      // Se prima la sala era come sempre, si toglie la disposizione della serata.
+      await (await getDati()).salvaDisposizioneSerata(data, salaId, foto.disposta ? { tavoli: foto.tavoli, unioni: foto.unioni } : null);
+    },
   };
 }
 
@@ -161,6 +200,10 @@ interface Props {
   /** Tavoli selezionati, se li tiene chi usa l'editor (es. "Fine" di Modifica sale chiude prima la selezione). */
   selezionati?: Id[];
   onSelezionati?: (ids: Id[]) => void;
+  /** Chiave delle modifiche annullabili: "sempre:<sala>" o "<data>:<sala>". */
+  storia: string;
+  /** Solo per la serata: la sala ha già una disposizione solo per questa sera. */
+  disposta?: boolean;
 }
 
 function numero(v: string): number {
@@ -168,7 +211,7 @@ function numero(v: string): number {
 }
 
 export function EditorPiantina(props: Props) {
-  const { sala, sale, tavoli, unioni, operazioni, esegui, errore, perSempre, extra, gruppi, sopra } = props;
+  const { sala, sale, tavoli, unioni, operazioni: base, esegui, errore, perSempre, extra, gruppi, sopra } = props;
   const [selezionatiInterni, setSelezionatiInterni] = useState<Id[]>([]);
   const selezionati = props.selezionati ?? selezionatiInterni;
   const setSelezionati = (agg: Id[] | ((s: Id[]) => Id[])) => {
@@ -181,6 +224,53 @@ export function EditorPiantina(props: Props) {
   const idsSala = new Set(tavoliSala.map((t) => t.id));
   const unioniSala = unioni.filter((u) => u.tavoliIds.every((id) => idsSala.has(id)));
   const sel = selezionati.filter((id) => idsSala.has(id));
+
+  // "Annulla l'ultima modifica": prima di ogni salvataggio riuscito si tiene com'era la sala.
+  const [, setGiri] = useState(0);
+  const storia = storiaModifiche.get(props.storia) ?? [];
+  function ricorda<A extends unknown[]>(azione: (...a: A) => Promise<void>) {
+    return async (...a: A) => {
+      const prima: FotoSala = {
+        salaId: sala.id,
+        tavoli: structuredClone(tavoliSala),
+        unioni: structuredClone(unioniSala),
+        disposta: perSempre || props.disposta === true,
+      };
+      await azione(...a);
+      storiaModifiche.set(props.storia, [...(storiaModifiche.get(props.storia) ?? []), prima].slice(-MAX_ANNULLA));
+      setGiri((n) => n + 1);
+    };
+  }
+  const operazioni: OperazioniPiantina = {
+    salvaTavoli: ricorda((t: Tavolo[]) => base.salvaTavoli(t)),
+    eliminaTavolo: ricorda((id: Id) => base.eliminaTavolo(id)),
+    salvaUnione: ricorda((u: Unione) => base.salvaUnione(u)),
+    eliminaUnione: ricorda((id: Id) => base.eliminaUnione(id)),
+    unisci: ricorda((u: Unione, sp: Tavolo[]) => base.unisci(u, sp)),
+    ripristina: (foto) => base.ripristina(foto),
+  };
+  async function annulla() {
+    const lista = storiaModifiche.get(props.storia) ?? [];
+    const prima = lista.at(-1);
+    if (!prima) return;
+    setAvviso(null);
+    if (await esegui(() => base.ripristina(prima))) {
+      storiaModifiche.set(props.storia, lista.slice(0, -1));
+      setSelezionati([]);
+      setGiri((n) => n + 1);
+    }
+  }
+  // Ctrl+Z (o Cmd+Z) fuori dai campi di testo.
+  useEffect(() => {
+    const tasto = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z' || e.shiftKey) return;
+      if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select, [contenteditable]')) return;
+      e.preventDefault();
+      void annulla();
+    };
+    document.addEventListener('keydown', tasto);
+    return () => document.removeEventListener('keydown', tasto);
+  });
   // Tavoli uniti per una prenotazione: attaccati come li vede la serata. Si salvano dove si vedono appena si
   // sposta il gruppo, così le due piantine restano uguali.
   const gruppiSala = (gruppi ?? []).filter((g) => g.ids.every((id) => idsSala.has(id)));
@@ -290,6 +380,12 @@ export function EditorPiantina(props: Props) {
       </div>
 
       <aside class="pannello" aria-live="polite">
+        <div class="azioni">
+          <button type="button" onClick={() => void annulla()} disabled={storia.length === 0}>
+            <Icona nome="annulla" dimensione={20} />
+            Annulla l’ultima modifica
+          </button>
+        </div>
         {avviso && (
           <p class="avviso-errore" role="alert">
             {avviso}

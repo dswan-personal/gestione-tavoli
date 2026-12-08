@@ -3,7 +3,7 @@
 // Scelte già fatte lì: Serata = forno acceso, Banco pizza = pala, Menu fisso = piatto e posate, sedute dall'alto.
 // "f" = forma piena (puntini), le altre sono solo contorno.
 
-export type NomeIcona = 'serata' | 'prenotazioni' | 'calendario' | 'tavoli' | 'statistiche' | 'impostazioni' | 'nuova' | 'modifica' | 'zoomMeno' | 'zoomPiu' | 'intero' | 'indietro' | 'avanti' | 'oggi' | 'cerca' | 'arrivato' | 'attesa' | 'ritardo' | 'assente' | 'persone' | 'seggiolone' | 'compleanno' | 'glutine' | 'bloccato' | 'menufisso' | 'giropizza' | 'turno' | 'sediaBraccioli' | 'sedia' | 'sgabello' | 'tavoloni' | 'ingresso' | 'bagni' | 'cucina' | 'bar' | 'bancoPizza' | 'scale';
+export type NomeIcona = 'serata' | 'prenotazioni' | 'calendario' | 'tavoli' | 'statistiche' | 'impostazioni' | 'nuova' | 'modifica' | 'zoomMeno' | 'zoomPiu' | 'intero' | 'indietro' | 'avanti' | 'oggi' | 'cerca' | 'arrivato' | 'attesa' | 'ritardo' | 'assente' | 'persone' | 'seggiolone' | 'compleanno' | 'glutine' | 'bloccato' | 'menufisso' | 'giropizza' | 'turno' | 'sediaBraccioli' | 'sedia' | 'sgabello' | 'tavoloni' | 'ingresso' | 'bagni' | 'cucina' | 'bar' | 'bancoPizza' | 'scale' | 'annulla';
 
 type Forma = ['path' | 'rect' | 'circle' | 'ellipse', Record<string, string>];
 
@@ -724,6 +724,20 @@ export const FORME_ICONE: Record<NomeIcona, Forma[]> = {
       "path",
       {
         "d": "M3.5 20h4.3v-4h4.2v-4h4.2V8h4.3"
+      }
+    ]
+  ],
+  "annulla": [
+    [
+      "path",
+      {
+        "d": "M9 14.5 4.5 10 9 5.5"
+      }
+    ],
+    [
+      "path",
+      {
+        "d": "M4.5 10h10a5 5 0 0 1 0 10H11"
       }
     ]
   ]

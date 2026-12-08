@@ -3,7 +3,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { getDati, type Id, type Sala, type Tavolo, type Unione } from '../data';
 import { FILE_NUMERATE, ID_SALA_PRINCIPALE, PIANTINE_STANDARD } from '../data/datiIniziali';
 import { numeriDelleFile } from '../logic/numerazione';
-import { EditorPiantina, operazioniPerSempre } from '../ui/EditorPiantina';
+import { dimenticaModifiche, EditorPiantina, operazioniPerSempre } from '../ui/EditorPiantina';
 import { messaggioErrore } from '../ui/errori';
 import { ContenitorePiantina, Legenda, Piantina, type StatoTavolo } from '../ui/Piantina';
 import { PulsanteConferma } from '../ui/PulsanteConferma';
@@ -95,6 +95,7 @@ export function Tavoli() {
             setAvviso(null);
             void esegui(async () => {
               const { disattivati } = await (await getDati()).ripristinaPiantina(sala.id);
+              dimenticaModifiche(`sempre:${sala.id}`);
               setAvviso(
                 disattivati > 0
                   ? `Piantina standard ripristinata. ${disattivati === 1 ? '1 tavolo aggiunto era già usato in una prenotazione: è stato disattivato.' : `${disattivati} tavoli aggiunti erano già usati in una prenotazione: sono stati disattivati.`}`
@@ -142,6 +143,7 @@ export function Tavoli() {
           tavoli={stato.tavoli}
           unioni={stato.unioni}
           operazioni={operazioniPerSempre}
+          storia={`sempre:${sala.id}`}
           esegui={esegui}
           errore={errore}
           perSempre

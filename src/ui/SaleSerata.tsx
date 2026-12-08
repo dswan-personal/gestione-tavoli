@@ -5,7 +5,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { getDati, type Id, type Prenotazione } from '../data';
 import { salaDispostaPerSerata } from '../logic/disposizione';
 import { AssegnazioneTavoli } from './AssegnazioneTavoli';
-import { EditorPiantina, operazioniSerata } from './EditorPiantina';
+import { dimenticaModifiche, EditorPiantina, operazioniSerata } from './EditorPiantina';
 import { messaggioErrore } from './errori';
 import { decorazioniPiantina, sedieTurno, titoloData, type DatiGiorno } from './giorno';
 import { nelTurno, occupaTavoli } from '../logic/assegnazioneTavoli';
@@ -106,6 +106,7 @@ export function SaleSerata({ dati, onCambiato, onModifica, onChiudi }: Props) {
             onConferma={() =>
               void esegui(async () => {
                 const tolte = await (await getDati()).salvaDisposizioneSerata(dati.data, sala.id, null);
+                dimenticaModifiche(`${dati.data}:${sala.id}`);
                 setAvviso(
                   tolte.length > 0
                     ? `Piantina di sempre rimessa. Tornano senza tavolo: ${tolte.join(', ')}.`
@@ -160,6 +161,8 @@ export function SaleSerata({ dati, onCambiato, onModifica, onChiudi }: Props) {
               tavoli={dati.tavoli}
               unioni={dati.unioni}
               operazioni={operazioniSerata(dati.data, sala.id, dati.tavoli, dati.unioni, dati.prenotazioni)}
+              storia={`${dati.data}:${sala.id}`}
+              disposta={disposta}
               esegui={esegui}
               errore={errore}
               perSempre={false}

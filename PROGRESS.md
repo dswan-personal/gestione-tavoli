@@ -775,3 +775,16 @@ Decisioni dell'utente:
   ora aggiorna anche un'unione esistente). Se poi l'unione si elimina, i tavoli tengono quel nome: si rinominano.
 - Verificato nel browser sul 23 dicembre: 42 + 43 uniti e rinominati "41", il 41 rinominato "44" resta 44, gli
   altri tornano 44, 45, 46 (poi rimessa la piantina di sempre). 243 test.
+
+## "Annulla l'ultima modifica" nell'editor delle sale (2026-12-08, dal titolare)
+
+- Pulsante in cima al pannello dell'editor (Modifica sale della serata e pagina Tavoli), anche con Ctrl+Z fuori
+  dai campi. Si annulla un passo alla volta, fino a 30 per sala: spostamenti, rotazioni, nomi, posti, tavoli
+  aggiunti o tolti, unioni.
+- Come funziona: prima di ogni salvataggio riuscito l'editor fotografa tavoli e unioni della sala (`FotoSala`);
+  "Annulla" chiama `ripristina`. In serata si rimette la disposizione di prima (o si toglie, se la sala era come
+  sempre); per sempre si riscrivono tavoli e unioni cambiati. La cronologia vive finché l'app resta aperta e si
+  azzera con "Torna alla piantina di sempre" / "Ripristina la piantina standard".
+- Non copre le prenotazioni (spostamenti e scambi nella piantina della serata).
+- Verificato nel browser: in serata spostamento + nome annullati uno per volta (la sala torna "come sempre");
+  nella pagina Tavoli un'unione annullata lascia i dati identici a prima. 243 test.
