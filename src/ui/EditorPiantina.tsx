@@ -21,6 +21,8 @@ import { PulsanteConferma } from './PulsanteConferma';
 export interface OperazioniPiantina {
   salvaTavoli(tavoli: Tavolo[]): Promise<void>;
   eliminaTavolo(id: Id): Promise<void>;
+  /** Più tavoli insieme (es. un tavolo composto), con le loro unioni. */
+  eliminaTavoli(ids: Id[]): Promise<void>;
   salvaUnione(u: Unione): Promise<void>;
   eliminaUnione(id: Id): Promise<void>;
   /**
@@ -60,6 +62,12 @@ export const operazioniPerSempre: OperazioniPiantina = {
   },
   async eliminaTavolo(id) {
     await (await getDati()).eliminaTavolo(id);
+  },
+  async eliminaTavoli(ids) {
+    const d = await getDati();
+    // Prima i tavoli doppi che li contengono (un tavolo di un doppio non si elimina), poi i tavoli.
+    for (const u of await d.getUnioni()) if (u.tipo === 'standard' && u.tavoliIds.some((id) => ids.includes(id))) await d.eliminaUnione(u.id);
+    for (const id of ids) await d.eliminaTavolo(id);
   },
   async salvaUnione(u) {
     await (await getDati()).salvaUnione(u);
@@ -113,6 +121,18 @@ export function operazioniSerata(
         if (i >= 0) d.tavoli[i] = pulito;
         else d.tavoli.push(pulito);
       }
+      await salva(d);
+    },
+    async eliminaTavoli(ids) {
+      const chi = prenotazioni.filter((p) => occupaTavoli(p) && p.tavoliIds.some((id) => ids.includes(id)));
+      if (chi.length > 0) {
+        throw new ErroreValidazione([
+          `Stasera i tavoli sono di ${chi.map((p) => p.nome).join(', ')}: prima spostala su un altro tavolo.`,
+        ]);
+      }
+      const d = copiaPerSerata(salaId, tavoli, unioni);
+      d.tavoli = d.tavoli.filter((t) => !ids.includes(t.id));
+      d.unioni = d.unioni.filter((u) => !u.tavoliIds.some((id) => ids.includes(id)));
       await salva(d);
     },
     async eliminaTavolo(id) {
@@ -236,14 +256,19 @@ export function EditorPiantina(props: Props) {
         unioni: structuredClone(unioniSala),
         disposta: perSempre || props.disposta === true,
       };
-      await azione(...a);
-      storiaModifiche.set(props.storia, [...(storiaModifiche.get(props.storia) ?? []), prima].slice(-MAX_ANNULLA));
-      setGiri((n) => n + 1);
+      try {
+        await azione(...a);
+      } finally {
+        // Anche se il salvataggio si ferma a metà, quello che è cambiato si può annullare.
+        storiaModifiche.set(props.storia, [...(storiaModifiche.get(props.storia) ?? []), prima].slice(-MAX_ANNULLA));
+        setGiri((n) => n + 1);
+      }
     };
   }
   const operazioni: OperazioniPiantina = {
     salvaTavoli: ricorda((t: Tavolo[]) => base.salvaTavoli(t)),
     eliminaTavolo: ricorda((id: Id) => base.eliminaTavolo(id)),
+    eliminaTavoli: ricorda((ids: Id[]) => base.eliminaTavoli(ids)),
     salvaUnione: ricorda((u: Unione) => base.salvaUnione(u)),
     eliminaUnione: ricorda((id: Id) => base.eliminaUnione(id)),
     unisci: ricorda((u: Unione, sp: Tavolo[]) => base.unisci(u, sp)),
@@ -452,28 +477,25 @@ export function EditorPiantina(props: Props) {
         )}
         {bloccoScelto && postiBlocco && (
           <>
-            <section class="scheda modulo" aria-labelledby="titolo-blocco">
-              <h2 id="titolo-blocco">Tavolo {numeroDelBlocco(sel)}</h2>
-              <p class="sottotitolo">
-                {membriBlocco.length} tavoli uniti · {postiBlocco.ideali === postiBlocco.max ? postiBlocco.max : `${postiBlocco.ideali}–${postiBlocco.max}`} posti
-              </p>
-              <div class="azioni">
-                <button type="button" onClick={() => void ruota(sel[0]!)}>
-                  Ruota i {membriBlocco.length} tavoli uniti
-                </button>
-              </div>
-              <p class="sottotitolo">Modifica un tavolo solo:</p>
-              <div class="azioni">
-                {membriBlocco.map((t) => (
-                  <button key={t.id} type="button" onClick={() => setSelezionati([t.id])}>
-                    {t.nome}
-                  </button>
-                ))}
-              </div>
-            </section>
-            {unioniBlocco.map((u) => (
-              <ModificaUnione key={u.id} unione={u} tavoli={tavoliSala} operazioni={operazioni} esegui={esegui} perSempre={perSempre} interna />
-            ))}
+            <ModificaComposto
+              key={sel.join('|')}
+              membri={membriBlocco}
+              numero={numeroDelBlocco(sel)}
+              unione={unioniBlocco.find((u) => u.tavoliIds.length === sel.length)}
+              posti={postiBlocco}
+              inFila={sel.every((id) => inUnaFila(id, FILE_NUMERATE))}
+              operazioni={operazioni}
+              esegui={esegui}
+              perSempre={perSempre}
+              onRuota={() => void ruota(sel[0]!)}
+              onUnoSolo={(id) => setSelezionati([id])}
+              onEliminato={() => setSelezionati([])}
+            />
+            {unioniBlocco
+              .filter((u) => u.tavoliIds.length !== sel.length)
+              .map((u) => (
+                <ModificaUnione key={u.id} unione={u} tavoli={tavoliSala} operazioni={operazioni} esegui={esegui} perSempre={perSempre} interna />
+              ))}
           </>
         )}
         {sel.length >= 2 && !bloccoScelto && (
@@ -588,6 +610,156 @@ function ModificaTavolo({
           conferma={perSempre ? 'Sì, elimina' : 'Sì, togli'}
           onConferma={() => void esegui(() => operazioni.eliminaTavolo(tavolo.id)).then((ok) => ok && onEliminato())}
         />
+      </div>
+    </form>
+  );
+}
+
+/**
+ * Scheda di un tavolo composto (tavoli uniti e attaccati): tutto quello che si fa a un tavolo solo, per il blocco.
+ * Il numero è uno solo: nelle file diventa il numero fisso di tutti i tavoli; altrimenti è il nome dell'unione.
+ */
+function ModificaComposto(p: {
+  membri: Tavolo[];
+  numero: string;
+  /** L'unione che li tiene insieme, se c'è (doppio o unione salvata con proprio questi tavoli). */
+  unione: Unione | undefined;
+  posti: { ideali: number; max: number };
+  inFila: boolean;
+  operazioni: OperazioniPiantina;
+  esegui: Esegui;
+  perSempre: boolean;
+  onRuota: () => void;
+  onUnoSolo: (id: Id) => void;
+  onEliminato: () => void;
+}) {
+  const { membri, unione } = p;
+  const [nome, setNome] = useState(p.numero);
+  const [fisso, setFisso] = useState(membri.every((t) => t.nomeAMano === true));
+  const [ideali, setIdeali] = useState(String(p.posti.ideali));
+  const [max, setMax] = useState(String(p.posti.max));
+  const [unibile, setUnibile] = useState(membri.every((t) => t.unibile));
+  const [divisibile, setDivisibile] = useState(unione?.divisibile ?? true);
+  const tuttiAttivi = membri.every((t) => t.attivo);
+  const quando = p.perSempre ? 'per sempre' : 'per questa serata';
+
+  function salva() {
+    const nuovoNome = nome.trim();
+    const rinominato = nuovoNome !== p.numero;
+    // Il numero va sui tavoli nelle file (anche quando si fissa quello di adesso) o quando non c'è un'unione che
+    // lo porti; nelle file "numero fisso" decide se scala o no.
+    const tuttiFissi = membri.every((t) => t.nomeAMano === true);
+    const suiTavoli = (rinominato && (p.inFila || !unione)) || (p.inFila && fisso && !tuttiFissi);
+    const aggiornati = membri.map((t): Tavolo => {
+      const { nomeAMano: _, ...resto } = t;
+      const base: Tavolo = { ...resto, unibile, nome: suiTavoli ? nuovoNome : t.nome };
+      return p.inFila && fisso ? { ...base, nomeAMano: true } : base;
+    });
+    if (unione) {
+      const aggiornata: Unione = {
+        ...unione,
+        nome: rinominato ? nuovoNome : unione.nome,
+        postiIdeali: numero(ideali),
+        postiMax: numero(max),
+        divisibile,
+      };
+      void p.esegui(() => p.operazioni.unisci(aggiornata, aggiornati));
+    } else void p.esegui(() => p.operazioni.salvaTavoli(aggiornati));
+  }
+
+  return (
+    <form
+      class="scheda modulo"
+      onSubmit={(e) => {
+        e.preventDefault();
+        salva();
+      }}
+    >
+      <h2>Tavolo {p.numero}</h2>
+      <p class="sottotitolo">
+        {membri.length} tavoli uniti{unione?.tipo === 'standard' ? ' (tavolo doppio)' : ''}: {membri.map((t) => t.nome).join(', ')}
+      </p>
+      <label class="campo">
+        <span>Numero</span>
+        <input
+          value={nome}
+          maxLength={20}
+          required
+          onInput={(e) => {
+            const v = e.currentTarget.value;
+            setNome(v);
+            if (v.trim() !== p.numero) setFisso(true);
+          }}
+        />
+      </label>
+      {p.inFila && (
+        <label class="campo-spunta">
+          <input type="checkbox" checked={fisso} onChange={(e) => setFisso(e.currentTarget.checked)} />
+          <span>Numero fisso: non scala quando si uniscono altri tavoli</span>
+        </label>
+      )}
+      {unione ? (
+        <div class="riga-campi">
+          <label class="campo">
+            <span>Posti ideali</span>
+            <input type="number" inputMode="numeric" min={1} max={100} required value={ideali} onInput={(e) => setIdeali(e.currentTarget.value)} />
+          </label>
+          <label class="campo">
+            <span>Posti massimi</span>
+            <input type="number" inputMode="numeric" min={1} max={100} required value={max} onInput={(e) => setMax(e.currentTarget.value)} />
+          </label>
+        </div>
+      ) : (
+        <p class="sottotitolo">
+          Posti: {p.posti.ideali === p.posti.max ? p.posti.max : `${p.posti.ideali}–${p.posti.max}`} (dai tavoli uniti)
+        </p>
+      )}
+      <label class="campo-spunta">
+        <input type="checkbox" checked={unibile} onChange={(e) => setUnibile(e.currentTarget.checked)} />
+        <span>Unibile in automatico ai tavoli vicini (tavoli centrali)</span>
+      </label>
+      {unione && (
+        <label class="campo-spunta">
+          <input type="checkbox" checked={divisibile} onChange={(e) => setDivisibile(e.currentTarget.checked)} />
+          <span>Il suggerimento può usarne una parte sola (come ripiego)</span>
+        </label>
+      )}
+      <div class="azioni">
+        <button type="submit" class="primario">
+          Salva
+        </button>
+        <button type="button" onClick={p.onRuota}>
+          Ruota i {membri.length} tavoli uniti
+        </button>
+        <button
+          type="button"
+          onClick={() => void p.esegui(() => p.operazioni.salvaTavoli(membri.map((t) => ({ ...t, attivo: !tuttiAttivi }))))}
+        >
+          {tuttiAttivi ? 'Disattiva' : 'Riattiva'}
+        </button>
+        {unione && (
+          <PulsanteConferma
+            etichetta={unione.tipo === 'standard' ? 'Dividi' : 'Separa i tavoli'}
+            domanda={`Separare ${quando} il tavolo ${p.numero}? I tavoli diventeranno indipendenti.`}
+            conferma="Sì, separa"
+            onConferma={() => void p.esegui(() => p.operazioni.eliminaUnione(unione.id))}
+          />
+        )}
+        <PulsanteConferma
+          etichetta={p.perSempre ? 'Elimina' : 'Togli per stasera'}
+          domanda={`${p.perSempre ? 'Eliminare' : 'Togliere per questa serata'} il tavolo ${p.numero} (${membri.length} tavoli)?`}
+          conferma={p.perSempre ? 'Sì, elimina' : 'Sì, togli'}
+          onConferma={() => void p.esegui(() => p.operazioni.eliminaTavoli(membri.map((t) => t.id))).then((ok) => ok && p.onEliminato())}
+        />
+      </div>
+      <p class="sottotitolo">Modifica un tavolo solo:</p>
+      <div class="azioni">
+        {membri.map((t, i) => (
+          <button key={t.id} type="button" onClick={() => p.onUnoSolo(t.id)}>
+            {/* Con lo stesso numero (es. dopo averlo dato al composto) si distinguono dall'ordine. */}
+            {membri.filter((x) => x.nome === t.nome).length > 1 ? `${t.nome} (${i + 1}°)` : t.nome}
+          </button>
+        ))}
       </div>
     </form>
   );

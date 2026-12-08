@@ -801,3 +801,10 @@ Decisioni dell'utente:
   lasciandolo così la numerazione resta automatica. Le unioni salvate prima con nomi come "10 + 9" restano.
 - Verificato nel browser: 42 + 43 nella sala tavoloni (nome proposto "42", un tocco seleziona entrambi, scheda
   "Tavolo 42") e il doppio 7 + 7b della sala principale ("Tavolo 7"); prova annullata. 243 test.
+- Aggiornato lo stesso giorno: la prima scheda del tavolo composto (`ModificaComposto`) fa tutto quello che fa la
+  scheda di un tavolo solo, per tutto il blocco: Numero (nelle file diventa il numero fisso di tutti i tavoli,
+  altrimenti il nome dell'unione), Numero fisso, posti ideali e massimi (dell'unione), unibile, divisibile,
+  Salva, Ruota, Disattiva/Riattiva, Separa/Dividi, Togli per stasera/Elimina (`eliminaTavoli`, tutti insieme) e
+  "Modifica un tavolo solo". Tavoli e unione si salvano in un colpo solo. "Annulla" registra anche i salvataggi
+  fermati a metà. Verificato nel browser: 42 + 43 rinominato "41" con 10 posti (gli altri restano 44, 45, 46),
+  tolto per stasera e rimesso con Annulla; doppio 7 + 7b.
