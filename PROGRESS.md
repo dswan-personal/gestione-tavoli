@@ -846,3 +846,11 @@ non la usa mai (né il tasto, né l'importazione dall'agenda, né il controllo n
 - Ricerca nella Serata: campo "Cerca una prenotazione per nome o telefono" sopra le colonne; filtra le righe (che
   mostrano il tavolo), senza maiuscole né accenti; il telefono dalle 3 cifre in su; con il doppio turno guarda
   tutti e due i turni. Logica: `corrispondeRicerca` in `src/logic/serata.ts`.
+
+## Clienti senza prenotazione e senza nome (2026-12-08, dal titolare)
+
+- Il nome nel modulo è facoltativo: se resta vuoto la prenotazione si salva come "Senza nome" (`SENZA_NOME`,
+  `nomeOSenzaNome` in `src/logic/clienti.ts`). Lo schema non cambia: nel database il nome c'è sempre.
+- "Senza nome" non diventa un cliente noto (niente suggerimenti, niente conteggio delle volte).
+- Nella Serata di oggi c'è il tasto "Senza prenotazione": apre il modulo già con stato "Arrivato" e l'ora di
+  adesso. Resta anche "Clienti senza prenotazione" toccando un tavolo libero nella piantina.

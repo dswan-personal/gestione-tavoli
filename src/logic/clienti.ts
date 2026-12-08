@@ -27,6 +27,17 @@ export function normalizzaNome(nome: string): string {
     .trim();
 }
 
+/** Nome di chi arriva senza prenotazione e non dice il nome (2026-12-08): non è un cliente da ricordare. */
+export const SENZA_NOME = 'Senza nome';
+
+/** Il nome scritto, oppure "Senza nome" se è vuoto. */
+export function nomeOSenzaNome(nome: string): string {
+  const pulito = nome.replace(/\s+/g, ' ').trim();
+  return pulito === '' ? SENZA_NOME : pulito;
+}
+
+const senzaNome = (nome: string) => normalizzaNome(nome) === normalizzaNome(SENZA_NOME);
+
 /** Stesso nome e stesso telefono (solo le cifre) = stesso cliente. */
 export function chiaveCliente(p: Pick<Prenotazione, 'nome' | 'telefono'>): string {
   return `${normalizzaNome(p.nome)}|${(p.telefono ?? '').replace(/\D/g, '')}`;
@@ -40,7 +51,7 @@ function piuRecente(a: Prenotazione, b: Prenotazione): number {
 /** Un cliente per ogni nome+telefono, con i dati della sua ultima prenotazione non cancellata. */
 export function clientiNoti(prenotazioni: Prenotazione[]): ClienteNoto[] {
   const perChiave = new Map<string, ClienteNoto>();
-  for (const p of [...prenotazioni].filter((x) => x.stato !== 'cancellata').sort(piuRecente)) {
+  for (const p of [...prenotazioni].filter((x) => x.stato !== 'cancellata' && !senzaNome(x.nome)).sort(piuRecente)) {
     const chiave = chiaveCliente(p);
     const c = perChiave.get(chiave);
     if (c) {

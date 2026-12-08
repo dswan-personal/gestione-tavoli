@@ -13,7 +13,7 @@ import {
   seggioloniUsati,
   turniDi,
 } from '../logic/assegnazioneTavoli';
-import { cercaClienti, clientiNoti, segnalazioneTelefono, type ClienteNoto } from '../logic/clienti';
+import { cercaClienti, clientiNoti, nomeOSenzaNome, segnalazioneTelefono, type ClienteNoto } from '../logic/clienti';
 import { TAG_PRENOTAZIONE, type TagPrenotazione } from '../data/tipi';
 import { Icona } from './Icone';
 import { ICONA_TAG, NOMI_TAG } from './giorno';
@@ -165,7 +165,8 @@ export function ModuloPrenotazione({ dati, iniziale, predefiniti, onChiudi, onSa
     const campi: NuovaPrenotazione = {
       data: dati.data,
       ora,
-      nome,
+      // Si può lasciare vuoto (clienti arrivati senza prenotazione): diventa "Senza nome".
+      nome: nomeOSenzaNome(nome),
       persone,
       seggioloni,
       telefono,
@@ -232,7 +233,7 @@ export function ModuloPrenotazione({ dati, iniziale, predefiniti, onChiudi, onSa
             <input
               id="nome-prenotazione"
               value={nome}
-              required
+              placeholder="Facoltativo: vuoto diventa «Senza nome»"
               maxLength={LIMITI.nome}
               autoComplete="off"
               autoFocus={!iniziale}

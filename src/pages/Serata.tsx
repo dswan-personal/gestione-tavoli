@@ -180,6 +180,15 @@ export function Serata() {
           <button type="button" disabled={!pronti} onClick={() => setSaleAperte(true)}>
             Modifica sale
           </button>
+          {oggi && (
+            <button
+              type="button"
+              disabled={!pronti}
+              onClick={() => setModulo({ predefiniti: { ora: oraArrotondata(), stato: 'arrivato' } })}
+            >
+              Senza prenotazione
+            </button>
+          )}
           <button type="button" class="primario" disabled={!pronti} onClick={() => setModulo({ predefiniti: { ora: oraNuova } })}>
             Nuova prenotazione
           </button>
