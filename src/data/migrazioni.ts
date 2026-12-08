@@ -649,6 +649,11 @@ export const MIGRAZIONI: Migrazione[] = [
       })();
     },
   },
+  {
+    versione: 27,
+    descrizione: 'Numero del tavolo scritto a mano, che non scala con le unioni (campo facoltativo: niente da convertire)',
+    applica() {},
+  },
 ];
 
 /** Altezze (y) dei tavoli centrali nella versione 18. */

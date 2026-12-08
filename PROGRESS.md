@@ -762,3 +762,16 @@ Decisioni dell'utente:
   scrive il numero una volta sola solo per tavoli che si toccano.
 - Verificato nel browser: piantine delle 3 sale, scambio dei nomi 41/43 sul 22 dicembre (poi rimessa la piantina
   di sempre). 240 test.
+
+## Numero fisso e unioni rinominabili (2026-12-08, dal titolare)
+
+- Problema: con 42 + 43 uniti, un tavolo rinominato "44" scalava a "43" (regola dei tavoli uniti), e il nome
+  di un'unione era ignorato nelle file numerate.
+- **Numero fisso** (`Tavolo.nomeAMano`, **schema 27**, migrazione senza conversioni): nelle file numerate un nome
+  scritto a mano resta quello e non fa scalare gli altri. Nell'editor, per i tavoli delle file, c'è la spunta
+  "Numero fisso"; cambiando il nome si accende da sola. Spenta, il nome torna base del numero automatico.
+- **Rinominare un'unione** di tavoli attaccati in una fila (scheda "Unione" in Modifica sale, o il nome scelto
+  in "Unisci") dà quel numero, fisso, a tutti i suoi tavoli: tavoli e unione si salvano insieme (`unisci`, che
+  ora aggiorna anche un'unione esistente). Se poi l'unione si elimina, i tavoli tengono quel nome: si rinominano.
+- Verificato nel browser sul 23 dicembre: 42 + 43 uniti e rinominati "41", il 41 rinominato "44" resta 44, gli
+  altri tornano 44, 45, 46 (poi rimessa la piantina di sempre). 243 test.

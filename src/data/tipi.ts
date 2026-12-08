@@ -94,6 +94,11 @@ export interface Tavolo {
   sedute: Seduta[];
   attivo: boolean;
   /**
+   * Nome scritto a mano dall'utente (2026-12-08): nelle file numerate (colonna centrale, sala tavoloni) resta
+   * questo anche quando si uniscono altri tavoli, invece di scalare. Assente = numero automatico.
+   */
+  nomeAMano?: true;
+  /**
    * Il suggerimento può unirlo da solo ai tavoli vicini (i tavoli centrali).
    * I tavoli a muro hanno `false`: si uniscono solo a mano.
    */

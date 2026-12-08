@@ -86,7 +86,7 @@ function pulisciSala(o: Grezzo): Sala {
 function pulisciTavolo(o: Grezzo): Tavolo {
   const t = scegli<Tavolo>(o, [
     'id', 'salaId', 'nome', 'ordine', 'x', 'y', 'larghezza', 'altezza', 'rotazione',
-    'postiMax', 'postiIdeali', 'sedute', 'attivo', 'unibile',
+    'postiMax', 'postiIdeali', 'sedute', 'attivo', 'unibile', 'nomeAMano',
   ]);
   if (Array.isArray(t.sedute)) t.sedute = t.sedute.map(pulisciSeduta);
   return t;

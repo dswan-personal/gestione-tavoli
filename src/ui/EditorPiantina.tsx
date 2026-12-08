@@ -10,8 +10,8 @@ import { ErroreValidazione, nuovoId } from '../data/repository';
 import type { Prenotazione } from '../data/tipi';
 import { nomeCombinazione, occupaTavoli, postiCombinazione } from '../logic/assegnazioneTavoli';
 import { copiaPerSerata } from '../logic/disposizione';
-import { accostaGruppi, accostaTavoli, ingombro, ruotaBlocco, siSovrappongono, tavoliDaSpostareInsieme } from '../logic/piantina';
-import { numeriDelleFile } from '../logic/numerazione';
+import { accostaGruppi, accostaTavoli, ingombro, ruotaBlocco, siSovrappongono, siToccano, tavoliDaSpostareInsieme } from '../logic/piantina';
+import { inUnaFila, numeriDelleFile } from '../logic/numerazione';
 import { erroriTavolo, erroriUnione } from '../logic/validazione';
 import { ContenitorePiantina, Legenda, Piantina, type GruppoTavoli, type Spostamento, type StatoTavolo } from './Piantina';
 import { PulsanteConferma } from './PulsanteConferma';
@@ -22,7 +22,10 @@ export interface OperazioniPiantina {
   eliminaTavolo(id: Id): Promise<void>;
   salvaUnione(u: Unione): Promise<void>;
   eliminaUnione(id: Id): Promise<void>;
-  /** Unione nuova: prima si accostano i tavoli (`spostati`), poi si salva l'unione. */
+  /**
+   * Unione nuova (o rinominata): prima si salvano i tavoli `spostati` (accostati, o con il numero dell'unione),
+   * poi l'unione, nuova o aggiornata.
+   */
   unisci(u: Unione, spostati: Tavolo[]): Promise<void>;
 }
 
@@ -114,13 +117,19 @@ export function operazioniSerata(
       const unione = { ...u, nome: u.nome.trim() };
       const e = erroriUnione(unione);
       if (e.length > 0) throw new ErroreValidazione(e);
-      // Una copia sola: posizioni e unione si salvano insieme.
+      for (const t of spostati) {
+        const et = erroriTavolo(t);
+        if (et.length > 0) throw new ErroreValidazione(et);
+      }
+      // Una copia sola: posizioni (e numeri) dei tavoli e unione si salvano insieme.
       const d = copiaPerSerata(salaId, tavoli, unioni);
       for (const t of spostati) {
         const i = d.tavoli.findIndex((x) => x.id === t.id);
         if (i >= 0) d.tavoli[i] = t;
       }
-      d.unioni.push(unione);
+      const iu = d.unioni.findIndex((x) => x.id === unione.id);
+      if (iu >= 0) d.unioni[iu] = unione;
+      else d.unioni.push(unione);
       await salva(d);
     },
   };
@@ -312,6 +321,7 @@ export function EditorPiantina(props: Props) {
               esegui={esegui}
               perSempre={perSempre}
               insieme={bloccoDi(unoSolo.id).length}
+              inFila={inUnaFila(unoSolo.id, FILE_NUMERATE)}
               onRuota={() => void ruota(unoSolo.id)}
               onEliminato={() => setSelezionati([])}
             />
@@ -344,6 +354,7 @@ function ModificaTavolo({
   esegui,
   perSempre,
   insieme,
+  inFila,
   onRuota,
   onEliminato,
 }: {
@@ -354,6 +365,8 @@ function ModificaTavolo({
   perSempre: boolean;
   /** Quanti tavoli girano insieme a questo (lui compreso). */
   insieme: number;
+  /** Il tavolo è in una fila numerata dai camerieri (colonna centrale, sala tavoloni). */
+  inFila: boolean;
   onRuota: () => void;
   onEliminato: () => void;
 }) {
@@ -362,6 +375,7 @@ function ModificaTavolo({
   const [ideali, setIdeali] = useState(String(tavolo.postiIdeali));
   const [max, setMax] = useState(String(tavolo.postiMax));
   const [unibile, setUnibile] = useState(tavolo.unibile);
+  const [fisso, setFisso] = useState(tavolo.nomeAMano === true);
 
   const salva = (agg: Partial<Tavolo>) => esegui(() => operazioni.salvaTavoli([{ ...tavolo, ...agg }]));
 
@@ -370,14 +384,31 @@ function ModificaTavolo({
       class="scheda modulo"
       onSubmit={(e) => {
         e.preventDefault();
-        void salva({ nome, postiIdeali: numero(ideali), postiMax: numero(max), unibile });
+        const { nomeAMano: _, ...resto } = tavolo;
+        const nuovo: Tavolo = { ...resto, nome, postiIdeali: numero(ideali), postiMax: numero(max), unibile };
+        void esegui(() => operazioni.salvaTavoli([inFila && fisso ? { ...nuovo, nomeAMano: true } : nuovo]));
       }}
     >
       <h2>Tavolo {tavolo.nome}</h2>
       <label class="campo">
         <span>Nome</span>
-        <input value={nome} maxLength={20} required onInput={(e) => setNome(e.currentTarget.value)} />
+        <input
+          value={nome}
+          maxLength={20}
+          required
+          onInput={(e) => {
+            const v = e.currentTarget.value;
+            setNome(v);
+            if (v.trim() !== tavolo.nome) setFisso(true);
+          }}
+        />
       </label>
+      {inFila && (
+        <label class="campo-spunta">
+          <input type="checkbox" checked={fisso} onChange={(e) => setFisso(e.currentTarget.checked)} />
+          <span>Numero fisso: non scala quando si uniscono altri tavoli</span>
+        </label>
+      )}
       <div class="riga-campi">
         <label class="campo">
           <span>Posti ideali</span>
@@ -432,15 +463,23 @@ function ModificaUnione({
   const [ideali, setIdeali] = useState(String(unione.postiIdeali));
   const [max, setMax] = useState(String(unione.postiMax));
   const [divisibile, setDivisibile] = useState(unione.divisibile);
-  const nomiTavoli = tavoli.filter((t) => unione.tavoliIds.includes(t.id)).map((t) => t.nome).join(', ');
+  const membri = tavoli.filter((t) => unione.tavoliIds.includes(t.id));
+  const nomiTavoli = membri.map((t) => t.nome).join(', ');
   const quando = perSempre ? 'per sempre' : 'per questa serata';
+  // Tavoli attaccati di una fila numerata: il nome dell'unione è anche il loro numero per i camerieri.
+  const numeraTavoli =
+    membri.length === unione.tavoliIds.length && membri.every((t) => inUnaFila(t.id, FILE_NUMERATE)) && attaccati(membri);
 
   return (
     <form
       class="scheda modulo"
       onSubmit={(e) => {
         e.preventDefault();
-        void esegui(() => operazioni.salvaUnione({ ...unione, nome, postiIdeali: numero(ideali), postiMax: numero(max), divisibile }));
+        const aggiornata = { ...unione, nome, postiIdeali: numero(ideali), postiMax: numero(max), divisibile };
+        if (numeraTavoli && nome.trim() !== unione.nome) {
+          const numerati = membri.map((t): Tavolo => ({ ...t, nome: nome.trim(), nomeAMano: true }));
+          void esegui(() => operazioni.unisci(aggiornata, numerati));
+        } else void esegui(() => operazioni.salvaUnione(aggiornata));
       }}
     >
       <h2>
@@ -451,6 +490,7 @@ function ModificaUnione({
         <span>Nome</span>
         <input value={nome} maxLength={20} required onInput={(e) => setNome(e.currentTarget.value)} />
       </label>
+      {numeraTavoli && <p class="sottotitolo">Cambiando il nome, diventa il numero di questi tavoli (fisso).</p>}
       <div class="riga-campi">
         <label class="campo">
           <span>Posti ideali</span>
@@ -495,7 +535,10 @@ function NuovaUnione(p: {
 }) {
   // Unione nuova: nessuna unione salvata con questi tavoli, quindi si usano le regole della sala.
   const posti = postiCombinazione(p.ids, p.tavoli, [], p.sale);
-  const [nome, setNome] = useState(nomeCombinazione(p.ids, p.tavoli, p.unioni).slice(0, 20));
+  const nomeDiPartenza = nomeCombinazione(p.ids, p.tavoli, p.unioni).slice(0, 20);
+  const [nome, setNome] = useState(nomeDiPartenza);
+  // Nella fila numerata un nome scelto a mano diventa anche il numero dei tavoli (che si accostano).
+  const numeraTavoli = p.ids.every((id) => inUnaFila(id, FILE_NUMERATE));
   const [tipo, setTipo] = useState<TipoUnione>('frequente');
   const [ideali, setIdeali] = useState(String(posti.ideali));
   const [max, setMax] = useState(String(posti.max));
@@ -516,7 +559,8 @@ function NuovaUnione(p: {
         };
         // I tavoli si accostano da soli, come in sala.
         const scelti = p.tavoli.filter((t) => p.ids.includes(t.id));
-        const spostati = accostaTavoli(scelti).map(({ id, x, y }) => ({ ...scelti.find((t) => t.id === id)!, x, y }));
+        const numeroUnione = numeraTavoli && nome.trim() !== nomeDiPartenza ? { nome: nome.trim(), nomeAMano: true as const } : {};
+        const spostati = accostaTavoli(scelti).map(({ id, x, y }) => ({ ...scelti.find((t) => t.id === id)!, x, y, ...numeroUnione }));
         void p.esegui(() => p.operazioni.unisci(u, spostati)).then((ok) => ok && p.onCreata());
       }}
     >
@@ -536,6 +580,7 @@ function NuovaUnione(p: {
         <span>Nome</span>
         <input value={nome} maxLength={20} required onInput={(e) => setNome(e.currentTarget.value)} />
       </label>
+      {numeraTavoli && <p class="sottotitolo">Se scrivi un numero, diventa il numero dei tavoli uniti (fisso).</p>}
       <div class="riga-campi">
         <label class="campo">
           <span>Posti ideali</span>
@@ -553,4 +598,21 @@ function NuovaUnione(p: {
       </div>
     </form>
   );
+}
+
+/** I tavoli formano un blocco solo: ognuno tocca almeno un altro, senza pezzi staccati. */
+function attaccati(tavoli: Tavolo[]): boolean {
+  if (tavoli.length < 2) return false;
+  const raggiunti = new Set([tavoli[0]!.id]);
+  for (let cambiato = true; cambiato; ) {
+    cambiato = false;
+    for (const t of tavoli) {
+      if (raggiunti.has(t.id)) continue;
+      if (tavoli.some((o) => raggiunti.has(o.id) && siToccano(ingombro(t), ingombro(o)))) {
+        raggiunti.add(t.id);
+        cambiato = true;
+      }
+    }
+  }
+  return raggiunti.size === tavoli.length;
 }

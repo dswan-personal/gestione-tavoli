@@ -28,8 +28,10 @@ function numeroDelNome(nome: string): number | undefined {
  * Più tavoli della fila formano un tavolo solo se si toccano (doppi, tavoli accostati) o se sono della stessa
  * prenotazione del turno, anche se nella fila non sono vicini (es. 43 + 45 nella sala tavoloni): il gruppo prende
  * il numero del suo primo tavolo e quelli dopo scalano di un numero per ogni numero "assorbito" prima di loro.
- * Anche i tavoli disattivati fanno scalare quelli dopo. I tavoli che non sono in una fila, o con un nome che non
- * comincia con un numero, non compaiono (si mostra il loro nome).
+ * Anche i tavoli disattivati fanno scalare quelli dopo.
+ * Un nome scritto a mano (`nomeAMano`) vince sempre: il tavolo, e il gruppo di cui fa parte, si chiama così e non
+ * fa scalare gli altri. I tavoli che non sono in una fila, o con un nome automatico che non comincia con un numero,
+ * non compaiono (si mostra il loro nome).
  */
 export function numeriDelleFile(
   tavoli: Tavolo[],
@@ -42,8 +44,10 @@ export function numeriDelleFile(
     const tutti = fila.ids
       .map((id, i) => {
         const t = tavoli.find((x) => x.id === id);
-        const num = t && numeroDelNome(t.nome);
-        return t && num !== undefined ? { t, num, i } : undefined;
+        if (!t) return undefined;
+        const num = numeroDelNome(t.nome);
+        if (num === undefined && !t.nomeAMano) return undefined;
+        return { t, num: num ?? Number.MAX_SAFE_INTEGER * fila.passo, i, fisso: t.nomeAMano === true };
       })
       .filter((m) => m !== undefined)
       .sort((a, b) => (a.num - b.num) * fila.passo || a.i - b.i);
@@ -63,11 +67,21 @@ export function numeriDelleFile(
         }
       }
     }
-    const numeriAttivi = new Set(membri.map((m) => m.num));
+    // Nome a mano di ogni gruppo che ne ha uno (quello del primo tavolo scritto a mano).
+    const nomeFisso = new Map<number, string>();
+    membri.forEach((m, i) => {
+      const r = radice(i);
+      if (m.fisso && !nomeFisso.has(r)) nomeFisso.set(r, m.t.nome.trim());
+    });
+    const numeriAttivi = new Set(membri.filter((m) => !m.fisso).map((m) => m.num));
     const visti = new Set<number>();
-    const numeroGruppo = new Map<number, number>();
+    const numeroGruppo = new Map<number, string>();
     let persi = 0;
     for (const m of tutti) {
+      if (m.fisso) {
+        if (m.t.attivo) out.set(m.t.id, nomeFisso.get(radice(membri.indexOf(m)))!);
+        continue;
+      }
       const nuovo = !visti.has(m.num);
       visti.add(m.num);
       if (!m.t.attivo) {
@@ -75,12 +89,24 @@ export function numeriDelleFile(
         continue;
       }
       const r = radice(membri.indexOf(m));
-      if (!numeroGruppo.has(r)) numeroGruppo.set(r, m.num - persi * fila.passo);
+      const fisso = nomeFisso.get(r);
+      if (fisso !== undefined) {
+        // Assorbito da un gruppo con il nome a mano: il suo numero sparisce e quelli dopo scalano.
+        if (nuovo) persi++;
+        out.set(m.t.id, fisso);
+        continue;
+      }
+      if (!numeroGruppo.has(r)) numeroGruppo.set(r, String(m.num - persi * fila.passo));
       else if (nuovo) persi++;
-      out.set(m.t.id, String(numeroGruppo.get(r)));
+      out.set(m.t.id, numeroGruppo.get(r)!);
     }
   }
   return out;
+}
+
+/** Il tavolo è in una delle file numerate. */
+export function inUnaFila(id: Id, file: readonly FilaNumerata[]): boolean {
+  return file.some((f) => f.ids.includes(id));
 }
 
 /** Nome da mostrare per un gruppo di tavoli: il numero della fila se ce l'hanno tutti, altrimenti `altrimenti`. */

@@ -106,4 +106,24 @@ describe('numeri della sala tavoloni', () => {
     const m = numeriDelleFile(tavoli, [], FILE_NUMERATE);
     expect(['41', '43', '44'].map((x) => m.get(`t-tavoloni-${x}`))).toEqual(['41', '42', '43']);
   });
+
+  const aMano = (nomi: Record<string, string>) =>
+    TAVOLI_TAVOLONI.map((t) => (nomi[t.nome] ? { ...t, nome: nomi[t.nome]!, nomeAMano: true as const } : t));
+
+  it('un numero scritto a mano non scala: 42 + 43 uniti e il 41 chiamato "44" resta 44', () => {
+    const m = numeriDelleFile(aMano({ '41': '44' }), [pren(['tavoloni-42', 'tavoloni-43'])], FILE_NUMERATE);
+    expect(m.get('t-tavoloni-41')).toBe('44');
+    expect(['42', '43', '44'].map((x) => m.get(`t-tavoloni-${x}`))).toEqual(['42', '42', '43']);
+  });
+
+  it('un’unione rinominata a mano prende quel numero e non fa scalare gli altri', () => {
+    const m = numeriDelleFile(aMano({ '42': '41', '43': '41' }), [pren(['tavoloni-42', 'tavoloni-43'])], FILE_NUMERATE);
+    expect(['42', '43', '44', '45'].map((x) => m.get(`t-tavoloni-${x}`))).toEqual(['41', '41', '44', '45']);
+  });
+
+  it('anche un nome a mano senza numero resta nella fila con il suo gruppo', () => {
+    const m = numeriDelleFile(aMano({ '42': 'Lungo', '43': 'Lungo' }), [pren(['tavoloni-42', 'tavoloni-43'])], FILE_NUMERATE);
+    expect(m.get('t-tavoloni-42')).toBe('Lungo');
+    expect(m.get('t-tavoloni-43')).toBe('Lungo');
+  });
 });

@@ -163,6 +163,7 @@ export function erroriTavolo(t: Tavolo): string[] {
   if (!Array.isArray(t.sedute) || t.sedute.length > 20 || !t.sedute.every(sedutaValida)) e.push('Sedute non valide.');
   if (typeof t.attivo !== 'boolean') e.push('Stato attivo non valido.');
   if (typeof t.unibile !== 'boolean') e.push('Impostazione "unibile" non valida.');
+  if (t.nomeAMano !== undefined && t.nomeAMano !== true) e.push('Impostazione "numero fisso" non valida.');
   return e;
 }
 
