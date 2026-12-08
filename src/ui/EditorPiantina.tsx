@@ -11,7 +11,7 @@ import type { Prenotazione } from '../data/tipi';
 import { nomeCombinazione, occupaTavoli, postiCombinazione } from '../logic/assegnazioneTavoli';
 import { copiaPerSerata } from '../logic/disposizione';
 import { accostaGruppi, accostaTavoli, ingombro, ruotaBlocco, siSovrappongono, siToccano, tavoliDaSpostareInsieme } from '../logic/piantina';
-import { inUnaFila, numeriDelleFile } from '../logic/numerazione';
+import { inUnaFila, nomeConNumeri, numeriDelleFile } from '../logic/numerazione';
 import { erroriTavolo, erroriUnione } from '../logic/validazione';
 import { ContenitorePiantina, Legenda, Piantina, type GruppoTavoli, type Spostamento, type StatoTavolo } from './Piantina';
 import { Icona } from './Icone';
@@ -308,8 +308,27 @@ export function EditorPiantina(props: Props) {
   const stati = new Map<Id, StatoTavolo>();
   for (const t of tavoliSala) stati.set(t.id, !t.attivo ? 'inattivo' : sel.includes(t.id) ? 'selezionato' : 'libero');
 
+  /**
+   * Toccare un tavolo unito ad altri (doppio, unione attaccata, tavoli di una prenotazione) seleziona tutto il
+   * blocco: è un tavolo solo. Toccarlo di nuovo lo toglie dalla selezione; toccarne un altro lo aggiunge, per unirli.
+   */
   function tocca(id: Id) {
-    setSelezionati((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
+    const blocco = bloccoDi(id);
+    setSelezionati((s) =>
+      blocco.every((x) => s.includes(x)) ? s.filter((x) => !blocco.includes(x)) : [...s.filter((x) => !blocco.includes(x)), ...blocco],
+    );
+  }
+
+  const numeri = numeriDelleFile(tavoli, [], FILE_NUMERATE);
+  /** Il numero di un blocco di tavoli uniti, uno solo: quello dei camerieri, o il nome dell'unione, o il primo. */
+  function numeroDelBlocco(ids: Id[]): string {
+    const membri = tavoliSala.filter((t) => ids.includes(t.id)).sort((a, b) => a.ordine - b.ordine);
+    const daFila = nomeConNumeri(ids, numeri, '');
+    if (daFila) return daFila;
+    const esatta = unioniSala.find((u) => u.tavoliIds.length === ids.length && u.tavoliIds.every((x) => ids.includes(x)));
+    if (esatta) return esatta.nome;
+    const primo = membri[0];
+    return primo ? (numeri.get(primo.id) ?? primo.nome) : '';
   }
 
   async function sposta(sp: Spostamento[]) {
@@ -344,6 +363,11 @@ export function EditorPiantina(props: Props) {
   }
 
   const unoSolo = sel.length === 1 ? tavoliSala.find((t) => t.id === sel[0]) : undefined;
+  // Selezionato esattamente un blocco di tavoli uniti: si mostra come un tavolo solo.
+  const bloccoScelto = sel.length > 1 && bloccoDi(sel[0]!).length === sel.length && bloccoDi(sel[0]!).every((x) => sel.includes(x));
+  const membriBlocco = bloccoScelto ? tavoliSala.filter((t) => sel.includes(t.id)).sort((a, b) => a.ordine - b.ordine) : [];
+  const unioniBlocco = bloccoScelto ? unioniSala.filter((u) => u.tavoliIds.every((x) => sel.includes(x))) : [];
+  const postiBlocco = bloccoScelto ? postiCombinazione(sel, tavoliSala, unioniSala, sale) : undefined;
   const unioniDelTavolo = unoSolo ? unioniSala.filter((u) => u.tavoliIds.includes(unoSolo.id)) : [];
   const nonAttivi = tavoliSala.some((t) => !t.attivo);
 
@@ -364,7 +388,7 @@ export function EditorPiantina(props: Props) {
             gruppi={gruppiSala}
             stati={stati}
             nomiFisici
-            numeri={numeriDelleFile(tavoli, [], FILE_NUMERATE)}
+            numeri={numeri}
             modifica
             guide={GUIDE_TAVOLI[sala.id]}
             onTocca={tocca}
@@ -426,7 +450,33 @@ export function EditorPiantina(props: Props) {
             ))}
           </>
         )}
-        {sel.length >= 2 && (
+        {bloccoScelto && postiBlocco && (
+          <>
+            <section class="scheda modulo" aria-labelledby="titolo-blocco">
+              <h2 id="titolo-blocco">Tavolo {numeroDelBlocco(sel)}</h2>
+              <p class="sottotitolo">
+                {membriBlocco.length} tavoli uniti · {postiBlocco.ideali === postiBlocco.max ? postiBlocco.max : `${postiBlocco.ideali}–${postiBlocco.max}`} posti
+              </p>
+              <div class="azioni">
+                <button type="button" onClick={() => void ruota(sel[0]!)}>
+                  Ruota i {membriBlocco.length} tavoli uniti
+                </button>
+              </div>
+              <p class="sottotitolo">Modifica un tavolo solo:</p>
+              <div class="azioni">
+                {membriBlocco.map((t) => (
+                  <button key={t.id} type="button" onClick={() => setSelezionati([t.id])}>
+                    {t.nome}
+                  </button>
+                ))}
+              </div>
+            </section>
+            {unioniBlocco.map((u) => (
+              <ModificaUnione key={u.id} unione={u} tavoli={tavoliSala} operazioni={operazioni} esegui={esegui} perSempre={perSempre} interna />
+            ))}
+          </>
+        )}
+        {sel.length >= 2 && !bloccoScelto && (
           <NuovaUnione
             key={sel.join('|')}
             ids={sel}
@@ -435,6 +485,7 @@ export function EditorPiantina(props: Props) {
             sale={sale}
             operazioni={operazioni}
             esegui={esegui}
+            numeri={numeri}
             onCreata={() => setSelezionati([])}
           />
         )}
@@ -548,12 +599,15 @@ function ModificaUnione({
   operazioni,
   esegui,
   perSempre,
+  interna = false,
 }: {
   unione: Unione;
   tavoli: Tavolo[];
   operazioni: OperazioniPiantina;
   esegui: Esegui;
   perSempre: boolean;
+  /** Dentro la scheda del tavolo composto: il titolo dice solo che è l'unione. */
+  interna?: boolean;
 }) {
   const [nome, setNome] = useState(unione.nome);
   const [ideali, setIdeali] = useState(String(unione.postiIdeali));
@@ -578,9 +632,13 @@ function ModificaUnione({
         } else void esegui(() => operazioni.salvaUnione(aggiornata));
       }}
     >
-      <h2>
-        {unione.tipo === 'standard' ? 'Tavolo doppio' : 'Unione'} {unione.nome}
-      </h2>
+      {interna ? (
+        <h3>{unione.tipo === 'standard' ? 'Tavolo doppio' : 'Unione'}: nome, posti e divisione</h3>
+      ) : (
+        <h2>
+          {unione.tipo === 'standard' ? 'Tavolo doppio' : 'Unione'} {unione.nome}
+        </h2>
+      )}
       <p class="sottotitolo">Tavoli fisici: {nomiTavoli}</p>
       <label class="campo">
         <span>Nome</span>
@@ -627,11 +685,15 @@ function NuovaUnione(p: {
   sale: Sala[];
   operazioni: OperazioniPiantina;
   esegui: Esegui;
+  /** Numeri dei camerieri (file numerate). */
+  numeri: ReadonlyMap<Id, string>;
   onCreata: () => void;
 }) {
   // Unione nuova: nessuna unione salvata con questi tavoli, quindi si usano le regole della sala.
   const posti = postiCombinazione(p.ids, p.tavoli, [], p.sale);
-  const nomeDiPartenza = nomeCombinazione(p.ids, p.tavoli, p.unioni).slice(0, 20);
+  // Il tavolo composto si chiama con un numero solo: quello del primo tavolo (nell'ordine dei camerieri).
+  const primo = p.tavoli.filter((t) => p.ids.includes(t.id)).sort((a, b) => a.ordine - b.ordine)[0];
+  const nomeDiPartenza = (primo ? (p.numeri.get(primo.id) ?? primo.nome) : nomeCombinazione(p.ids, p.tavoli, p.unioni)).slice(0, 20);
   const [nome, setNome] = useState(nomeDiPartenza);
   // Nella fila numerata un nome scelto a mano diventa anche il numero dei tavoli (che si accostano).
   const numeraTavoli = p.ids.every((id) => inUnaFila(id, FILE_NUMERATE));
@@ -676,7 +738,7 @@ function NuovaUnione(p: {
         <span>Nome</span>
         <input value={nome} maxLength={20} required onInput={(e) => setNome(e.currentTarget.value)} />
       </label>
-      {numeraTavoli && <p class="sottotitolo">Se scrivi un numero, diventa il numero dei tavoli uniti (fisso).</p>}
+      {numeraTavoli && <p class="sottotitolo">Cambiando il nome, diventa il numero fisso dei tavoli uniti.</p>}
       <div class="riga-campi">
         <label class="campo">
           <span>Posti ideali</span>

@@ -788,3 +788,16 @@ Decisioni dell'utente:
 - Non copre le prenotazioni (spostamenti e scambi nella piantina della serata).
 - Verificato nel browser: in serata spostamento + nome annullati uno per volta (la sala torna "come sempre");
   nella pagina Tavoli un'unione annullata lascia i dati identici a prima. 243 test.
+
+## Tavolo composto: un tocco lo seleziona tutto (2026-12-08, dal titolare)
+
+- Nell'editor delle sale toccare un tavolo unito ad altri (doppio, unione attaccata, tavoli uniti per una
+  prenotazione: gli stessi che si spostano insieme, `bloccoDi`) seleziona tutto il blocco; ritoccarlo lo toglie.
+  Toccando un altro tavolo o blocco si aggiunge alla selezione, per unirli come prima.
+- La scheda del blocco è quella del tavolo composto: "Tavolo N" con un numero solo (quello dei camerieri nelle
+  file, altrimenti il nome dell'unione o del primo tavolo), quanti tavoli e posti, "Ruota i N tavoli uniti",
+  pulsanti "Modifica un tavolo solo" e sotto nome, posti e Dividi/Elimina dell'unione.
+- Una nuova unione propone come nome un numero solo (il primo tavolo nell'ordine dei camerieri), non "42 + 43";
+  lasciandolo così la numerazione resta automatica. Le unioni salvate prima con nomi come "10 + 9" restano.
+- Verificato nel browser: 42 + 43 nella sala tavoloni (nome proposto "42", un tocco seleziona entrambi, scheda
+  "Tavolo 42") e il doppio 7 + 7b della sala principale ("Tavolo 7"); prova annullata. 243 test.
