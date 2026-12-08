@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Prenotazione } from '../data/tipi';
-import { cercaClienti, chiaveCliente, clientiNoti, nomeOSenzaNome, normalizzaNome, segnalazioneTelefono, SENZA_NOME, tavoliUltimaVolta } from './clienti';
+import { cercaClienti, chiaveCliente, clientiNoti, nomeOSenzaNome, nomeSulTavolo, normalizzaNome, segnalazioneTelefono, SENZA_NOME, tavoliUltimaVolta } from './clienti';
 
 let n = 0;
 function pren(over: Partial<Prenotazione> = {}): Prenotazione {
@@ -70,6 +70,11 @@ describe('clienti senza nome', () => {
     expect(nomeOSenzaNome('  Marco   Rossi ')).toBe('Marco Rossi');
     const clienti = clientiNoti([pren({ nome: SENZA_NOME }), pren({ nome: 'senza nome' }), pren({ nome: 'Marco' })]);
     expect(clienti.map((c) => c.nome)).toEqual(['Marco']);
+  });
+
+  it('sul tavolo si scrive "S.N."', () => {
+    expect(nomeSulTavolo(SENZA_NOME, 10)).toBe('S.N.');
+    expect(nomeSulTavolo('Compleanno Fontana', 10)).toBe('Compleanno');
   });
 });
 

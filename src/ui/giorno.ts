@@ -6,6 +6,7 @@ import { piantinaSerata } from '../logic/disposizione';
 import { nomeConNumeri, numeriDelleFile } from '../logic/numerazione';
 import { FILE_NUMERATE, ID_SALA_TAVOLONI, SEDIE_DEL_LOCALE } from '../data/datiIniziali';
 import { apparecchia, type Apparecchiatura } from '../logic/sedie';
+import { nomeSulTavolo } from '../logic/clienti';
 import type { GruppoTavoli } from './Piantina';
 
 /** Tutto ciò che serve per lavorare sulle prenotazioni di un giorno. `tavoli` e `unioni` sono quelli della serata. */
@@ -106,7 +107,7 @@ export function decorazioniPiantina(
     gruppi.push({
       ids: p.tavoliIds,
       nome: nomeConNumeri(p.tavoliIds, numeri, nomeCombinazione(p.tavoliIds, d.tavoli, d.unioni)),
-      nota: p.nome.slice(0, 12),
+      nota: nomeSulTavolo(p.nome, 12),
     });
   }
   const apparecchiatura = apparecchia({

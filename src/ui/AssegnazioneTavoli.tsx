@@ -27,6 +27,7 @@ import { SedieDelTavolo, type LatiSedie } from './SedieDelTavolo';
 import { SedieFuori } from './SedieFuori';
 import { latiAttuali, sedieSceltePer, SOLO_NELLA_SALA_TAVOLONI } from '../logic/sedie';
 import { tavoliDaSpostareInsieme } from '../logic/piantina';
+import { nomeSulTavolo } from '../logic/clienti';
 import { TavoliAdatti } from './TavoliAdatti';
 
 interface Props {
@@ -199,7 +200,7 @@ export function AssegnazioneTavoli(props: Props) {
               ? 'ritardo'
               : 'prenotato',
       );
-      note.set(t.id, occ.nome.slice(0, 10));
+      note.set(t.id, nomeSulTavolo(occ.nome, 10));
       // Chi resta dal 1° turno si sposta dal 1° turno.
       if (!restaDal1(occ)) trascinabili.add(t.id);
     } else if (liberiScelti.includes(t.id)) {

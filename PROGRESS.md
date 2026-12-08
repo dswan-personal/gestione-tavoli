@@ -852,5 +852,6 @@ non la usa mai (né il tasto, né l'importazione dall'agenda, né il controllo n
 - Il nome nel modulo è facoltativo: se resta vuoto la prenotazione si salva come "Senza nome" (`SENZA_NOME`,
   `nomeOSenzaNome` in `src/logic/clienti.ts`). Lo schema non cambia: nel database il nome c'è sempre.
 - "Senza nome" non diventa un cliente noto (niente suggerimenti, niente conteggio delle volte).
+- Sul tavolo nella piantina si scrive "S.N." (`nomeSulTavolo`), anche sui tavoli uniti.
 - Nella Serata di oggi c'è il tasto "Senza prenotazione": apre il modulo già con stato "Arrivato" e l'ora di
   adesso. Resta anche "Clienti senza prenotazione" toccando un tavolo libero nella piantina.

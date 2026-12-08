@@ -38,6 +38,11 @@ export function nomeOSenzaNome(nome: string): string {
 
 const senzaNome = (nome: string) => normalizzaNome(nome) === normalizzaNome(SENZA_NOME);
 
+/** Nome da scrivere sul tavolo nella piantina: "S.N." per chi è senza nome (2026-12-08), se no il nome accorciato. */
+export function nomeSulTavolo(nome: string, massimo: number): string {
+  return senzaNome(nome) ? 'S.N.' : nome.slice(0, massimo);
+}
+
 /** Stesso nome e stesso telefono (solo le cifre) = stesso cliente. */
 export function chiaveCliente(p: Pick<Prenotazione, 'nome' | 'telefono'>): string {
   return `${normalizzaNome(p.nome)}|${(p.telefono ?? '').replace(/\D/g, '')}`;
