@@ -223,6 +223,8 @@ const NOMI_STATO: Record<StatoTavolo, string> = {
 
 export function Piantina(p: Props) {
   const svgRef = useRef<SVGSVGElement>(null);
+  /** Dove è cominciato un tocco fuori dai tavoli (per chiudere la selezione). */
+  const premutoFuori = useRef<{ x: number; y: number } | null>(null);
   /** Gruppo con tutto il disegno: è lui che si gira quando la piantina va in orizzontale. */
   const contenutoRef = useRef<SVGGElement>(null);
   // Sala lunga e stretta su uno schermo largo (tablet in orizzontale): la piantina si gira, così è più grande.
@@ -504,6 +506,11 @@ export function Piantina(p: Props) {
   return (
     <svg
       ref={svgRef}
+      onPointerDownCapture={(e) => {
+        // Il tocco "fuori" vale solo se comincia fuori dai tavoli e non diventa un trascinamento.
+        premutoFuori.current =
+          e.target instanceof Element && !e.target.closest('[data-tavolo]') ? { x: e.clientX, y: e.clientY } : null;
+      }}
       class={`piantina${p.modifica ? ' piantina--modifica' : ' piantina--grande'}${trascina || appenaSpostati ? ' piantina--trascina' : ''}${orizzontale ? ` piantina--orizzontale${giraOrario ? ' piantina--orario' : ''}` : ''}`}
       viewBox={vb}
       data-sala={p.sala.id}
@@ -513,7 +520,10 @@ export function Piantina(p: Props) {
       onPointerUp={termina}
       onPointerCancel={() => aggiorna(null)}
       onClick={(e) => {
-        if (!p.modifica && e.target instanceof Element && !e.target.closest('[data-tavolo]')) p.onToccaFuori?.();
+        const da = premutoFuori.current;
+        premutoFuori.current = null;
+        if (!da || Math.hypot(e.clientX - da.x, e.clientY - da.y) > 10) return;
+        if (e.target instanceof Element && !e.target.closest('[data-tavolo]')) p.onToccaFuori?.();
       }}
     >
       <g

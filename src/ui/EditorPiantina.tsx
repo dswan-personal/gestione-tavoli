@@ -417,6 +417,7 @@ export function EditorPiantina(props: Props) {
             modifica
             guide={GUIDE_TAVOLI[sala.id]}
             onTocca={tocca}
+            onToccaFuori={() => setSelezionati([])}
             onSposta={(sp) => {
               setAvviso(null);
               void sposta(sp);

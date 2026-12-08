@@ -808,3 +808,9 @@ Decisioni dell'utente:
   "Modifica un tavolo solo". Tavoli e unione si salvano in un colpo solo. "Annulla" registra anche i salvataggi
   fermati a metà. Verificato nel browser: 42 + 43 rinominato "41" con 10 posti (gli altri restano 44, 45, 46),
   tolto per stasera e rimesso con Annulla; doppio 7 + 7b.
+
+## Tocco fuori dai tavoli anche in modifica (2026-12-08, dal titolare)
+
+- Nell'editor delle sale (Modifica sale e pagina Tavoli) toccare la piantina fuori dai tavoli toglie la selezione,
+  come già nella piantina della serata. Vale solo se il tocco comincia fuori dai tavoli e non diventa un
+  trascinamento (`premutoFuori` in `Piantina`). Verificato nel browser. 243 test.
