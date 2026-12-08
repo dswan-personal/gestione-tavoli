@@ -383,17 +383,44 @@ export function AssegnazioneTavoli(props: Props) {
     setSceltaId(sceltaId === p.id ? null : p.id);
   }
 
+  /**
+   * Tocco su un tavolo: mostra la sua prenotazione, mai uno scambio (per spostare o scambiare si trascina, così un
+   * tocco sbagliato non cambia niente). Un tavolo libero, o il tocco fuori dai tavoli, chiude la selezione.
+   * Eccezioni: in "Unisci altri tavoli" il tocco aggiunge o toglie tavoli, e una prenotazione ancora senza tavolo
+   * prende il tavolo libero toccato.
+   */
   function toccaTavolo(id: Id) {
     if (ignoraClick.current) return;
     setMessaggio(null);
-    if (scelta) {
+    const occ = occupanti.get(id);
+    if (scelta && unisci) {
       assegna(scelta, id);
       return;
     }
-    const occ = occupanti.get(id);
-    if (occ && restaDal1(occ)) setMessaggio({ tipo: 'ok', testo: `${occ.nome} resta qui tutta la sera: si sposta dal 1° turno.` });
-    else if (occ) setSceltaId(occ.id);
+    if (scelta && scelta.tavoliIds.length === 0 && !occ) {
+      assegna(scelta, id);
+      return;
+    }
+    setUnisci(false);
+    if (occ && restaDal1(occ)) {
+      setSceltaId(null);
+      setMessaggio({ tipo: 'ok', testo: `${occ.nome} resta qui tutta la sera: si sposta dal 1° turno.` });
+    } else if (occ) {
+      setLiberoId(null);
+      scorriAllaScelta.current = sceltaId !== occ.id;
+      setSceltaId(occ.id);
+    } else if (scelta) setSceltaId(null);
     else if (props.tavoloLibero) setLiberoId(liberoId === id ? null : id);
+    else setLiberoId(null);
+  }
+
+  /** Tocco fuori dai tavoli: si chiude la selezione. */
+  function toccaFuori() {
+    if (ignoraClick.current) return;
+    setMessaggio(null);
+    setUnisci(false);
+    setSceltaId(null);
+    setLiberoId(null);
   }
 
   const trascinata = trascina?.mosso ? dati.prenotazioni.find((p) => p.id === trascina.prenotazioneId) : undefined;
@@ -460,8 +487,10 @@ export function AssegnazioneTavoli(props: Props) {
           {scelta
             ? unisci
               ? `Tocca i tavoli liberi da unire a ${scelta.nome}; ritocca un suo tavolo per toglierlo.`
-              : `Tocca un tavolo per ${scelta.nome}: quelli adatti sono evidenziati.`
-            : 'Tocca una prenotazione e poi un tavolo, oppure trascinala dalla maniglia. Trascina un tavolo assegnato su un altro per spostarlo.'}
+              : scelta.tavoliIds.length === 0
+                ? `Tocca un tavolo libero per ${scelta.nome}: quelli adatti sono evidenziati.`
+                : `Per spostare ${scelta.nome} trascina il suo tavolo su un altro (su uno occupato si scambiano). Tocca fuori per chiudere.`
+            : 'Tocca un tavolo per vedere la sua prenotazione. Per spostare o scambiare trascina un tavolo su un altro; chi è senza tavolo si trascina dalla maniglia.'}
         </p>
         {sala && tavoliSala.length === 0 ? (
           <p class="segnaposto">La piantina di questa sala non è ancora disegnata.</p>
@@ -481,6 +510,7 @@ export function AssegnazioneTavoli(props: Props) {
                 disabilitati={disabilitati}
                 trascinabili={trascinabili}
                 onTocca={toccaTavolo}
+                onToccaFuori={toccaFuori}
                 onGiro={(g) => setGiri((x) => (x[sala.id] === g ? x : { ...x, [sala.id]: g }))}
                 onPremi={(id, e) => {
                   const occ = occupanti.get(id);

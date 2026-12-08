@@ -67,6 +67,8 @@ interface Props {
   /** Tavoli che non si possono toccare (es. occupati). */
   disabilitati?: ReadonlySet<Id>;
   onTocca?: (id: Id) => void;
+  /** Tocco sulla piantina fuori dai tavoli (es. per chiudere la selezione). */
+  onToccaFuori?: () => void;
   /** Come è girata la sala sullo schermo, in gradi in senso orario (0, 90 o -90): chi sta accanto la segue. */
   onGiro?: (giro: 0 | 90 | -90) => void;
   onSposta?: (spostamenti: Spostamento[]) => void;
@@ -504,6 +506,9 @@ export function Piantina(p: Props) {
       onPointerMove={muovi}
       onPointerUp={termina}
       onPointerCancel={() => aggiorna(null)}
+      onClick={(e) => {
+        if (!p.modifica && e.target instanceof Element && !e.target.closest('[data-tavolo]')) p.onToccaFuori?.();
+      }}
     >
       <g
         ref={contenutoRef}

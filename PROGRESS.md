@@ -736,3 +736,13 @@ Decisioni dell'utente:
 - Verificato nel browser: 45 + 46 uniti per una prenotazione e il doppio 7 + 7b girano insieme e restano
   attaccati; "Fine" una volta toglie la selezione, la seconda chiude. 234 test.
 
+
+## Tocco sui tavoli nella piantina della serata (2026-12-08, dal titolare)
+
+- **Toccare un tavolo mostra solo la sua prenotazione**: toccarne un altro mostra l'altra, **senza mai scambiarle**
+  (prima un secondo tocco su un tavolo occupato scambiava le prenotazioni).
+- **Toccare fuori dai tavoli, o su un tavolo libero, toglie la selezione** (`onToccaFuori` di `Piantina`, solo
+  fuori da Modifica sale).
+- **Lo scambio si fa solo trascinando** un tavolo sull'altro. Restano i tocchi che assegnano: "Unisci altri
+  tavoli" e chi è senza tavolo che tocca un tavolo libero.
+- Verificato nel browser (serata del 20 dicembre, prenotazioni di prova poi eliminate). 234 test.
