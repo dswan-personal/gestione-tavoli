@@ -814,3 +814,15 @@ Decisioni dell'utente:
 - Nell'editor delle sale (Modifica sale e pagina Tavoli) toccare la piantina fuori dai tavoli toglie la selezione,
   come già nella piantina della serata. Vale solo se il tocco comincia fuori dai tavoli e non diventa un
   trascinamento (`premutoFuori` in `Piantina`). Verificato nel browser. 243 test.
+
+## Assegnazione divisa: sopra in automatico, sala tavoloni a mano (2026-12-08, dal titolare)
+
+La sala tavoloni va prima disposta per la serata, poi si danno i tavoli: per questo l'assegnazione automatica
+non la usa mai (né il tasto, né l'importazione dall'agenda, né il controllo nel modulo).
+- Tasto "Assegna sala principale e saletta (N)" in Serata, Prenotazioni e Piantina.
+- Con la sala giù aperta, i gruppi dalla soglia "gruppo grande" in su (minimo 4) non vengono toccati: finiscono
+  nella lista "Da sistemare giù" e il tavolo si dà a mano trascinandoli sulla piantina. Con la sala giù chiusa
+  si cercano sopra come prima.
+- Logica: `daSistemareGiu` in `src/logic/assegnazioneTavoli.ts`; `assegnaTutte` restituisce anche `perGiu`.
+- Prova a locale pieno (dati finti al 26/12): 20 prenotazioni piccole (56 persone) sopra, 19 sistemate, 1 resta
+  senza tavolo perché sopra è pieno; 5 gruppi (41 persone) nella lista "Da sistemare giù".

@@ -114,23 +114,37 @@ describe('assegnaTutte', () => {
       });
     const giu = new Set(TAVOLI_TAVOLONI.map((t) => t.id));
 
-    it('giù i gruppi più grandi, sopra nessuno stretto e il 10 resta libero', () => {
-      // Il sabato del titolare (2026-12-05): Gallo in 7 non deve occupare 10 + 9 + 8 sopra.
+    it('i gruppi grandi restano da sistemare giù a mano; sopra nessuno stretto e il 10 resta libero', () => {
+      // Dal 2026-12-08 la sala tavoloni si assegna a mano: in automatico solo sala principale e saletta.
       const gruppi = [10, 8, 7, 6, 6, 5, 5, 4, 4, 4].map((persone) => pren({ persone }));
       const coppie = Array.from({ length: 6 }, () => pren({ persone: 2 }));
       const tutte = [...gruppi, ...coppie];
       const esito = assegnaTutte(tutteLeSale(tutte));
+      const grandi = gruppi.filter((p) => p.persone >= SOGLIA_GRUPPO_GRANDE);
+      expect(new Set(esito.perGiu)).toEqual(new Set(grandi.map((p) => p.id)));
       expect(esito.senzaTavolo).toEqual([]);
-      const tavoliDi = (p: Prenotazione) => esito.assegnate.find((a) => a.id === p.id)!.tavoliIds;
-      const scesi = tutte.filter((p) => tavoliDi(p).every((id) => giu.has(id)));
-      expect(scesi.map((p) => p.persone).sort((a, b) => b - a)).toEqual([10, 8, 7, 6, 6]);
-      // Sopra nessun gruppo da 5 stretto al 4.
-      expect(gruppi.filter((p) => p.persone === 5).some((p) => tavoliDi(p).includes(T('4')))).toBe(false);
+      expect(esito.assegnate.flatMap((a) => a.tavoliIds).some((id) => giu.has(id))).toBe(false);
+      expect(esito.assegnate).toHaveLength(tutte.length - grandi.length);
       // Nessuno sopra usa il 10, 9 e 8 uniti.
       expect(esito.assegnate.some((a) => [T('10'), T('9'), T('8')].every((id) => a.tavoliIds.includes(id)))).toBe(false);
     });
 
-    it('un gruppo da 4 scende solo se sopra non c\'è posto', () => {
+    it('un gruppo piccolo che sopra non ci sta resta senza tavolo, non scende da solo', () => {
+      const tanti = Array.from({ length: 30 }, () => pren({ persone: 4 }));
+      const esito = assegnaTutte(tutteLeSale(tanti));
+      expect(esito.senzaTavolo.length).toBeGreaterThan(0);
+      expect(esito.perGiu).toEqual([]);
+      expect(esito.assegnate.flatMap((a) => a.tavoliIds).some((id) => giu.has(id))).toBe(false);
+    });
+
+    it('con la sala giù chiusa i gruppi grandi si cercano sopra', () => {
+      const sei = pren({ persone: 6 });
+      const esito = assegnaTutte({ ...tutteLeSale([sei]), salaSottoAperta: false });
+      expect(esito.perGiu).toEqual([]);
+      expect(esito.assegnate).toHaveLength(1);
+    });
+
+    it('un gruppo da 4 resta sopra', () => {
       const quattro = pren({ persone: 4 });
       const esito = assegnaTutte(tutteLeSale([quattro]));
       expect(esito.assegnate[0]!.tavoliIds.some((id) => giu.has(id))).toBe(false);

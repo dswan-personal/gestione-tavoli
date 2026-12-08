@@ -6,7 +6,7 @@ import { dataDaIndirizzo, dataLocale, isData, isOra, spostaGiorno } from '../log
 import { messaggioErrore } from '../ui/errori';
 import { caricaGiorno, NOMI_STATO, postoPrenotazione, testoPersone, titoloData, type DatiGiorno } from '../ui/giorno';
 import { AssegnazioneTavoli } from '../ui/AssegnazioneTavoli';
-import { assegnaESalva } from '../ui/assegnaAutomatica';
+import { assegnaESalva, senzaTavoloDivise } from '../ui/assegnaAutomatica';
 import { IconeTag } from '../ui/IconeTag';
 import { ImportaAgenda } from '../ui/ImportaAgenda';
 import { ModuloPrenotazione } from '../ui/ModuloPrenotazione';
@@ -95,6 +95,7 @@ export function Prenotazioni() {
   const persone = attive.filter((p) => p.stato !== 'non_presentato').reduce((s, p) => s + p.persone, 0);
   const turni: (1 | 2)[] = serata.doppioTurno ? [1, 2] : [1];
   const daAssegnareTot = dati.prenotazioni.filter(daAssegnare).length;
+  const divise = senzaTavoloDivise(dati);
   const haSalaSotto = dati.sale.some((s) => s.id === ID_SALA_SOTTERRANEA);
 
   return (
@@ -230,10 +231,18 @@ export function Prenotazioni() {
       )}
       {pronti && vista === 'elenco' && daAssegnareTot > 0 && (
         <p class="avviso avviso--azione">
-          <span>{daAssegnareTot === 1 ? '1 prenotazione non ha' : `${daAssegnareTot} prenotazioni non hanno`} ancora un tavolo.</span>
-          <button type="button" class="primario" disabled={assegnando} onClick={() => void assegnaTavoli()}>
-            Assegna tavoli ({daAssegnareTot})
-          </button>
+          <span>
+            {divise.sopra.length > 0 &&
+              (divise.sopra.length === 1 ? '1 prenotazione non ha ancora un tavolo.' : `${divise.sopra.length} prenotazioni non hanno ancora un tavolo.`)}
+            {divise.sopra.length > 0 && divise.giu.length > 0 && ' '}
+            {divise.giu.length > 0 &&
+              (divise.giu.length === 1 ? '1 gruppo grande da sistemare giù.' : `${divise.giu.length} gruppi grandi da sistemare giù.`)}
+          </span>
+          {divise.sopra.length > 0 && (
+            <button type="button" class="primario" disabled={assegnando} onClick={() => void assegnaTavoli()}>
+              Assegna sala principale e saletta ({divise.sopra.length})
+            </button>
+          )}
         </p>
       )}
 

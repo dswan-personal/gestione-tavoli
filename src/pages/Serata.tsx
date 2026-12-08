@@ -4,7 +4,7 @@ import { ID_SALA_SOTTERRANEA } from '../data/datiIniziali';
 import { conflitti, seggioloniUsati, tavoliOccupati, turniDi } from '../logic/assegnazioneTavoli';
 import { AssegnazioneTavoli } from '../ui/AssegnazioneTavoli';
 import { dataDaIndirizzo, dataLocale, spostaGiorno, turnoPerOra } from '../logic/date';
-import { assegnaESalva } from '../ui/assegnaAutomatica';
+import { assegnaESalva, senzaTavoloDivise } from '../ui/assegnaAutomatica';
 import { minutiRitardo, oraArrotondata, oraAttuale, riepilogoSerata } from '../logic/serata';
 import { messaggioErrore } from '../ui/errori';
 import { caricaGiorno, decorazioniPiantina, NOMI_STATO, NOMI_TAG, postoPrenotazione, testoPersone, titoloData, type DatiGiorno } from '../ui/giorno';
@@ -113,6 +113,7 @@ export function Serata() {
   const idsSale = new Set(sale.map((s) => s.id));
   const tavoliAperti = dati.tavoli.filter((t) => idsSale.has(t.salaId));
   const r = riepilogoSerata(dati.prenotazioni, turno, tavoliAperti, dati.unioni);
+  const divise = senzaTavoloDivise(dati);
   const seggioloniInUso = seggioloniUsati(dati.prenotazioni, turno);
   const occupati = tavoliOccupati(dati.prenotazioni, turno);
   const decorazioni = decorazioniPiantina([...new Set(occupati.values())], dati);
@@ -213,12 +214,20 @@ export function Serata() {
           {messaggio}
         </p>
       )}
-      {r.daAssegnare > 0 && (
+      {(divise.sopra.length > 0 || divise.giu.length > 0) && (
         <p class="avviso avviso--azione">
-          <span>{r.daAssegnare === 1 ? '1 prenotazione non ha' : `${r.daAssegnare} prenotazioni non hanno`} ancora un tavolo.</span>
-          <button type="button" class="primario" disabled={!pronti || assegnando} onClick={() => void assegnaTavoli()}>
-            Assegna tavoli ({r.daAssegnare})
-          </button>
+          <span>
+            {divise.sopra.length > 0 &&
+              (divise.sopra.length === 1 ? '1 prenotazione non ha ancora un tavolo.' : `${divise.sopra.length} prenotazioni non hanno ancora un tavolo.`)}
+            {divise.sopra.length > 0 && divise.giu.length > 0 && ' '}
+            {divise.giu.length > 0 &&
+              (divise.giu.length === 1 ? '1 gruppo grande da sistemare giù.' : `${divise.giu.length} gruppi grandi da sistemare giù.`)}
+          </span>
+          {divise.sopra.length > 0 && (
+            <button type="button" class="primario" disabled={!pronti || assegnando} onClick={() => void assegnaTavoli()}>
+              Assegna sala principale e saletta ({divise.sopra.length})
+            </button>
+          )}
         </p>
       )}
 

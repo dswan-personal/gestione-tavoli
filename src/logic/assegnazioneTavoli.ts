@@ -424,17 +424,37 @@ export interface RichiestaAssegnaTutte {
 
 export interface EsitoAssegnaTutte {
   assegnate: Assegnazione[];
-  /** Prenotazioni per cui nessuna combinazione automatica basta. */
+  /** Prenotazioni per cui nessuna combinazione automatica basta (sopra). */
   senzaTavolo: Id[];
+  /** Gruppi grandi con la sala giù aperta: li sistema il personale, a mano (2026-12-08). */
+  perGiu: Id[];
+}
+
+/**
+ * Il gruppo va nella sala tavoloni, dove i tavoli si danno a mano (decisione del titolare, 2026-12-08): la sala
+ * si dispone prima per la serata, poi si assegna. Vale con la sala aperta e dalla soglia del gruppo grande.
+ */
+export function daSistemareGiu(
+  posti: number,
+  sale: readonly Sala[],
+  opzioni: { salaSottoAperta: boolean; sogliaGruppoGrande: number },
+): boolean {
+  return (
+    opzioni.salaSottoAperta &&
+    posti >= Math.max(opzioni.sogliaGruppoGrande, MIN_PERSONE_TAVOLONI) &&
+    sale.some((s) => s.id === ID_SALA_SOTTERRANEA)
+  );
 }
 
 /** Il tavolo dell'ultima volta va bene se è libero, basta e non spreca più di 2 posti. */
 const SPRECO_MASSIMO_ULTIMA_VOLTA = 2;
 
 /**
- * Assegna i tavoli a tutte le prenotazioni ancora senza. Prima i gruppi più grandi (hanno meno scelta),
- * poi in ordine di orario. Ogni cliente abituale riprende il tavolo dell'ultima volta se è libero e adatto;
- * altrimenti si usa la prima proposta di `suggerisciTavoli`, con le stesse regole del modulo.
+ * Assegna i tavoli a tutte le prenotazioni ancora senza, solo nella sala principale e nella saletta: la sala
+ * tavoloni si assegna a mano (2026-12-08). Con la sala giù aperta i gruppi grandi restano a chi la sistema
+ * (`perGiu`). Prima i gruppi più grandi (hanno meno scelta), poi in ordine di orario. Ogni cliente abituale
+ * riprende il tavolo dell'ultima volta se è libero e adatto; altrimenti si usa la prima proposta di
+ * `suggerisciTavoli`, con le stesse regole del modulo.
  */
 export function assegnaTutte(r: RichiestaAssegnaTutte): EsitoAssegnaTutte {
   const lavoro = r.prenotazioni.map((p) => ({ ...p }));
@@ -448,15 +468,16 @@ export function assegnaTutte(r: RichiestaAssegnaTutte): EsitoAssegnaTutte {
         minutiSerata(a.ora) - minutiSerata(b.ora) ||
         a.creataIl.localeCompare(b.creataIl),
     );
-  const esito: EsitoAssegnaTutte = { assegnate: [], senzaTavolo: [] };
+  const esito: EsitoAssegnaTutte = { assegnate: [], senzaTavolo: [], perGiu: [] };
 
   for (const p of daFare) {
     const posti = postiRichiesti(p);
-    const sale = saleDaConsiderare(r.sale, {
-      persone: posti,
-      sogliaGruppoGrande: r.sogliaGruppoGrande,
-      salaSottoAperta: r.salaSottoAperta,
-    });
+    if (daSistemareGiu(posti, r.sale, r)) {
+      esito.perGiu.push(p.id);
+      continue;
+    }
+    // Mai giù in automatico: solo le sale di sopra.
+    const sale = saleDaConsiderare(r.sale, { persone: posti, sogliaGruppoGrande: r.sogliaGruppoGrande, salaSottoAperta: false });
 
     const prima = r.ultimaVolta?.get(p.id) ?? [];
     const tavoliPrima = r.tavoli.filter((t) => prima.includes(t.id));

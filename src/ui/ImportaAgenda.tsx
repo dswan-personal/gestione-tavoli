@@ -334,7 +334,7 @@ export function ImportaAgenda({ data, onChiudi, onImportato }: Props) {
                   </ul>
                   <label class="campo-spunta">
                     <input type="checkbox" checked={assegna} disabled={occupato} onChange={(e) => setAssegna(e.currentTarget.checked)} />
-                    <span>Assegna subito i tavoli in automatico</span>
+                    <span>Assegna subito i tavoli della sala principale e della saletta (i gruppi grandi per giù restano a voi)</span>
                   </label>
                 </>
               )}

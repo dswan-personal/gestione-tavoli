@@ -1,5 +1,5 @@
 // Piantina per dare i tavoli alle prenotazioni di un giorno: a fianco la lista di chi non ha ancora
-// un tavolo. Si assegna con "Assegna tavoli" (in automatico), toccando la prenotazione e poi un tavolo
+// un tavolo. Si assegna con "Assegna sala principale e saletta" (in automatico; la sala tavoloni a mano), toccando la prenotazione e poi un tavolo
 // (sulla piantina o nell'elenco dei tavoli adatti), oppure trascinandola per la maniglia su un tavolo.
 // Un tavolo già assegnato si trascina su un altro per spostare la prenotazione (su un tavolo occupato le
 // due prenotazioni si scambiano). Serve la pagina Prenotazioni, "Modifica sale" e la piantina della Serata.
@@ -16,7 +16,7 @@ import {
   tavoliOccupati,
   turniDi,
 } from '../logic/assegnazioneTavoli';
-import { calcolaAssegnazione, tavoliAdatti } from './assegnaAutomatica';
+import { calcolaAssegnazione, tavoliAdatti, vaGiu } from './assegnaAutomatica';
 import { messaggioErrore } from './errori';
 import { decorazioniPiantina, nomeTavoli, postoPrenotazione, testoPersone, type DatiGiorno } from './giorno';
 import { ContenitorePiantina, Legenda, Piantina, type StatoTavolo } from './Piantina';
@@ -93,9 +93,11 @@ export function AssegnazioneTavoli(props: Props) {
 
   const turnoVisto: 1 | 2 = serata.doppioTurno ? turno : 1;
   const delTurno = dati.prenotazioni.filter((p) => occupaTavoli(p) && (!serata.doppioTurno || p.turno === turnoVisto));
-  const senzaTavolo = delTurno.filter(daAssegnare);
+  // Senza tavolo: quelli di sopra (per "Assegna sala principale e saletta") e i gruppi grandi da sistemare giù.
+  const senzaTavolo = delTurno.filter((p) => daAssegnare(p) && !vaGiu(p, dati));
+  const perGiu = delTurno.filter((p) => daAssegnare(p) && vaGiu(p, dati));
   const conTavolo = delTurno.filter((p) => !daAssegnare(p));
-  const tutteDaAssegnare = dati.prenotazioni.filter(daAssegnare);
+  const tutteDaAssegnare = dati.prenotazioni.filter((p) => daAssegnare(p) && !vaGiu(p, dati));
   // "Togli tutti i tavoli": tutta la serata (come "Assegna tavoli"), ma non chi è già seduto.
   const daTogliere = dati.prenotazioni.filter((p) => p.stato === 'in_attesa' && (p.tavoliIds.length > 0 || p.salaId));
   const occupanti = tavoliOccupati(dati.prenotazioni, turnoVisto);
@@ -632,7 +634,7 @@ export function AssegnazioneTavoli(props: Props) {
 
         <div class="azioni">
           <button type="button" disabled={occupato || tutteDaAssegnare.length === 0} onClick={() => void assegnaAutomaticamente()}>
-            Assegna tavoli
+            Assegna sala principale e saletta
             {tutteDaAssegnare.length > 0 && ` (${tutteDaAssegnare.length})`}
           </button>
           {daTogliere.length > 0 && (
@@ -660,7 +662,9 @@ export function AssegnazioneTavoli(props: Props) {
         <section data-lista-da-assegnare>
           <h2 class="titolo-sezione">Senza tavolo · {senzaTavolo.length}</h2>
           {senzaTavolo.length === 0 ? (
-            <p class="sottotitolo">Tutte le prenotazioni di questo turno hanno un tavolo.</p>
+            <p class="sottotitolo">
+              {perGiu.length > 0 ? 'Sopra tutte le prenotazioni di questo turno hanno un tavolo.' : 'Tutte le prenotazioni di questo turno hanno un tavolo.'}
+            </p>
           ) : (
             <ul class="lista-assegna">
               {senzaTavolo.map((p) => (
@@ -669,6 +673,18 @@ export function AssegnazioneTavoli(props: Props) {
             </ul>
           )}
         </section>
+
+        {perGiu.length > 0 && (
+          <section>
+            <h2 class="titolo-sezione">Da sistemare giù · {perGiu.length}</h2>
+            <p class="sottotitolo">Gruppi grandi: nella sala tavoloni il tavolo si dà a mano, dopo averla disposta per la serata.</p>
+            <ul class="lista-assegna">
+              {perGiu.map((p) => (
+                voce(p)
+              ))}
+            </ul>
+          </section>
+        )}
 
         {conTavolo.length > 0 && (
           <section>

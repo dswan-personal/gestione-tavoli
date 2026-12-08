@@ -1,8 +1,18 @@
-// "Assegna tavoli" in automatico per tutte le prenotazioni del giorno senza tavolo. Usata dalla piantina
-// di assegnazione, dalla lista delle prenotazioni e dalla Serata.
+// "Assegna sala principale e saletta": in automatico per le prenotazioni del giorno senza tavolo, solo nelle
+// sale di sopra. I gruppi grandi con la sala giù aperta restano da sistemare a mano (2026-12-08). Usata dalla
+// piantina di assegnazione, dalla lista delle prenotazioni e dalla Serata.
 
 import { getDati, type Id, type Prenotazione } from '../data';
-import { assegnaTutte, postiRichiesti, saleDaConsiderare, suggerisciTavoli, turniDi, type Proposta } from '../logic/assegnazioneTavoli';
+import {
+  assegnaTutte,
+  daAssegnare,
+  daSistemareGiu,
+  postiRichiesti,
+  saleDaConsiderare,
+  suggerisciTavoli,
+  turniDi,
+  type Proposta,
+} from '../logic/assegnazioneTavoli';
 import { tavoliUltimaVolta } from '../logic/clienti';
 import type { DatiGiorno } from './giorno';
 
@@ -13,6 +23,20 @@ export interface EsitoAssegnazione {
   messaggio: string;
   /** Qualcuno è rimasto senza tavolo. */
   incompleto: boolean;
+}
+
+/** Il gruppo, ancora senza tavolo, va sistemato giù a mano (sala tavoloni aperta, gruppo grande). */
+export function vaGiu(p: Pick<Prenotazione, 'persone' | 'seggioloni'>, dati: DatiGiorno): boolean {
+  return daSistemareGiu(postiRichiesti(p), dati.sale, {
+    salaSottoAperta: dati.serata.salaSottoAperta,
+    sogliaGruppoGrande: dati.impostazioni.sogliaGruppoGrande,
+  });
+}
+
+/** Prenotazioni senza tavolo, divise tra quelle per "Assegna sala principale e saletta" e quelle per giù. */
+export function senzaTavoloDivise(dati: DatiGiorno): { sopra: Prenotazione[]; giu: Prenotazione[] } {
+  const tutte = dati.prenotazioni.filter(daAssegnare);
+  return { sopra: tutte.filter((p) => !vaGiu(p, dati)), giu: tutte.filter((p) => vaGiu(p, dati)) };
 }
 
 /** Calcola i tavoli (preferendo quello dell'ultima volta dei clienti abituali), senza salvare. */
@@ -40,7 +64,9 @@ export async function calcolaAssegnazione(dati: DatiGiorno): Promise<EsitoAssegn
   const abituali = esito.assegnate.filter((a) => a.comeUltimaVolta).length;
   if (abituali > 0) parti.push(`${abituali} al tavolo dell'ultima volta`);
   const senza = esito.senzaTavolo.map((id) => perId.get(id)?.nome).filter(Boolean);
-  if (senza.length > 0) parti.push(`nessun tavolo adatto per: ${senza.join(', ')}`);
+  if (senza.length > 0) parti.push(`sopra nessun tavolo adatto per: ${senza.join(', ')}`);
+  const giu = esito.perGiu.map((id) => perId.get(id)).filter((p) => p !== undefined);
+  if (giu.length > 0) parti.push(`da sistemare giù a mano: ${giu.map((p) => `${p.nome} (${p.persone})`).join(', ')}`);
   return { aggiornate, messaggio: parti.length > 0 ? `${parti.join('; ')}.` : 'Nessuna prenotazione da assegnare.', incompleto: senza.length > 0 };
 }
 
