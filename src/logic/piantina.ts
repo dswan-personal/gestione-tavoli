@@ -268,3 +268,76 @@ export function ruotaBlocco(
     };
   });
 }
+
+/**
+ * Riattacca dei tavoli uniti tutti dal lato corto ("per-lungo": uno dopo l'altro, un tavolo lungo) o tutti dal
+ * lato lungo ("quadrato": affiancati), senza staccarli a mano (2026-12-11, dal titolare). Regola: mai mezzo e
+ * mezzo, quindi i tavoli si girano tutti nel verso di quello che resta fermo (il più vicino al centro).
+ * L'ordine dei tavoli resta quello di adesso; il blocco resta dentro la sala. `undefined` per i tavoli quadrati,
+ * per cui i due modi sono uguali.
+ */
+export function riattacca(
+  tavoli: Tavolo[],
+  modo: 'per-lungo' | 'quadrato',
+  sala: { larghezza: Unita; altezza: Unita },
+): { id: Id; x: number; y: number; rotazione: Tavolo['rotazione'] }[] | undefined {
+  if (tavoli.length < 2) return undefined;
+  const voci = tavoli.map((t) => {
+    const r = ingombro(t);
+    return { t, cx: r.x + r.larghezza / 2, cy: r.y + r.altezza / 2 };
+  });
+  const mx = voci.reduce((n, v) => n + v.cx, 0) / voci.length;
+  const my = voci.reduce((n, v) => n + v.cy, 0) / voci.length;
+  const fermo = voci.reduce((m, v) => (Math.hypot(v.cx - mx, v.cy - my) < Math.hypot(m.cx - mx, m.cy - my) ? v : m));
+  const verso = versoLungo(fermo.t);
+  if (!verso) return undefined;
+
+  // Tutti nello stesso verso del tavolo fermo.
+  const girati = voci.map((v) => {
+    const rotazione = (versoLungo(v.t) === verso || !versoLungo(v.t) ? v.t.rotazione : (v.t.rotazione + 90) % 360) as Tavolo['rotazione'];
+    const r = ingombro({ ...v.t, rotazione });
+    return { ...v, rotazione, w: r.larghezza, h: r.altezza };
+  });
+  // Per lungo la fila va nel verso del lato lungo; affiancati, di traverso.
+  const verticale = modo === 'per-lungo' ? verso === 'verticale' : verso === 'orizzontale';
+  // L'ordine di adesso, lungo la direzione in cui sono più sparsi.
+  const lungoY = filaVerticale(tavoli);
+  const ordinati = [...girati].sort((a, b) => (lungoY ? a.cy - b.cy || a.cx - b.cx : a.cx - b.cx || a.cy - b.cy));
+  const iFermo = ordinati.findIndex((v) => v.t.id === fermo.t.id);
+  const f = ordinati[iFermo]!;
+
+  // Ingombri lungo la fila, partendo dal tavolo fermo (resta con lo stesso centro).
+  const pos = new Map<Id, { x: number; y: number }>();
+  const fx = f.cx - f.w / 2;
+  const fy = f.cy - f.h / 2;
+  pos.set(f.t.id, { x: fx, y: fy });
+  const allinea = (v: (typeof ordinati)[number]) => (verticale ? f.cx - v.w / 2 : f.cy - v.h / 2);
+  let bordo = verticale ? fy : fx;
+  for (let i = iFermo - 1; i >= 0; i--) {
+    const v = ordinati[i]!;
+    bordo -= verticale ? v.h : v.w;
+    pos.set(v.t.id, verticale ? { x: allinea(v), y: bordo } : { x: bordo, y: allinea(v) });
+  }
+  bordo = verticale ? fy + f.h : fx + f.w;
+  for (let i = iFermo + 1; i < ordinati.length; i++) {
+    const v = ordinati[i]!;
+    pos.set(v.t.id, verticale ? { x: allinea(v), y: bordo } : { x: bordo, y: allinea(v) });
+    bordo += verticale ? v.h : v.w;
+  }
+
+  // Dentro la sala: si sposta tutto il blocco.
+  const blocco = contorno(girati.map((v) => ({ ...pos.get(v.t.id)!, larghezza: v.w, altezza: v.h })));
+  const dx = Math.max(-blocco.x, Math.min(0, sala.larghezza - (blocco.x + blocco.larghezza)));
+  const dy = Math.max(-blocco.y, Math.min(0, sala.altezza - (blocco.y + blocco.altezza)));
+
+  return girati.map((v) => {
+    const p = pos.get(v.t.id)!;
+    // Da ingombro a coordinate del tavolo (la rotazione è attorno al centro).
+    return {
+      id: v.t.id,
+      x: Math.round(p.x + dx + v.w / 2 - v.t.larghezza / 2),
+      y: Math.round(p.y + dy + v.h / 2 - v.t.altezza / 2),
+      rotazione: v.rotazione,
+    };
+  });
+}

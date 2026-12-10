@@ -1012,3 +1012,9 @@ non la usa mai (né il tasto, né l'importazione dall'agenda, né il controllo n
 - «Disponi i tavoli» (2026-12-11, richiesta del titolare): toccando un tavolo non si vedono più «Numero fisso»,
   «Unibile in automatico» e «Il suggerimento può usarne una parte»: sono regole della piantina di sempre e si
   cambiano dalla pagina Tavoli. Nella serata restano numero, posti, Ruota e Togli.
+- Tavoli uniti, lato corto o lato lungo (2026-12-11, richiesta del titolare): nel pannello dei tavoli uniti
+  (pagina Tavoli e «Disponi i tavoli») il tasto «Attacca dal lato lungo» / «Attacca dal lato corto» li
+  riattacca dall'altro lato senza staccarli (`riattacca` in `logic/piantina.ts`, con test). Regola del
+  titolare: o tutti dal lato lungo o tutti dal lato corto, mai mezzo e mezzo; se sono in versi diversi si
+  offrono tutti e due e i tavoli si girano come quello di mezzo. Anche «Unisci» gira i tavoli in versi diversi.
+  I posti delle sale con unioni libere (tavoloni) si ricalcolano da soli; quelli delle unioni salvate no.

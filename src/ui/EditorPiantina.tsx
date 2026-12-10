@@ -10,7 +10,7 @@ import { ErroreValidazione, nuovoId } from '../data/repository';
 import type { Prenotazione } from '../data/tipi';
 import { nomeCombinazione, occupaTavoli, postiCombinazione } from '../logic/assegnazioneTavoli';
 import { copiaPerSerata } from '../logic/disposizione';
-import { accostaGruppi, accostaTavoli, ingombro, ruotaBlocco, siSovrappongono, siToccano, tavoliDaSpostareInsieme } from '../logic/piantina';
+import { accostaGruppi, accostaTavoli, accostati, ingombro, modoUnione, riattacca, ruotaBlocco, siSovrappongono, siToccano, tavoliDaSpostareInsieme } from '../logic/piantina';
 import { inUnaFila, nomeConNumeri, numeriDelleFile } from '../logic/numerazione';
 import { erroriTavolo, erroriUnione } from '../logic/validazione';
 import { ContenitorePiantina, Legenda, Piantina, type GruppoTavoli, type Spostamento, type StatoTavolo } from './Piantina';
@@ -341,6 +341,22 @@ export function EditorPiantina(props: Props) {
     await esegui(() => operazioni.salvaTavoli(daSalvare));
   }
 
+  /** Riattacca i tavoli uniti tutti dal lato corto o tutti dal lato lungo, senza staccarli a mano. */
+  async function cambiaLato(ids: Id[], modo: 'per-lungo' | 'quadrato') {
+    setAvviso(null);
+    const blocco = tavoliVisti.filter((t) => ids.includes(t.id));
+    const nuovi = riattacca(blocco, modo, sala);
+    if (!nuovi) return;
+    const dopo = blocco.map((t) => ({ ...t, ...nuovi.find((n) => n.id === t.id)! }));
+    const sotto = tavoliVisti.find((t) => !ids.includes(t.id) && dopo.some((g) => siSovrappongono(ingombro(g), ingombro(t))));
+    if (sotto) {
+      setAvviso(`Così i tavoli finirebbero sopra il ${sotto.nome}: prima spostali in uno spazio più largo.`);
+      return;
+    }
+    const daSalvare = nuovi.map((n) => ({ ...tavoliSala.find((t) => t.id === n.id)!, x: n.x, y: n.y, rotazione: n.rotazione }));
+    await esegui(() => operazioni.salvaTavoli(daSalvare));
+  }
+
   const stati = new Map<Id, StatoTavolo>();
   for (const t of tavoliSala)
     stati.set(
@@ -416,6 +432,16 @@ export function EditorPiantina(props: Props) {
   const membriBlocco = bloccoScelto ? tavoliSala.filter((t) => sel.includes(t.id)).sort((a, b) => a.ordine - b.ordine) : [];
   const unioniBlocco = bloccoScelto ? unioniSala.filter((u) => u.tavoliIds.every((x) => sel.includes(x))) : [];
   const postiBlocco = bloccoScelto ? postiCombinazione(sel, tavoliSala, unioniSala, sale) : undefined;
+  // Come sono attaccati ora i tavoli del blocco (solo rettangolari e accostati): per offrire l'altro lato.
+  const vistiBlocco = tavoliVisti.filter((t) => sel.includes(t.id));
+  const latiBlocco: ReadonlyArray<'per-lungo' | 'quadrato'> =
+    bloccoScelto && accostati(vistiBlocco) && riattacca(vistiBlocco, 'per-lungo', sala)
+      ? modoUnione(vistiBlocco) === 'per-lungo'
+        ? ['quadrato']
+        : modoUnione(vistiBlocco) === 'quadrato'
+          ? ['per-lungo']
+          : ['per-lungo', 'quadrato']
+      : [];
   const unioniDelTavolo = unoSolo ? unioniSala.filter((u) => u.tavoliIds.includes(unoSolo.id)) : [];
   const nonAttivi = tavoliSala.some((t) => !t.attivo);
 
@@ -520,6 +546,8 @@ export function EditorPiantina(props: Props) {
               esegui={esegui}
               perSempre={perSempre}
               onRuota={() => void ruota(sel[0]!)}
+              lati={latiBlocco}
+              onLato={(modo) => void cambiaLato(sel, modo)}
               onUnoSolo={(id) => setSelezionati([id])}
               onEliminato={() => setSelezionati([])}
             />
@@ -665,6 +693,9 @@ function ModificaComposto(p: {
   esegui: Esegui;
   perSempre: boolean;
   onRuota: () => void;
+  /** Lati da cui si possono riattaccare i tavoli (quello che non hanno adesso; tutti e due se sono mezzo e mezzo). */
+  lati: ReadonlyArray<'per-lungo' | 'quadrato'>;
+  onLato: (modo: 'per-lungo' | 'quadrato') => void;
   onUnoSolo: (id: Id) => void;
   onEliminato: () => void;
 }) {
@@ -769,6 +800,11 @@ function ModificaComposto(p: {
         <button type="button" onClick={p.onRuota}>
           Ruota i {membri.length} tavoli uniti
         </button>
+        {p.lati.map((modo) => (
+          <button key={modo} type="button" onClick={() => p.onLato(modo)}>
+            {modo === 'quadrato' ? 'Attacca dal lato lungo' : 'Attacca dal lato corto'}
+          </button>
+        ))}
         <button
           type="button"
           onClick={() => void p.esegui(() => p.operazioni.salvaTavoli(membri.map((t) => ({ ...t, attivo: !tuttiAttivi }))))}
@@ -928,7 +964,12 @@ function NuovaUnione(p: {
         // I tavoli si accostano da soli, come in sala.
         const scelti = p.tavoli.filter((t) => p.ids.includes(t.id));
         const numeroUnione = numeraTavoli && nome.trim() !== nomeDiPartenza ? { nome: nome.trim(), nomeAMano: true as const } : {};
-        const spostati = accostaTavoli(scelti).map(({ id, x, y }) => ({ ...scelti.find((t) => t.id === id)!, x, y, ...numeroUnione }));
+        // Mai mezzo e mezzo: se i tavoli sono girati in versi diversi, si mettono tutti come quello di mezzo.
+        const salaUnione = p.sale.find((s) => s.id === scelti[0]?.salaId);
+        const allineati = !modoUnione(scelti) && salaUnione ? riattacca(scelti, 'per-lungo', salaUnione) : undefined;
+        const spostati = allineati
+          ? allineati.map(({ id, x, y, rotazione }) => ({ ...scelti.find((t) => t.id === id)!, x, y, rotazione, ...numeroUnione }))
+          : accostaTavoli(scelti).map(({ id, x, y }) => ({ ...scelti.find((t) => t.id === id)!, x, y, ...numeroUnione }));
         void p.esegui(() => p.operazioni.unisci(u, spostati)).then((ok) => ok && p.onCreata());
       }}
     >

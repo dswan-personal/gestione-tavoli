@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TAVOLI_INIZIALI, TAVOLI_TAVOLONI } from '../data/datiIniziali';
 import type { Tavolo, Unione } from '../data/tipi';
-import { accostaGruppi, accostaTavoli, accostati, contorno, ingombro, ruotaBlocco, siSovrappongono, tavoliDaSpostareInsieme } from './piantina';
+import { accostaGruppi, accostaTavoli, accostati, contorno, ingombro, modoUnione, riattacca, ruotaBlocco, siSovrappongono, tavoliDaSpostareInsieme } from './piantina';
 
 const t = (nome: string) => TAVOLI_INIZIALI.find((x) => x.nome === nome)!;
 const applica = (tavoli: Tavolo[]) => {
@@ -140,3 +140,45 @@ describe('ruotare insieme i tavoli uniti', () => {
   });
 });
 
+
+describe('riattaccare i tavoli uniti dal lato corto o dal lato lungo', () => {
+  const sala = { larghezza: 1000, altezza: 800 };
+  const tav = (id: string, x: number, y: number, rotazione: Tavolo['rotazione'] = 0): Tavolo =>
+    ({ ...TAVOLI_TAVOLONI[0]!, id, nome: id, x, y, larghezza: 180, altezza: 80, rotazione }) as Tavolo;
+  const applicaR = (ts: Tavolo[], modo: 'per-lungo' | 'quadrato') => {
+    const r = riattacca(ts, modo, sala)!;
+    return ts.map((x) => ({ ...x, ...r.find((n) => n.id === x.id) }));
+  };
+
+  it('due tavoli uno dopo l\'altro diventano affiancati sul lato lungo, e tornano come prima', () => {
+    const prima = [tav('a', 100, 300), tav('b', 280, 300)];
+    expect(modoUnione(prima)).toBe('per-lungo');
+    const affiancati = applicaR(prima, 'quadrato');
+    expect(modoUnione(affiancati)).toBe('quadrato');
+    expect(accostati(affiancati)).toBe(true);
+    expect(affiancati.every((x) => x.rotazione === 0)).toBe(true);
+    const ancora = applicaR(affiancati, 'per-lungo');
+    expect(modoUnione(ancora)).toBe('per-lungo');
+    expect(accostati(ancora)).toBe(true);
+  });
+
+  it('mai mezzo e mezzo: un tavolo girato si mette nel verso degli altri', () => {
+    const misti = [tav('a', 100, 300), tav('b', 280, 300), tav('c', 460, 250, 90)];
+    expect(modoUnione(misti)).toBeUndefined();
+    const dopo = applicaR(misti, 'per-lungo');
+    expect(new Set(dopo.map((x) => x.rotazione % 180)).size).toBe(1);
+    expect(modoUnione(dopo)).toBe('per-lungo');
+    expect(accostati(dopo)).toBe(true);
+  });
+
+  it('il blocco resta dentro la sala', () => {
+    const r = applicaR([tav('a', 0, 0), tav('b', 180, 0)], 'quadrato').map(ingombro);
+    expect(Math.min(...r.map((x) => x.x))).toBeGreaterThanOrEqual(0);
+    expect(Math.min(...r.map((x) => x.y))).toBeGreaterThanOrEqual(0);
+  });
+
+  it('tavoli quadrati: niente da cambiare', () => {
+    const q = (id: string, x: number) => ({ ...tav(id, x, 0), larghezza: 80, altezza: 80 }) as Tavolo;
+    expect(riattacca([q('a', 0), q('b', 80)], 'quadrato', sala)).toBeUndefined();
+  });
+});
