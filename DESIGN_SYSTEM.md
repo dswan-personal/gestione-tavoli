@@ -199,3 +199,10 @@ L'app si usa anche dal telefono (richiesta del titolare, 2026-12-06). Le regole 
   frequenti (Senza prenotazione, Disponi i tavoli); «Nuova prenotazione» è il tasto terracotta «+» accanto alla
   ricerca; contatori tutti su una riga con etichette brevi (attese, a tavola, da arrivare, liberi). Il menu
   «Altro» si chiude toccando fuori o con Esc. Sul tablet l'intestazione resta con tutti i tasti in vista.
+- **Una vista, un compito:** «Disponi i tavoli» dispone le sale (niente assegnazione); la Piantina della Serata
+  assegna durante il servizio, senza tasti di massa; Prenotazioni → Tavoli è la preparazione, con «Assegna…» e
+  «Togli i tavoli…». Il selettore del turno sta sempre sotto le schede delle sale.
+- **Serate future:** solo «Modifica», nessun tasto di stato.
+- **Menu in basso sul telefono:** 12 px, etichette brevi dove servono («Prenot.», «Impost.»); il nome intero
+  resta per il lettore di schermo.
+- **Contatori:** «tavoli liberi» senza il totale, che cambia tra i turni con i tavoli uniti.

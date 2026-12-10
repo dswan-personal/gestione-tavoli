@@ -956,16 +956,22 @@ non la usa mai (né il tasto, né l'importazione dall'agenda, né il controllo n
 - Seconda revisione: 30/40 (prima 26/40); contrasto, nomi accessibili e campi tagliati a zero. Corretta la
   regressione trovata (tavolo di chi resta tutta la sera diverso tra riga e piantina nel 2° turno:
   `postoPrenotazione` ora riceve il turno visto) e i ritocchi piccoli.
-- Da decidere col titolare (toccano struttura o logica, non fatti):
-  - Piantina della Serata: «Togli i tavoli della sala» / «Togli tutti i tavoli» in cima al pannello durante il
-    servizio; spostarli in «Disponi i tavoli».
-  - La stessa vista di assegnazione si apre da tre ingressi (Piantina, Disponi → Assegna, Prenotazioni → Tavoli).
-  - Tasti di stato (Arrivati, Non presentati) anche sulle serate future.
-  - Prenotazioni che ricorda la data vista nella Serata.
-  - Pagina Tavoli: piantina verticale a metà larghezza con il pannello quasi vuoto.
-
+- I punti rimasti sono stati fatti dopo, su richiesta del titolare (vedi sotto).
 ## Serata sul telefono più compatta (2026-12-10, scelta del titolare)
 
 - Tasti su una riga (frecce, Oggi, Piantina, «Altro» con Senza prenotazione e Disponi i tavoli), «+» per la
   nuova prenotazione accanto alla ricerca, contatori su una riga: la prima prenotazione parte a 369 px su 812
   (prima 459). Sul tablet nulla cambia.
+
+## Ultimi punti della revisione (2026-12-10, «fai tutte le modifiche» del titolare)
+
+- Piantina della Serata senza «Assegna sala principale e saletta» / «Togli i tavoli…» (prop `azioniDiMassa`):
+  si usano da Prenotazioni → Tavoli, prima del servizio. «Assegna…» compare solo se c'è qualcosa da assegnare.
+- «Disponi i tavoli» serve solo a disporre: tolta la modalità «Assegna le prenotazioni» (doppione della
+  Piantina). Nella vista di assegnazione il turno sta sempre sotto le schede delle sale, a ogni larghezza.
+- Serate future: niente tasti di stato (Arrivati, Non presentati…), solo «Modifica».
+- Prenotazioni riprende il giorno guardato poco fa in Serata o Prenotazioni (`logic/dataVista.ts`, solo in
+  memoria, vale 3 ore). La Serata parte sempre da stasera.
+- Pagina Tavoli: piantina a tutta larghezza (la sala lunga si gira in orizzontale), dettagli del tavolo sotto.
+- Telefono: menu in basso a 12 px con «Prenot.» e «Impost.»; contatore «liberi» senza totale; Seggioloni largo
+  come Persone; legenda dell'editor senza «Libero»; «Tema» con titolo come le altre schede.

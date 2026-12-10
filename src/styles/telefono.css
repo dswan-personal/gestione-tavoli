@@ -24,8 +24,8 @@
     min-height: 56px;
     padding: var(--spazio-1) 0;
     gap: 2px;
-    /* 10 px: "Prenotazioni" e "Impostazioni" devono stare interi in un sesto dello schermo. */
-    font-size: 0.625rem;
+    /* 12 px con le etichette brevi (Prenot., Impost.): stanno intere in un sesto dello schermo. */
+    font-size: 0.75rem;
   }
   .nav__voce svg {
     width: 24px;
@@ -33,7 +33,7 @@
   }
   .nav__etichetta {
     max-width: 100%;
-    padding: 1px 2px;
+    padding: 1px 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -214,15 +214,6 @@
 @media (max-width: 600px) {
   /* Piantina: sul telefono i nomi sui tavoli sarebbero di 6 px; restano numero e colore, il nome è nella scheda. */
   .piantina .piantina__nota {
-    display: none;
-  }
-}
-
-@media (max-width: 600px) {
-  .turni-telefono {
-    display: flex;
-  }
-  .turni-pannello {
     display: none;
   }
 }

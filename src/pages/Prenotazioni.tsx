@@ -10,13 +10,16 @@ import { assegnaESalva, senzaTavoloDivise } from '../ui/assegnaAutomatica';
 import { IconeTag } from '../ui/IconeTag';
 import { ImportaAgenda } from '../ui/ImportaAgenda';
 import { ModuloPrenotazione } from '../ui/ModuloPrenotazione';
+import { dataRicordata, ricordaData } from '../logic/dataVista';
 import { Icona } from '../ui/Icone';
 
 type Modulo = { tipo: 'nuova' } | { tipo: 'modifica'; prenotazione: Prenotazione } | null;
 type Vista = 'elenco' | 'tavoli';
 
 export function Prenotazioni() {
-  const [data, setData] = useState(() => dataDaIndirizzo(location.hash) ?? dataLocale());
+  // Senza data nell'indirizzo (es. dal menu) riprende il giorno guardato poco fa nella Serata o qui.
+  const [data, setData] = useState(() => dataDaIndirizzo(location.hash) ?? dataRicordata() ?? dataLocale());
+  useEffect(() => ricordaData(data), [data]);
   const [dati, setDati] = useState<DatiGiorno | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
   const [modulo, setModulo] = useState<Modulo>(null);

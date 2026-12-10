@@ -1434,9 +1434,6 @@ button.azione-testo {
   margin-right: auto;
 }
 
-.sale-serata__modi {
-  margin: 0;
-}
 
 .sale-serata__corpo {
   flex: 1;
@@ -2796,8 +2793,8 @@ button.riga-agenda__modifica {
   border-style: dashed;
 }
 
-.turni-telefono {
-  display: none;
+.turni-piantina {
+  margin-bottom: var(--spazio-2);
 }
 
 /* Passa i dati: tre scelte grandi e uguali, con una riga di spiegazione ciascuna. */
@@ -2895,4 +2892,18 @@ button.riga-agenda__modifica {
 .menu-altro__voci button {
   justify-content: flex-start;
   text-align: left;
+}
+
+/* Pagina Tavoli: piantina a tutta larghezza (così la sala lunga si gira in orizzontale) e dettagli sotto. */
+.layout-piantina--larga {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--spazio-3);
+}
+
+.layout-piantina--larga .contenitore-piantina {
+  --altezza-piantina: calc(100dvh - 340px);
+}
+
+.layout-piantina--larga .pannello {
+  position: static;
 }

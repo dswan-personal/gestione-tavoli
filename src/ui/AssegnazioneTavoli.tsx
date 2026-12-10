@@ -48,6 +48,11 @@ interface Props {
   ritardo?: (p: Prenotazione) => number;
   /** Pulsanti in più nella scheda della prenotazione scelta (es. "Arrivati"). */
   azioniScelta?: (p: Prenotazione) => ComponentChildren;
+  /**
+   * "Assegna sala principale e saletta" e "Togli i tavoli…" (predefinito sì). Nella Piantina della Serata, durante
+   * il servizio, non ci sono: si usano da Prenotazioni → Tavoli, prima della serata (revisione 2026-12-10).
+   */
+  azioniDiMassa?: boolean;
   /** Contenuto del pannello per un tavolo libero toccato senza prenotazione scelta. */
   tavoloLibero?: (tavoliIds: Id[], nome: string) => ComponentChildren;
 }
@@ -552,8 +557,6 @@ export function AssegnazioneTavoli(props: Props) {
   return (
     <div class="layout-piantina assegnazione">
       <div class="assegnazione__piantina">
-        {/* Sul telefono il turno si sceglie in cima, sopra la piantina (nel pannello finirebbe in fondo). */}
-        {serata.doppioTurno && schedeTurno('turni-telefono')}
         <SchedeSale
           sale={saleVisibili}
           attiva={sala?.id ?? ''}
@@ -563,6 +566,8 @@ export function AssegnazioneTavoli(props: Props) {
             setLiberoId(null);
           }}
         />
+        {/* Il turno sta sempre qui, sotto le sale e sopra la piantina, come in "Disponi i tavoli". */}
+        {serata.doppioTurno && schedeTurno('turni-piantina')}
         <p class="suggerimento">
           {scelta
             ? unisci
@@ -609,7 +614,6 @@ export function AssegnazioneTavoli(props: Props) {
       </div>
 
       <aside class="pannello" aria-live="polite">
-        {serata.doppioTurno && schedeTurno('turni-pannello')}
 
         {messaggio && (
           <p
@@ -704,11 +708,13 @@ export function AssegnazioneTavoli(props: Props) {
 
         {libero && props.tavoloLibero?.(liberiScelti, nomeTavoli(liberiScelti, dati, turnoVisto))}
 
+        {props.azioniDiMassa !== false && (
         <div class="azioni">
-          <button type="button" disabled={occupato || tutteDaAssegnare.length === 0} onClick={() => void assegnaAutomaticamente()}>
-            Assegna sala principale e saletta
-            {tutteDaAssegnare.length > 0 && ` (${tutteDaAssegnare.length})`}
-          </button>
+          {tutteDaAssegnare.length > 0 && (
+            <button type="button" disabled={occupato} onClick={() => void assegnaAutomaticamente()}>
+              Assegna sala principale e saletta ({tutteDaAssegnare.length})
+            </button>
+          )}
           {sala && daTogliereSala.length > 0 && (
             <PulsanteConferma
               etichetta={`Togli i tavoli della ${nomeSalaMinuscolo(sala.nome)}`}
@@ -746,6 +752,7 @@ export function AssegnazioneTavoli(props: Props) {
             />
           )}
         </div>
+        )}
 
         <SedieFuori apparecchiatura={decorazioni.apparecchiatura} titolo={serata.doppioTurno ? `Sedie fuori · ${turnoVisto}° turno` : 'Sedie fuori'} />
 

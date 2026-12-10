@@ -25,13 +25,14 @@ import {
 
 type Pagina = 'serata' | 'prenotazioni' | 'calendario' | 'tavoli' | 'statistiche' | 'impostazioni';
 
-const VOCI: { id: Pagina; etichetta: string; Icona: ComponentType; Pagina: ComponentType }[] = [
+/** `breve`: l'etichetta nel menu in basso del telefono, dove sei voci devono stare in 375 px a 12 px. */
+const VOCI: { id: Pagina; etichetta: string; breve?: string; Icona: ComponentType; Pagina: ComponentType }[] = [
   { id: 'serata', etichetta: 'Serata', Icona: IconaSerata, Pagina: Serata },
-  { id: 'prenotazioni', etichetta: 'Prenotazioni', Icona: IconaPrenotazioni, Pagina: Prenotazioni },
+  { id: 'prenotazioni', etichetta: 'Prenotazioni', breve: 'Prenot.', Icona: IconaPrenotazioni, Pagina: Prenotazioni },
   { id: 'calendario', etichetta: 'Calendario', Icona: IconaCalendario, Pagina: Calendario },
   { id: 'tavoli', etichetta: 'Tavoli', Icona: IconaTavoli, Pagina: Tavoli },
   { id: 'statistiche', etichetta: 'Statistiche', Icona: IconaStatistiche, Pagina: Statistiche },
-  { id: 'impostazioni', etichetta: 'Impostazioni', Icona: IconaImpostazioni, Pagina: Impostazioni },
+  { id: 'impostazioni', etichetta: 'Impostazioni', breve: 'Impost.', Icona: IconaImpostazioni, Pagina: Impostazioni },
 ];
 
 function paginaDaHash(): Pagina {
@@ -84,15 +85,25 @@ export function App() {
   return (
     <div class="app">
       <nav class="nav" aria-label="Sezioni">
-        {VOCI.map(({ id, etichetta, Icona }) => (
+        {VOCI.map(({ id, etichetta, breve, Icona }) => (
           <button
             key={id}
             class="nav__voce"
             aria-current={pagina === id ? 'page' : undefined}
+            aria-label={etichetta}
             onClick={() => (location.hash = `#/${id}`)}
           >
             <Icona />
-            <span class="nav__etichetta">{etichetta}</span>
+            <span class="nav__etichetta" aria-hidden="true">
+              {breve ? (
+                <>
+                  <span class="solo-largo">{etichetta}</span>
+                  <span class="solo-telefono">{breve}</span>
+                </>
+              ) : (
+                etichetta
+              )}
+            </span>
           </button>
         ))}
       </nav>

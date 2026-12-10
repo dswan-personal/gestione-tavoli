@@ -1,10 +1,10 @@
-// "Modifica sale" della pagina Stasera: la piantina a tutto schermo per disporre le sale solo per quella
-// serata (spostare, girare, aggiungere, togliere, unire tavoli) e per assegnare le prenotazioni.
+// "Disponi i tavoli" della pagina Serata: la piantina a tutto schermo per disporre le sale solo per quella
+// serata (spostare, girare, aggiungere, togliere, unire tavoli). Le prenotazioni si assegnano dalla "Piantina"
+// della Serata o da Prenotazioni → Tavoli (revisione 2026-12-10: un ingresso in meno per la stessa vista).
 
 import { useEffect, useState } from 'preact/hooks';
-import { getDati, type Id, type Prenotazione } from '../data';
+import { getDati, type Id } from '../data';
 import { salaDispostaPerSerata } from '../logic/disposizione';
-import { AssegnazioneTavoli } from './AssegnazioneTavoli';
 import { dimenticaModifiche, EditorPiantina, operazioniSerata } from './EditorPiantina';
 import { messaggioErrore } from './errori';
 import { decorazioniPiantina, sedieTurno, titoloData, type DatiGiorno } from './giorno';
@@ -13,24 +13,20 @@ import { SedieFuori } from './SedieFuori';
 import { PulsanteConferma } from './PulsanteConferma';
 import { SchedeSale } from './SchedeSale';
 
-type Modo = 'disponi' | 'assegna';
-
 interface Props {
   dati: DatiGiorno;
   /** Ricarica i dati della serata dopo ogni modifica. */
   onCambiato: () => Promise<void> | void;
-  onModifica: (p: Prenotazione) => void;
   onChiudi: () => void;
 }
 
-export function SaleSerata({ dati, onCambiato, onModifica, onChiudi }: Props) {
-  const [modo, setModo] = useState<Modo>('disponi');
+export function SaleSerata({ dati, onCambiato, onChiudi }: Props) {
   /** Turno di cui "Disponi i tavoli" mostra i tavoli uniti per le prenotazioni. */
   const [turnoDisponi, setTurnoDisponi] = useState<1 | 2>(1);
   /** Tavoli selezionati in "Disponi i tavoli": "Fine" (ed Esc) prima chiudono la selezione, poi la piantina. */
   const [selezionati, setSelezionati] = useState<Id[]>([]);
   const fine = () => {
-    if (modo === 'disponi' && selezionati.length > 0) setSelezionati([]);
+    if (selezionati.length > 0) setSelezionati([]);
     else onChiudi();
   };
   const [salaId, setSalaId] = useState<Id>(dati.sale[0]?.id ?? '');
@@ -127,21 +123,13 @@ export function SaleSerata({ dati, onCambiato, onModifica, onChiudi }: Props) {
           <h1 id="titolo-sale-serata">Disponi i tavoli</h1>
           <span class="sottotitolo">{titoloData(dati.data)} · le modifiche valgono solo per questa sera</span>
         </div>
-        <div class="schede-sale sale-serata__modi" role="tablist" aria-label="Cosa fare">
-          <button type="button" role="tab" class="schede-sale__voce" aria-selected={modo === 'disponi'} onClick={() => setModo('disponi')}>
-            Disponi i tavoli
-          </button>
-          <button type="button" role="tab" class="schede-sale__voce" aria-selected={modo === 'assegna'} onClick={() => setModo('assegna')}>
-            Assegna le prenotazioni
-          </button>
-        </div>
         <button type="button" onClick={fine}>
           Fine
         </button>
       </header>
 
       <div class="sale-serata__corpo">
-        {modo === 'disponi' && sala && (
+        {sala && (
           <>
             <SchedeSale
               sale={dati.sale}
@@ -179,7 +167,6 @@ export function SaleSerata({ dati, onCambiato, onModifica, onChiudi }: Props) {
             />
           </>
         )}
-        {modo === 'assegna' && <AssegnazioneTavoli key={dati.data} dati={dati} onCambiato={onCambiato} onModifica={onModifica} />}
       </div>
     </div>
   );

@@ -149,7 +149,7 @@ export function Tavoli() {
           extra={ripristino}
         />
       ) : (
-        <div class="layout-piantina">
+        <div class="layout-piantina layout-piantina--larga">
           <div>
             {tavoliSala.length === 0 && (
               <p class="segnaposto">La piantina di questa sala non è ancora disegnata. Tocca "Modifica piantina" per aggiungere i tavoli.</p>

@@ -426,7 +426,7 @@ export function ModuloPrenotazione({ dati, iniziale, predefiniti, onChiudi, onSa
                 </button>
               </div>
             </div>
-            <div class="campo campo--stretto">
+            <div class="campo">
               <span id="etichetta-seggioloni">Seggioloni</span>
               <div class="contatore" role="group" aria-labelledby="etichetta-seggioloni">
                 <button type="button" aria-label="Un seggiolone in meno" disabled={seggioloni <= 0} onClick={() => setSeggioloni((n) => Math.max(0, n - 1))}>

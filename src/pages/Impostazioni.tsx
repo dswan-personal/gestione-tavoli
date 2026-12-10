@@ -319,15 +319,18 @@ export function Impostazioni() {
         )}
       </form>
 
-      <fieldset class="scheda">
-        <legend>Tema</legend>
-        {TEMI.map((t) => (
-          <label key={t.valore} class="campo-spunta">
-            <input type="radio" name="tema" checked={imp.tema === t.valore} onChange={() => void cambiaTema(t.valore)} />
-            <span>{t.etichetta}</span>
-          </label>
-        ))}
-      </fieldset>
+      {/* Titolo h2 come le altre schede; il gruppo di scelte resta un radiogroup con lo stesso nome. */}
+      <section class="scheda modulo" aria-labelledby="titolo-tema">
+        <h2 id="titolo-tema">Tema</h2>
+        <div role="radiogroup" aria-labelledby="titolo-tema">
+          {TEMI.map((t) => (
+            <label key={t.valore} class="campo-spunta">
+              <input type="radio" name="tema" checked={imp.tema === t.valore} onChange={() => void cambiaTema(t.valore)} />
+              <span>{t.etichetta}</span>
+            </label>
+          ))}
+        </div>
+      </section>
 
       <section class="scheda modulo" aria-labelledby="titolo-versione">
         <h2 id="titolo-versione">Versione dell’app</h2>

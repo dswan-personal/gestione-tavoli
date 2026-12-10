@@ -426,7 +426,7 @@ export function EditorPiantina(props: Props) {
             etichetta={`Modifica la piantina: ${sala.nome}`}
           />
         </ContenitorePiantina>
-        <Legenda stati={['libero', 'selezionato', ...(nonAttivi ? (['inattivo'] as const) : [])]} />
+        <Legenda stati={['selezionato', ...(nonAttivi ? (['inattivo'] as const) : [])]} />
       </div>
 
       <aside class="pannello" aria-live="polite">

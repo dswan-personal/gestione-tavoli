@@ -13,13 +13,16 @@ import { SaleSerata } from '../ui/SaleSerata';
 import { AvvisoSedie } from '../ui/SedieFuori';
 import { Icona } from '../ui/Icone';
 import { IconeTag } from '../ui/IconeTag';
+import { ricordaData } from '../logic/dataVista';
 import { salaDispostaPerSerata } from '../logic/disposizione';
 
 type Modulo = { iniziale?: Prenotazione; predefiniti?: { ora?: string; stato?: StatoPrenotazione; tavoliIds?: Id[] } };
 
 /** Vista della serata: contatori, chi deve arrivare, chi è arrivato, piantina con lo stato dei tavoli. */
 export function Serata() {
+  // La Serata parte sempre da stasera (è la pagina del servizio); il giorno guardato lo riprende Prenotazioni.
   const [data, setData] = useState(() => dataDaIndirizzo(location.hash) ?? dataLocale());
+  useEffect(() => ricordaData(data), [data]);
   const [dati, setDati] = useState<DatiGiorno | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
   const [turnoScelto, setTurnoScelto] = useState<1 | 2 | null>(null);
@@ -154,6 +157,8 @@ export function Serata() {
   if (!dati) return errore ? <p class="avviso-errore">{errore}</p> : null;
   const pronti = dati.data === data;
   const oggi = data === dataLocale();
+  // Su una serata futura nessuno può essere arrivato: niente tasti di stato, solo "Modifica" (revisione 2026-12-10).
+  const futura = data > dataLocale();
   const { serata } = dati;
   const turno: 1 | 2 = turnoScelto ?? (serata.doppioTurno && oggi ? turnoPerOra(adesso, serata) : 1);
 
@@ -203,7 +208,7 @@ export function Serata() {
       posto={postoPrenotazione(p, dati, turno)}
       ritardo={oggi ? minutiRitardo(p, adesso) : 0}
       onTavolo={p.stato === 'in_attesa' || p.stato === 'arrivato' ? () => apriPiantina(p) : undefined}
-      onStato={(s) => void cambiaStato(p, s)}
+      onStato={futura ? undefined : (s) => void cambiaStato(p, s)}
       onModifica={() => setModulo({ iniziale: p })}
     />
   );
@@ -282,7 +287,8 @@ export function Serata() {
           etichetta={r.prenotazioniDaArrivare === 1 ? 'tavolo da arrivare' : 'tavoli da arrivare'}
           breve="da arrivare"
         />
-        <Contatore valore={r.tavoliLiberi} di={r.tavoliTotali} etichetta="tavoli liberi" breve="liberi" />
+        {/* Solo i liberi, senza il totale: il totale cambia da un turno all'altro con i tavoli uniti e confonde. */}
+        <Contatore valore={r.tavoliLiberi} etichetta={r.tavoliLiberi === 1 ? 'tavolo libero' : 'tavoli liberi'} breve="liberi" />
         {seggioloniInUso > 0 && (
           <Contatore
             valore={seggioloniInUso}
@@ -417,7 +423,8 @@ export function Serata() {
               ritardo={oggi ? (p) => minutiRitardo(p, adesso) : undefined}
               onCambiato={() => carica(data)}
               onModifica={(p) => setModulo({ iniziale: p })}
-              azioniScelta={(p) => <AzioniStato p={p} onStato={(st) => void cambiaStato(p, st)} />}
+              azioniDiMassa={false}
+              azioniScelta={futura ? undefined : (p) => <AzioniStato p={p} onStato={(st) => void cambiaStato(p, st)} />}
               tavoloLibero={(ids, nome) => (
                 <div class="scheda">
                   <h2>Tavolo {nome} libero</h2>
@@ -445,7 +452,6 @@ export function Serata() {
         <SaleSerata
           dati={dati}
           onCambiato={() => carica(data)}
-          onModifica={(p) => setModulo({ iniziale: p })}
           onChiudi={() => setSaleAperte(false)}
         />
       )}
@@ -508,7 +514,8 @@ interface PropsScheda {
   ritardo: number;
   /** Tocco sul numero del tavolo: apre la piantina con quel tavolo evidenziato. */
   onTavolo?: () => void;
-  onStato: (s: StatoPrenotazione) => void;
+  /** Assente sulle serate future: si vede solo "Modifica". */
+  onStato?: (s: StatoPrenotazione) => void;
   onModifica: () => void;
 }
 
@@ -597,7 +604,8 @@ function AzioniScheda({ p, onStato, onModifica }: Pick<PropsScheda, 'p' | 'onSta
  * Nelle righe della lista "Arrivati" è salvia e non terracotta: il terracotta pieno resta all'azione principale
  * della pagina ("Nuova prenotazione"), non ripetuto su ogni riga (revisione 2026-12-10).
  */
-function AzioniStato({ p, onStato, inRiga = false }: Pick<PropsScheda, 'p' | 'onStato'> & { inRiga?: boolean }) {
+function AzioniStato({ p, onStato, inRiga = false }: { p: Prenotazione; onStato?: (s: StatoPrenotazione) => void; inRiga?: boolean }) {
+  if (!onStato) return null;
   return (
       <>
         {p.stato === 'in_attesa' && (
