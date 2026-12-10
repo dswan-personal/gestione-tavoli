@@ -110,3 +110,18 @@ export function corrispondeRicerca(p: Pick<Prenotazione, 'nome' | 'telefono'>, t
   const cifre = testo.replace(/\D/g, '');
   return cifre.length >= 3 && cifre.length === testo.replace(/[\s+]/g, '').length && (p.telefono ?? '').replace(/\D/g, '').includes(cifre);
 }
+
+/**
+ * Doppio turno: tavoli occupati nel turno visto che hanno anche una prenotazione (diversa) nell'altro turno.
+ * Per ogni tavolo dà la prenotazione dell'altro turno. Chi resta tutta la sera è una prenotazione sola: non conta.
+ */
+export function prenotazioniAltroTurno(prenotazioni: Prenotazione[], turno: 1 | 2): Map<Id, Prenotazione> {
+  const qui = tavoliOccupati(prenotazioni, turno);
+  const altro = tavoliOccupati(prenotazioni, turno === 1 ? 2 : 1);
+  const doppie = new Map<Id, Prenotazione>();
+  for (const [id, p] of qui) {
+    const a = altro.get(id);
+    if (a && a.id !== p.id) doppie.set(id, a);
+  }
+  return doppie;
+}

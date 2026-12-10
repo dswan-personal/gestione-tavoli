@@ -28,6 +28,7 @@ import { SedieFuori } from './SedieFuori';
 import { latiAttuali, sedieSceltePer, SOLO_NELLA_SALA_TAVOLONI } from '../logic/sedie';
 import { tavoliDaSpostareInsieme } from '../logic/piantina';
 import { nomeSulTavolo } from '../logic/clienti';
+import { prenotazioniAltroTurno } from '../logic/serata';
 import { TavoliAdatti } from './TavoliAdatti';
 
 interface Props {
@@ -104,6 +105,8 @@ export function AssegnazioneTavoli(props: Props) {
   // "Togli tutti i tavoli": tutta la serata (come "Assegna tavoli"), ma non chi è già seduto.
   const daTogliere = dati.prenotazioni.filter((p) => p.stato === 'in_attesa' && (p.tavoliIds.length > 0 || p.salaId));
   const occupanti = tavoliOccupati(dati.prenotazioni, turnoVisto);
+  /** Doppio turno: tavoli che hanno anche una prenotazione dell'altro turno (si vedono con il segno "2 turni"). */
+  const altroTurno = serata.doppioTurno ? prenotazioniAltroTurno(dati.prenotazioni, turnoVisto) : new Map<Id, Prenotazione>();
   /** Prenotazioni del turno visto: le altre sul piano sono quelle del 1° turno che restano tutta la sera. */
   const idsDelTurno = new Set(delTurno.map((p) => p.id));
   const restaDal1 = (p: Prenotazione) => !idsDelTurno.has(p.id);
@@ -184,8 +187,11 @@ export function AssegnazioneTavoli(props: Props) {
   const note = new Map<Id, string>();
   const disabilitati = new Set<Id>();
   const trascinabili = new Set<Id>();
+  const dueTurni = new Map<Id, string>();
   for (const t of tavoliSala) {
     const occ = occupanti.get(t.id);
+    const altra = altroTurno.get(t.id);
+    if (occ && altra) dueTurni.set(t.id, `${altra.turno}° turno: ${altra.nome} alle ${altra.ora}`);
     if (!t.attivo) {
       stati.set(t.id, 'inattivo');
       disabilitati.add(t.id);
@@ -516,6 +522,7 @@ export function AssegnazioneTavoli(props: Props) {
                 unioni={dati.unioni}
                 stati={stati}
                 note={note}
+                dueTurni={dueTurni}
                 gruppi={decorazioni.gruppi}
                 seggioloni={decorazioni.seggioloni}
                 numeri={decorazioni.numeri}

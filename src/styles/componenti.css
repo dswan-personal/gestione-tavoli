@@ -1401,6 +1401,25 @@ button.azione-testo {
   dominant-baseline: central;
 }
 
+/* Doppio turno: il tavolo ha una prenotazione in tutti e due i turni. Neutro come il seggiolone. */
+.piantina__due-turni {
+  pointer-events: none;
+}
+
+.piantina__due-turni rect {
+  fill: var(--superficie-alta);
+  stroke: var(--testo-primario);
+  stroke-width: 1.5;
+}
+
+.piantina__due-turni text {
+  font-size: 13px;
+  font-weight: 600;
+  fill: var(--testo-primario);
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
 /* Nome di più tavoli uniti in colonna (es. "10+9+8"): deve stare nella larghezza di un tavolo */
 .piantina .piantina__nome--stretto {
   font-size: 18px;

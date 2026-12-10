@@ -126,6 +126,8 @@ Regole grafiche dell'app. Valgono per ogni pagina nuova e per ogni modifica alla
   tavolo). Mai a "T".
 - **Seggiolone:** prende il posto di una sedia (a capotavola, se c'è): al suo posto l'icona del set nel tondino,
   sempre dritta. La sedia che lascia si conta tra quelle che avanzano.
+- **Due turni:** un tavolo con una prenotazione per turno ha una pillola "2 turni" (fondo superficie alta, bordo e
+  testo primari, come il tondino del seggiolone) nell'angolo che sullo schermo sta in alto a destra, sempre dritta.
 - **Sedie scelte a mano:** nella scheda della prenotazione, schema del tavolo (rovere, con il numero) e i quattro
   lati attorno, orientati come la piantina sullo schermo. Ogni sedia è un tasto con il disegno della piantina;
   quella scelta ha il bordo terracotta. "+" e "Sposta qui" tratteggiati. Il conto sotto è rosso se non torna.

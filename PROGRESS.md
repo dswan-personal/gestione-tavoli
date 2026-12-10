@@ -855,3 +855,12 @@ non la usa mai (né il tasto, né l'importazione dall'agenda, né il controllo n
 - Sul tavolo nella piantina si scrive "S.N." (`nomeSulTavolo`), anche sui tavoli uniti.
 - Nella Serata di oggi c'è il tasto "Senza prenotazione": apre il modulo già con stato "Arrivato" e l'ora di
   adesso. Resta anche "Clienti senza prenotazione" toccando un tavolo libero nella piantina.
+
+## Tavoli con due prenotazioni nel doppio turno (2026-12-10, dal titolare)
+
+- Con il doppio turno, nella piantina della serata un tavolo occupato nel turno visto che ha anche una prenotazione
+  (diversa) nell'altro turno ha il segno "2 turni": una pillola neutra nell'angolo in alto a destra (sullo schermo,
+  anche con la sala girata), una volta sola per tavolo unito, doppio o con lo stesso numero.
+- Chi resta tutta la sera è una prenotazione sola: niente segno. Il lettore di schermo dice anche chi c'è
+  nell'altro turno ("prenotato anche al 2° turno: Bianchi alle 21:30").
+- Logica: `prenotazioniAltroTurno` in `src/logic/serata.ts` (con test); disegno: prop `dueTurni` di `Piantina`.

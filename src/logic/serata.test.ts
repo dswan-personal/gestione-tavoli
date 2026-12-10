@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TAVOLI_INIZIALI, UNIONI_INIZIALI } from '../data/datiIniziali';
 import type { Prenotazione } from '../data/tipi';
-import { corrispondeRicerca, minutiRitardo, oraArrotondata, oraAttuale, riepilogoSerata } from './serata';
+import { corrispondeRicerca, minutiRitardo, oraArrotondata, oraAttuale, prenotazioniAltroTurno, riepilogoSerata } from './serata';
 
 let n = 0;
 function pren(tavoli: string[], over: Partial<Prenotazione> = {}): Prenotazione {
@@ -103,5 +103,28 @@ describe('ricerca della prenotazione', () => {
     expect(corrispondeRicerca(p, '1234')).toBe(true);
     expect(corrispondeRicerca(p, '99')).toBe(false);
     expect(corrispondeRicerca({ nome: 'Rossi' }, '333')).toBe(false);
+  });
+});
+
+describe('tavoli con una prenotazione per turno', () => {
+  it("trova i tavoli presi in tutti e due i turni, con la prenotazione dell'altro turno", () => {
+    const primo = pren(['2'], { nome: 'Rossi' });
+    const secondo = pren(['2'], { nome: 'Bianchi', turno: 2, ora: '21:30' });
+    const soloPrimo = pren(['3']);
+    const soloSecondo = pren(['8'], { turno: 2 });
+    const lista = [primo, secondo, soloPrimo, soloSecondo];
+    expect([...prenotazioniAltroTurno(lista, 1)]).toEqual([['t-2', secondo]]);
+    expect([...prenotazioniAltroTurno(lista, 2)]).toEqual([['t-2', primo]]);
+  });
+
+  it('chi resta tutta la sera non conta come due prenotazioni', () => {
+    const lista = [pren(['6', '6b'], { tuttaSera: true })];
+    expect(prenotazioniAltroTurno(lista, 1).size).toBe(0);
+    expect(prenotazioniAltroTurno(lista, 2).size).toBe(0);
+  });
+
+  it('cancellate e non presentati non occupano il tavolo', () => {
+    const lista = [pren(['2']), pren(['2'], { turno: 2, stato: 'cancellata' })];
+    expect(prenotazioniAltroTurno(lista, 1).size).toBe(0);
   });
 });

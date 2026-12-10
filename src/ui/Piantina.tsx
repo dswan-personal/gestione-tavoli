@@ -48,6 +48,11 @@ interface Props {
   /** Seggioloni (bambini) per tavolo: si mostra un'icona sul tavolo o sul gruppo che lo contiene. */
   seggioloni?: ReadonlyMap<Id, number>;
   /**
+   * Doppio turno: tavoli che hanno una prenotazione anche nell'altro turno, con la sua descrizione per chi usa
+   * il lettore di schermo (es. "2° turno: Bianchi alle 21:30"). Sul tavolo si vede il segno "2 turni".
+   */
+  dueTurni?: ReadonlyMap<Id, string>;
+  /**
    * Numeri dei camerieri per la serata (colonna centrale contata dall'ingresso): sostituiscono il nome fisico.
    * Più tavoli con lo stesso numero si mostrano come un tavolo solo, con il numero una volta.
    */
@@ -380,6 +385,23 @@ export function Piantina(p: Props) {
   }
   const conSeggiolone = new Set([...icone.keys()].flatMap((k) => k.split('|')));
 
+  // Segno "2 turni": una volta sola per tavolo come lo vedono i camerieri (gruppo, doppio intero, tavoli con lo
+  // stesso numero o tavolo singolo).
+  const segniDueTurni = new Map<string, Rettangolo>();
+  for (const id of p.dueTurni?.keys() ?? []) {
+    const ids =
+      gruppi.find((x) => x.ids.includes(id))?.ids ??
+      doppiInteri.find((x) => x.tavoliIds.includes(id))?.tavoliIds ??
+      unitaNumerate.find(([, membri]) => membri.some((t) => t.id === id))?.[1].map((t) => t.id) ?? [id];
+    const membri = p.tavoli.filter((t) => ids.includes(t.id));
+    const chiave = ids.join('|');
+    if (membri.length === 0 || segniDueTurni.has(chiave)) continue;
+    const r = contorno(membri.map((t) => ingombro(pos(t))));
+    const a = ingrandito(r.x, r.y, membri[0]!.id);
+    const b = ingrandito(r.x + r.larghezza, r.y + r.altezza, membri[0]!.id);
+    segniDueTurni.set(chiave, { x: a.x, y: a.y, larghezza: b.x - a.x, altezza: b.y - a.y });
+  }
+
   // Lo stato del trascinamento sta anche in un ref: gli eventi del puntatore possono arrivare
   // più velocemente dei render.
   const corrente = useRef<Trascinamento | null>(null);
@@ -636,7 +658,7 @@ export function Piantina(p: Props) {
             tabIndex={disab ? -1 : 0}
             aria-disabled={disab || undefined}
             aria-pressed={st === 'selezionato'}
-            aria-label={`Tavolo ${nomeLeggibile}, ${t.postiIdeali === t.postiMax ? t.postiMax : `${t.postiIdeali}–${t.postiMax}`} posti, ${NOMI_STATO[st]}${p.note?.get(t.id) ? `, ${p.note.get(t.id)}` : ''}${conSeggiolone.has(t.id) ? ', con seggiolone' : ''}`}
+            aria-label={`Tavolo ${nomeLeggibile}, ${t.postiIdeali === t.postiMax ? t.postiMax : `${t.postiIdeali}–${t.postiMax}`} posti, ${NOMI_STATO[st]}${p.note?.get(t.id) ? `, ${p.note.get(t.id)}` : ''}${conSeggiolone.has(t.id) ? ', con seggiolone' : ''}${p.dueTurni?.get(t.id) ? `, prenotato anche al ${p.dueTurni.get(t.id)}` : ''}`}
             style={{
               transform: (() => {
                 const q = ingrandito(t.x, t.y, t.id);
@@ -749,6 +771,24 @@ export function Piantina(p: Props) {
           </g>
         );
       })}
+
+      {/* Tavoli con una prenotazione in tutti e due i turni */}
+      {/* Nell'angolo che sullo schermo sta in alto a destra, anche con la sala girata. */}
+      {[...segniDueTurni].map(([chiave, r]) => (
+        <g
+          key={`2t-${chiave}`}
+          class="piantina__due-turni"
+          transform={`translate(${giro === 90 ? r.x : r.x + r.larghezza} ${giro === -90 ? r.y + r.altezza : r.y})`}
+          aria-hidden="true"
+        >
+          <g class="piantina__testo-raddrizza">
+            <rect x={-34} y={-13} width={68} height={26} rx={13} />
+            <text x={0} y={1}>
+              2 turni
+            </text>
+          </g>
+        </g>
+      ))}
 
       </g>
     </svg>
