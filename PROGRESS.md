@@ -885,3 +885,12 @@ non la usa mai (né il tasto, né l'importazione dall'agenda, né il controllo n
 - Sulla piantina, nella scheda della prenotazione, tasto "Stacca il tavolo 8" quando ci starebbero comodi con un
   tavolo in meno.
 - Logica: `src/logic/ridimensiona.ts` (`proponiRimpicciolimento`, `proponiIngrandimento`, `nomeTavoliCambiati`), con test.
+
+## Tempo a tavola nelle statistiche (2026-12-10, dal titolare)
+
+- Statistiche: contatore "a tavola in media" e grafico "Tempo a tavola per tavolo (media)", dal più lungo, con tra
+  parentesi su quante prenotazioni è calcolato. Tavoli uniti contati come combinazione ("10 + 9"), come in
+  "Tavoli più usati".
+- Si misura da "Arrivati" (`arrivatoAlle`) ad "Andati via" (`andatoViaAlle`): solo le prenotazioni segnate
+  "andati via". Tempi sotto 10 minuti o sopra 5 ore non si contano (tasti sbagliati, "Andati via" il giorno dopo).
+- Logica: `minutiATavola`, `testoDurata`, `durataMedia`/`duratePerTavolo` in `src/logic/statistiche.ts`, con test.

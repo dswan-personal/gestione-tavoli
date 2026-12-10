@@ -8,7 +8,7 @@ import {
   spostaMese,
   ultimoDelMese,
 } from './calendario';
-import { calcolaStatistiche } from './statistiche';
+import { calcolaStatistiche, minutiATavola, testoDurata } from './statistiche';
 
 let n = 0;
 function pren(over: Partial<Prenotazione> = {}): Prenotazione {
@@ -109,5 +109,48 @@ describe('statistiche con i clienti andati via', () => {
     ];
     const st = calcolaStatistiche(lista, TAVOLI_INIZIALI, UNIONI_INIZIALI);
     expect(st).toMatchObject({ arrivate: 2, nonPresentati: 1 });
+  });
+});
+
+describe('tempo a tavola', () => {
+  const via = (arrivo: string, uscita: string, tavoli: string[], over: Partial<Prenotazione> = {}) =>
+    pren({
+      stato: 'andato_via',
+      arrivatoAlle: `2026-12-05T${arrivo}:00Z`,
+      andatoViaAlle: `2026-12-05T${uscita}:00Z`,
+      tavoliIds: tavoli.map((t) => `t-${t}`),
+      ...over,
+    });
+
+  it('media per tavolo e di tutti, dal tavolo dove restano di più', () => {
+    const s = calcolaStatistiche(
+      [
+        via('19:00', '20:30', ['2']),
+        via('20:00', '21:00', ['2']),
+        via('19:30', '21:30', ['10', '9']),
+        via('19:00', '19:45', []),
+        pren({ arrivatoAlle: '2026-12-05T19:00:00Z' }),
+      ],
+      TAVOLI_INIZIALI,
+      UNIONI_INIZIALI,
+    );
+    expect(s.duratePerTavolo).toEqual([
+      { etichetta: '10 + 9', minuti: 120, conteggio: 1 },
+      { etichetta: '2', minuti: 75, conteggio: 2 },
+    ]);
+    expect(s.durataMedia).toEqual({ etichetta: 'Tutti', minuti: 79, conteggio: 4 });
+  });
+
+  it('non conta tempi sbagliati: tasti premuti di fila o "Andati via" il giorno dopo', () => {
+    expect(minutiATavola(via('20:00', '20:02', ['2']))).toBeNull();
+    expect(minutiATavola({ stato: 'andato_via', arrivatoAlle: '2026-12-05T20:00:00Z', andatoViaAlle: '2026-12-06T12:00:00Z' })).toBeNull();
+    expect(minutiATavola({ stato: 'arrivato', arrivatoAlle: '2026-12-05T20:00:00Z' })).toBeNull();
+    expect(calcolaStatistiche([via('20:00', '20:02', ['2'])], TAVOLI_INIZIALI, UNIONI_INIZIALI).durataMedia).toBeNull();
+  });
+
+  it('si scrive in ore e minuti', () => {
+    expect(testoDurata(50)).toBe('50 min');
+    expect(testoDurata(60)).toBe('1 h');
+    expect(testoDurata(85)).toBe('1 h 25 min');
   });
 });

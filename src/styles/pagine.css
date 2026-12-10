@@ -196,6 +196,16 @@
   text-align: right;
 }
 
+/* Tempo a tavola: il valore è più lungo ("1 h 25 min (3)") */
+.grafico--durate .grafico__voce {
+  grid-template-columns: minmax(80px, 8em) 1fr 8.5em;
+}
+
+.grafico__conteggio {
+  color: var(--testo-secondario);
+  font-weight: 400;
+}
+
 /* ---- Impostazioni ---- */
 
 .pagina-impostazioni {

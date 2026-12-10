@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { getDati } from '../data';
 import { intervalloPeriodo, NOMI_PERIODO, type Periodo } from '../logic/calendario';
-import { calcolaStatistiche, type Statistiche as Dati, type Voce } from '../logic/statistiche';
+import { calcolaStatistiche, testoDurata, type Durata, type Statistiche as Dati, type Voce } from '../logic/statistiche';
 import { titoloData } from '../ui/giorno';
 
 const PERIODI: Periodo[] = ['mese', 'mese-precedente', 'ultimi-30', 'anno'];
@@ -69,6 +69,7 @@ export function Statistiche() {
               valore={`${s.percentualeNonPresentati}%`}
               etichetta={`non presentati (${s.nonPresentati})`}
             />
+            {s.durataMedia && <Numero valore={testoDurata(s.durataMedia.minuti)} etichetta="a tavola in media" />}
           </div>
           <p class="sottotitolo">
             {s.serateConPrenotazioni} {s.serateConPrenotazioni === 1 ? 'serata' : 'serate'} con prenotazioni
@@ -87,6 +88,7 @@ export function Statistiche() {
             {s.tavoliPiuUsati.length > 0 && (
               <Grafico titolo="Tavoli più usati (prenotazioni)" voci={s.tavoliPiuUsati} valore="prenotazioni" />
             )}
+            <GraficoDurate durate={s.duratePerTavolo} />
           </div>
         </>
       )}
@@ -123,6 +125,40 @@ function Grafico({ titolo, voci, valore, unita }: { titolo: string; voci: Voce[]
           </li>
         ))}
       </ul>
+    </figure>
+  );
+}
+
+/**
+ * Tempo medio a tavola per tavolo: da "Arrivati" ad "Andati via". Si misura solo da quando si usa "Andati via";
+ * accanto al tempo, su quante prenotazioni è calcolato.
+ */
+function GraficoDurate({ durate }: { durate: Durata[] }) {
+  const massimo = Math.max(1, ...durate.map((d) => d.minuti));
+  return (
+    <figure class="scheda grafico grafico--durate">
+      <figcaption class="grafico__titolo">Tempo a tavola per tavolo (media)</figcaption>
+      {durate.length === 0 ? (
+        <p class="sottotitolo">
+          Ancora nessun dato: si misura da «Arrivati» ad «Andati via», quindi serve segnare quando i clienti se ne vanno.
+        </p>
+      ) : (
+        <ul class="grafico__voci">
+          {durate.map((d) => (
+            <li key={d.etichetta} class="grafico__voce" title={`${d.conteggio} ${d.conteggio === 1 ? 'prenotazione' : 'prenotazioni'}`}>
+              <span class="grafico__etichetta">Tavolo {d.etichetta}</span>
+              <span class="grafico__barra" aria-hidden="true">
+                <span style={{ width: `${(d.minuti / massimo) * 100}%` }} />
+              </span>
+              <span class="grafico__valore">
+                {testoDurata(d.minuti)}
+                <span class="grafico__conteggio"> ({d.conteggio})</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {durate.length > 0 && <p class="sottotitolo">Tra parentesi: su quante prenotazioni è calcolato.</p>}
     </figure>
   );
 }

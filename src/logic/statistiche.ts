@@ -20,6 +20,35 @@ export interface Voce {
   persone: number;
 }
 
+/** Quanto restano a tavola, in media (minuti interi), e su quante prenotazioni è misurato. */
+export interface Durata {
+  etichetta: string;
+  minuti: number;
+  conteggio: number;
+}
+
+/**
+ * Tempi a tavola fuori da questi limiti (minuti) non si contano: tasti premuti per sbaglio, o "Andati via"
+ * segnato il giorno dopo.
+ */
+export const DURATA_MINIMA = 10;
+export const DURATA_MASSIMA = 5 * 60;
+
+/** Minuti tra "Arrivati" e "Andati via", se la prenotazione li ha tutti e due e sono credibili. */
+export function minutiATavola(p: Pick<Prenotazione, 'stato' | 'arrivatoAlle' | 'andatoViaAlle'>): number | null {
+  if (p.stato !== 'andato_via' || !p.arrivatoAlle || !p.andatoViaAlle) return null;
+  const minuti = (Date.parse(p.andatoViaAlle) - Date.parse(p.arrivatoAlle)) / 60000;
+  if (!Number.isFinite(minuti) || minuti < DURATA_MINIMA || minuti > DURATA_MASSIMA) return null;
+  return minuti;
+}
+
+/** "1 h 25 min", "50 min". */
+export function testoDurata(minuti: number): string {
+  const m = Math.round(minuti);
+  const h = Math.floor(m / 60);
+  return h === 0 ? `${m} min` : m % 60 === 0 ? `${h} h` : `${h} h ${m % 60} min`;
+}
+
 export interface Statistiche {
   /** Prenotazioni non cancellate. */
   prenotazioni: number;
@@ -37,6 +66,10 @@ export interface Statistiche {
   perOrario: Voce[];
   giorniPiuPieni: Voce[];
   tavoliPiuUsati: Voce[];
+  /** Tempo medio a tavola di tutte le prenotazioni misurate (`null` se nessuna). */
+  durataMedia: Durata | null;
+  /** Tempo medio a tavola per tavolo (come lo chiamano i camerieri), dal più lungo. */
+  duratePerTavolo: Durata[];
 }
 
 function giornoSettimana(data: string): number {
@@ -68,6 +101,9 @@ export function calcolaStatistiche(tutte: Prenotazione[], tavoli: Tavolo[], unio
   const orari = new Map<string, Voce>();
   const giorni = new Map<string, Voce>();
   const tavoliUsati = new Map<string, Voce>();
+  const durate = new Map<string, { somma: number; conteggio: number }>();
+  let sommaDurate = 0;
+  let misurate = 0;
 
   for (const p of valide) {
     const g = settimana[giornoSettimana(p.data)]!;
@@ -80,6 +116,18 @@ export function calcolaStatistiche(tutte: Prenotazione[], tavoli: Tavolo[], unio
     aggiungi(orari, fasciaOraria(p.ora), p);
     aggiungi(giorni, p.data, p);
     if (p.tavoliIds.length > 0) aggiungi(tavoliUsati, nomeCombinazione(p.tavoliIds, tavoli, unioni), p);
+    const minuti = minutiATavola(p);
+    if (minuti !== null) {
+      sommaDurate += minuti;
+      misurate++;
+      if (p.tavoliIds.length > 0) {
+        const chiave = nomeCombinazione(p.tavoliIds, tavoli, unioni);
+        const d = durate.get(chiave) ?? { somma: 0, conteggio: 0 };
+        d.somma += minuti;
+        d.conteggio++;
+        durate.set(chiave, d);
+      }
+    }
   }
 
   const perNumero = (a: Voce, b: Voce) => b.persone - a.persone || b.prenotazioni - a.prenotazioni;
@@ -97,5 +145,9 @@ export function calcolaStatistiche(tutte: Prenotazione[], tavoli: Tavolo[], unio
     perOrario: [...orari.values()].sort((a, b) => minutiSerata(a.etichetta) - minutiSerata(b.etichetta)),
     giorniPiuPieni: [...giorni.values()].sort(perNumero).slice(0, 5),
     tavoliPiuUsati: [...tavoliUsati.values()].sort((a, b) => b.prenotazioni - a.prenotazioni || b.persone - a.persone).slice(0, 5),
+    durataMedia: misurate ? { etichetta: 'Tutti', minuti: Math.round(sommaDurate / misurate), conteggio: misurate } : null,
+    duratePerTavolo: [...durate]
+      .map(([etichetta, d]) => ({ etichetta, minuti: Math.round(d.somma / d.conteggio), conteggio: d.conteggio }))
+      .sort((a, b) => b.minuti - a.minuti || b.conteggio - a.conteggio),
   };
 }
