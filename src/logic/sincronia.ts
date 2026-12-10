@@ -81,6 +81,15 @@ export function datiDeiMesi(d: DatiSincronia, mesi: readonly string[]): DatiSinc
   };
 }
 
+/** I dati dalla serata indicata in poi (per mandarli in un verso solo senza passare tutto lo storico). */
+export function datiDal(d: DatiSincronia, data: string): DatiSincronia {
+  return {
+    prenotazioni: d.prenotazioni.filter((p) => p.data >= data),
+    serate: d.serate.filter((s) => s.data >= data),
+    eliminazioni: d.eliminazioni.filter((e) => e.data >= data),
+  };
+}
+
 /** Cosa scrivere sul dispositivo che riceve. */
 export interface Unione {
   prenotazioniDaSalvare: Prenotazione[];

@@ -1,6 +1,9 @@
 // Passa i dati a un altro dispositivo con i QR animati, in tutti e due i sensi, senza wifi (2026-12-10).
 //
-// Un dispositivo "inizia" (mostra il suo riassunto), l'altro "inquadra". Poi si alternano:
+// In un verso solo (2026-12-10, dal titolare: "il telefono prende i dati dal tablet"): chi manda mostra subito
+// i dati (da oggi in poi, o tutti) come ultimo passaggio; l'altro tocca «Ricevi» e inquadra. Niente altro.
+//
+// In tutti e due i sensi: un dispositivo "inizia" (mostra il suo riassunto), l'altro "inquadra". Poi si alternano:
 //   riassunto  → l'altro manda i dati che mancano qui, col suo riassunto
 //   dati       → si uniscono e si rimanda all'altro quello che manca a lui ("fine")
 //   dati fine  → si uniscono: finito.
@@ -8,16 +11,28 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { getDati } from '../data';
 import { codifica, decodifica, fotogrammi, nuovoIdInvio, Raccoglitore, type Messaggio } from '../logic/qrAnimato';
-import { datiDeiMesi, mesiDaMandare, riassunto, testoUnione, type Riassunto } from '../logic/sincronia';
+import { dataLocale, spostaGiorno } from '../logic/date';
+import { datiDal, datiDeiMesi, mesiDaMandare, riassunto, testoUnione, type Riassunto } from '../logic/sincronia';
 import { messaggioErrore } from './errori';
 import { LettoreQr, QrAnimato } from './QrAnimato';
 
 type Passo =
   | { tipo: 'scegli' }
-  | { tipo: 'mostra'; fotogrammi: string[]; titolo: string; testo: string; poi: 'leggi' | 'fine' }
+  | { tipo: 'mostra'; fotogrammi: string[]; titolo: string; testo: string; poi: 'leggi' | 'fine'; manda?: Periodo }
   | { tipo: 'leggi'; titolo: string }
   | { tipo: 'lavoro'; testo: string }
   | { tipo: 'fine'; testo: string };
+
+/** In un verso solo: dalla serata di oggi in poi, o tutto. */
+type Periodo = 'da-oggi' | 'tutto';
+
+/** La serata di "oggi": dopo mezzanotte e fino alle 6 è ancora quella di ieri. */
+function serataDiOggi(): string {
+  const ora = new Date();
+  return ora.getHours() < 6 ? spostaGiorno(dataLocale(ora), -1) : dataLocale(ora);
+}
+
+const quantePrenotazioni = (n: number) => (n === 1 ? '1 prenotazione' : `${n} prenotazioni`);
 
 async function preparaQr(m: Messaggio): Promise<string[]> {
   return fotogrammi(await codifica(m), nuovoIdInvio());
@@ -62,6 +77,21 @@ export function PassaDati({ onChiudi }: { onChiudi: () => void }) {
     setPasso({ tipo: 'leggi', titolo });
   }
 
+  const manda = (periodo: Periodo) =>
+    void esegui(async () => {
+      setPasso({ tipo: 'lavoro', testo: 'Preparo il codice…' });
+      const tutti = await (await getDati()).datiDaPassare();
+      const dati = periodo === 'tutto' ? tutti : datiDal(tutti, serataDiOggi());
+      setPasso({
+        tipo: 'mostra',
+        fotogrammi: await preparaQr({ tipo: 'dati', riassunto: riassunto(tutti), dati, fine: true }),
+        titolo: "Fai inquadrare questo codice all'altro dispositivo",
+        testo: `${quantePrenotazioni(dati.prenotazioni.length)} ${periodo === 'tutto' ? 'in tutto' : "da oggi in poi"}. Sull'altro: Impostazioni → Passa i dati → «Ricevi». Quando dice «Fatto», tocca «Fine».`,
+        poi: 'fine',
+        manda: periodo,
+      });
+    });
+
   const inizia = () =>
     void esegui(async () => {
       setPasso({ tipo: 'lavoro', testo: 'Preparo il codice…' });
@@ -70,7 +100,7 @@ export function PassaDati({ onChiudi }: { onChiudi: () => void }) {
         tipo: 'mostra',
         fotogrammi: await preparaQr({ tipo: 'riassunto', riassunto: mio }),
         titolo: "1. Fai inquadrare questo codice all'altro dispositivo",
-        testo: "Sull'altro dispositivo: Impostazioni → Passa i dati → «Inquadra l'altro». Quando l'altro mostra il suo codice, tocca «Avanti».",
+        testo: "Sull'altro dispositivo: Impostazioni → Passa i dati → «Ricevi». Quando l'altro mostra il suo codice, tocca «Avanti».",
         poi: 'leggi',
       });
     });
@@ -91,7 +121,7 @@ export function PassaDati({ onChiudi }: { onChiudi: () => void }) {
         tipo: 'mostra',
         fotogrammi: await preparaQr(messaggio),
         titolo: "2. Fai inquadrare questo codice all'altro dispositivo",
-        testo: `Qui ci sono ${quante === 1 ? '1 prenotazione' : `${quante} prenotazioni`} da passare. Quando l'altro ha finito e mostra il suo codice, tocca «Avanti».`,
+        testo: `Qui ci sono ${quantePrenotazioni(quante)} da passare. Quando l'altro ha finito e mostra il suo codice, tocca «Avanti».`,
         poi: 'leggi',
       });
       return;
@@ -108,7 +138,7 @@ export function PassaDati({ onChiudi }: { onChiudi: () => void }) {
       tipo: 'mostra',
       fotogrammi: await preparaQr(messaggio),
       titolo: "3. Ultimo passo: fai inquadrare questo codice all'altro dispositivo",
-      testo: `${arrivati} Da qui all'altro: ${quante === 1 ? '1 prenotazione' : `${quante} prenotazioni`}. Quando l'altro dice «Fatto», tocca «Fine».`,
+      testo: `${arrivati} Da qui all'altro: ${quantePrenotazioni(quante)}. Quando l'altro dice «Fatto», tocca «Fine».`,
       poi: 'fine',
     });
   }
@@ -143,21 +173,36 @@ export function PassaDati({ onChiudi }: { onChiudi: () => void }) {
         )}
 
         {passo.tipo === 'scegli' && (
-          <div class="scheda passa-dati__scelta">
-            <p>
-              Prendi i due dispositivi. Su uno tocca <strong>«Inizia da qui»</strong>, sull'altro <strong>«Inquadra l'altro»</strong>, poi
-              seguite i passi. Passano le prenotazioni e le serate che mancano, in tutti e due i sensi; la piantina e le
-              impostazioni restano quelle di ciascuno.
-            </p>
-            <div class="azioni">
-              <button type="button" class="primario" onClick={inizia}>
-                Inizia da qui
-              </button>
-              <button type="button" onClick={() => leggi("Inquadra il codice dell'altro dispositivo")}>
-                Inquadra l'altro
-              </button>
+          <>
+            <div class="scheda passa-dati__scelta">
+              <h2 class="passa-dati__titolo">Da un dispositivo all'altro</h2>
+              <p class="sottotitolo">
+                Su quello che ha i dati tocca <strong>«Manda»</strong>, sull'altro <strong>«Ricevi»</strong> e inquadra il codice. Chi
+                riceve aggiunge le prenotazioni che gli mancano e prende le modifiche più recenti.
+              </p>
+              <div class="azioni">
+                <button type="button" class="primario" onClick={() => manda('da-oggi')}>
+                  Manda
+                </button>
+                <button type="button" class="primario" onClick={() => leggi("Inquadra il codice dell'altro dispositivo")}>
+                  Ricevi
+                </button>
+              </div>
             </div>
-          </div>
+            <div class="scheda passa-dati__scelta">
+              <h2 class="passa-dati__titolo">In tutti e due i sensi</h2>
+              <p class="sottotitolo">
+                Quando tutti e due hanno prenotazioni nuove: su uno tocca <strong>«Scambia»</strong>, sull'altro <strong>«Ricevi»</strong>,
+                poi seguite i passi. Alla fine sono uguali.
+              </p>
+              <div class="azioni">
+                <button type="button" onClick={inizia}>
+                  Scambia
+                </button>
+              </div>
+            </div>
+            <p class="sottotitolo">La piantina e le impostazioni restano quelle di ciascun dispositivo.</p>
+          </>
         )}
 
         {passo.tipo === 'lavoro' && (
@@ -169,6 +214,22 @@ export function PassaDati({ onChiudi }: { onChiudi: () => void }) {
         {passo.tipo === 'mostra' && (
           <>
             <h2 class="passa-dati__titolo">{passo.titolo}</h2>
+            {passo.manda && (
+              <div class="schede-sale" role="tablist" aria-label="Quali prenotazioni">
+                {(['da-oggi', 'tutto'] as const).map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    role="tab"
+                    class="schede-sale__voce"
+                    aria-selected={passo.manda === p}
+                    onClick={() => passo.manda !== p && manda(p)}
+                  >
+                    {p === 'da-oggi' ? 'Da oggi in poi' : 'Tutte'}
+                  </button>
+                ))}
+              </div>
+            )}
             <QrAnimato fotogrammi={passo.fotogrammi} />
             <p class="sottotitolo">{passo.testo}</p>
             <div class="azioni">

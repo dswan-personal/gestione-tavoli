@@ -902,7 +902,10 @@ non la usa mai (né il tasto, né l'importazione dall'agenda, né il controllo n
 - Impostazioni → "Passa i dati": i due dispositivi (un Android e un iPhone) si inquadrano a vicenda con una serie
   di codici QR, **senza wifi né internet**, e passa **solo quello che manca, in tutti e due i sensi**
   (anche le prenotazioni prese dal telefono).
-- Passi: A "Inizia da qui" mostra il riassunto → B "Inquadra l'altro" e mostra i dati che ad A mancano →
+- **In un verso solo** (dal titolare: "il telefono prende i dati dal tablet"): su chi ha i dati «Manda», sull'altro
+  «Ricevi» e si inquadra; nient'altro. Si sceglie «Da oggi in poi» (predefinito; fino alle 6 conta la serata di
+  ieri) o «Tutte». Chi riceve aggiunge quelle che mancano e prende le modifiche più recenti (`datiDal`).
+- **In tutti e due i sensi:** A «Scambia» mostra il riassunto → B «Ricevi» e mostra i dati che ad A mancano →
   A li riceve e mostra quelli che mancano a B → B li riceve: "Fatto". Alla fine: "Ricevuto: 3 prenotazioni
   nuove, 1 aggiornata, 1 eliminata".
 - Riassunto: un'impronta per mese (hash di id e ora di modifica di prenotazioni, serate, eliminazioni); si

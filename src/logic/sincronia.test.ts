@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Eliminazione, Prenotazione, Serata } from '../data/tipi';
-import { datiDeiMesi, mesiDaMandare, riassunto, testoUnione, unisci, type DatiSincronia } from './sincronia';
+import { datiDal, datiDeiMesi, mesiDaMandare, riassunto, testoUnione, unisci, type DatiSincronia } from './sincronia';
 
 const pren = (id: string, modificataIl: string, over: Partial<Prenotazione> = {}): Prenotazione => ({
   id,
@@ -47,6 +47,18 @@ describe('riassunto per mese', () => {
     expect(mesiDaMandare(mio, altro)).toEqual(['2027-01']);
     const d = dati({ prenotazioni: [pren('a', 'T1'), pren('b', 'T1', { data: '2027-01-02' })] });
     expect(datiDeiMesi(d, ['2027-01']).prenotazioni.map((p) => p.id)).toEqual(['b']);
+  });
+});
+
+describe('in un verso solo', () => {
+  it('si mandano solo i dati dalla serata indicata in poi', () => {
+    const d = dati({
+      prenotazioni: [pren('ieri', 'T', { data: '2026-12-09' }), pren('oggi', 'T', { data: '2026-12-10' })],
+      eliminazioni: [elimina('x', 'T', '2026-12-01'), elimina('y', 'T', '2026-12-20')],
+    });
+    const scelti = datiDal(d, '2026-12-10');
+    expect(scelti.prenotazioni.map((p) => p.id)).toEqual(['oggi']);
+    expect(scelti.eliminazioni.map((e) => e.id)).toEqual(['y']);
   });
 });
 
