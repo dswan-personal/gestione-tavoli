@@ -893,4 +893,6 @@ non la usa mai (né il tasto, né l'importazione dall'agenda, né il controllo n
   "Tavoli più usati".
 - Si misura da "Arrivati" (`arrivatoAlle`) ad "Andati via" (`andatoViaAlle`): solo le prenotazioni segnate
   "andati via". Tempi sotto 10 minuti o sopra 5 ore non si contano (tasti sbagliati, "Andati via" il giorno dopo).
-- Logica: `minutiATavola`, `testoDurata`, `durataMedia`/`duratePerTavolo` in `src/logic/statistiche.ts`, con test.
+- Seconda card "Tempo a tavola per numero di persone (media)": "2 persone 1 h 18 min (2)", dai gruppi più piccoli.
+- Logica: `minutiATavola`, `testoDurata`, `durataMedia`/`duratePerTavolo`/`duratePerPersone` in
+  `src/logic/statistiche.ts`, con test.

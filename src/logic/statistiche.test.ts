@@ -141,6 +141,24 @@ describe('tempo a tavola', () => {
     expect(s.durataMedia).toEqual({ etichetta: 'Tutti', minuti: 79, conteggio: 4 });
   });
 
+  it('media per numero di persone, dai gruppi più piccoli', () => {
+    const s = calcolaStatistiche(
+      [
+        via('19:00', '20:30', ['2'], { persone: 2 }),
+        via('20:00', '21:00', ['2'], { persone: 2 }),
+        via('19:30', '21:30', ['10', '9'], { persone: 6 }),
+        via('19:00', '19:45', [], { persone: 1 }),
+      ],
+      TAVOLI_INIZIALI,
+      UNIONI_INIZIALI,
+    );
+    expect(s.duratePerPersone).toEqual([
+      { etichetta: '1 persona', minuti: 45, conteggio: 1 },
+      { etichetta: '2 persone', minuti: 75, conteggio: 2 },
+      { etichetta: '6 persone', minuti: 120, conteggio: 1 },
+    ]);
+  });
+
   it('non conta tempi sbagliati: tasti premuti di fila o "Andati via" il giorno dopo', () => {
     expect(minutiATavola(via('20:00', '20:02', ['2']))).toBeNull();
     expect(minutiATavola({ stato: 'andato_via', arrivatoAlle: '2026-12-05T20:00:00Z', andatoViaAlle: '2026-12-06T12:00:00Z' })).toBeNull();

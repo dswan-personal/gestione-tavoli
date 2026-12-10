@@ -70,6 +70,8 @@ export interface Statistiche {
   durataMedia: Durata | null;
   /** Tempo medio a tavola per tavolo (come lo chiamano i camerieri), dal più lungo. */
   duratePerTavolo: Durata[];
+  /** Tempo medio a tavola per numero di persone ("2 persone"), dai gruppi più piccoli. */
+  duratePerPersone: Durata[];
 }
 
 function giornoSettimana(data: string): number {
@@ -102,6 +104,7 @@ export function calcolaStatistiche(tutte: Prenotazione[], tavoli: Tavolo[], unio
   const giorni = new Map<string, Voce>();
   const tavoliUsati = new Map<string, Voce>();
   const durate = new Map<string, { somma: number; conteggio: number }>();
+  const duratePersone = new Map<number, { somma: number; conteggio: number }>();
   let sommaDurate = 0;
   let misurate = 0;
 
@@ -120,6 +123,10 @@ export function calcolaStatistiche(tutte: Prenotazione[], tavoli: Tavolo[], unio
     if (minuti !== null) {
       sommaDurate += minuti;
       misurate++;
+      const dp = duratePersone.get(p.persone) ?? { somma: 0, conteggio: 0 };
+      dp.somma += minuti;
+      dp.conteggio++;
+      duratePersone.set(p.persone, dp);
       if (p.tavoliIds.length > 0) {
         const chiave = nomeCombinazione(p.tavoliIds, tavoli, unioni);
         const d = durate.get(chiave) ?? { somma: 0, conteggio: 0 };
@@ -149,5 +156,12 @@ export function calcolaStatistiche(tutte: Prenotazione[], tavoli: Tavolo[], unio
     duratePerTavolo: [...durate]
       .map(([etichetta, d]) => ({ etichetta, minuti: Math.round(d.somma / d.conteggio), conteggio: d.conteggio }))
       .sort((a, b) => b.minuti - a.minuti || b.conteggio - a.conteggio),
+    duratePerPersone: [...duratePersone]
+      .sort(([a], [b]) => a - b)
+      .map(([n, d]) => ({
+        etichetta: n === 1 ? '1 persona' : `${n} persone`,
+        minuti: Math.round(d.somma / d.conteggio),
+        conteggio: d.conteggio,
+      })),
   };
 }

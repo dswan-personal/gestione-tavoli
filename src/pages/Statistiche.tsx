@@ -88,7 +88,8 @@ export function Statistiche() {
             {s.tavoliPiuUsati.length > 0 && (
               <Grafico titolo="Tavoli più usati (prenotazioni)" voci={s.tavoliPiuUsati} valore="prenotazioni" />
             )}
-            <GraficoDurate durate={s.duratePerTavolo} />
+            <GraficoDurate titolo="Tempo a tavola per tavolo (media)" prefisso="Tavolo " durate={s.duratePerTavolo} />
+            <GraficoDurate titolo="Tempo a tavola per numero di persone (media)" durate={s.duratePerPersone} />
           </div>
         </>
       )}
@@ -130,14 +131,14 @@ function Grafico({ titolo, voci, valore, unita }: { titolo: string; voci: Voce[]
 }
 
 /**
- * Tempo medio a tavola per tavolo: da "Arrivati" ad "Andati via". Si misura solo da quando si usa "Andati via";
+ * Tempo medio a tavola (per tavolo o per numero di persone): da "Arrivati" ad "Andati via". Si misura solo da quando si usa "Andati via";
  * accanto al tempo, su quante prenotazioni è calcolato.
  */
-function GraficoDurate({ durate }: { durate: Durata[] }) {
+function GraficoDurate({ titolo, prefisso = '', durate }: { titolo: string; prefisso?: string; durate: Durata[] }) {
   const massimo = Math.max(1, ...durate.map((d) => d.minuti));
   return (
     <figure class="scheda grafico grafico--durate">
-      <figcaption class="grafico__titolo">Tempo a tavola per tavolo (media)</figcaption>
+      <figcaption class="grafico__titolo">{titolo}</figcaption>
       {durate.length === 0 ? (
         <p class="sottotitolo">
           Ancora nessun dato: si misura da «Arrivati» ad «Andati via», quindi serve segnare quando i clienti se ne vanno.
@@ -146,7 +147,10 @@ function GraficoDurate({ durate }: { durate: Durata[] }) {
         <ul class="grafico__voci">
           {durate.map((d) => (
             <li key={d.etichetta} class="grafico__voce" title={`${d.conteggio} ${d.conteggio === 1 ? 'prenotazione' : 'prenotazioni'}`}>
-              <span class="grafico__etichetta">Tavolo {d.etichetta}</span>
+              <span class="grafico__etichetta">
+                {prefisso}
+                {d.etichetta}
+              </span>
               <span class="grafico__barra" aria-hidden="true">
                 <span style={{ width: `${(d.minuti / massimo) * 100}%` }} />
               </span>
