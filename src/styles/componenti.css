@@ -2844,3 +2844,55 @@ button.riga-agenda__modifica {
     grid-column: 1 / -1;
   }
 }
+
+/* Solo sul telefono (il contrario di .solo-largo). */
+.solo-telefono {
+  display: none;
+}
+
+/* Menu "Altro" della Serata sul telefono: un pulsante che apre un elenco sotto di sé. */
+.menu-altro {
+  position: relative;
+}
+
+.menu-altro > summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tocco-minimo);
+  padding: 0 var(--spazio-3);
+  border: 1px solid var(--bordo);
+  border-radius: var(--raggio);
+  background: var(--superficie-alta);
+  cursor: pointer;
+  list-style: none;
+}
+
+.menu-altro > summary::-webkit-details-marker {
+  display: none;
+}
+
+.menu-altro[open] > summary {
+  border-color: var(--bordo-forte);
+}
+
+.menu-altro__voci {
+  position: absolute;
+  right: 0;
+  top: calc(100% + var(--spazio-1));
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-1);
+  min-width: 220px;
+  padding: var(--spazio-2);
+  background: var(--superficie);
+  border: 1px solid var(--bordo-forte);
+  border-radius: var(--raggio);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.3);
+}
+
+.menu-altro__voci button {
+  justify-content: flex-start;
+  text-align: left;
+}

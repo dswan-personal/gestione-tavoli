@@ -135,6 +135,22 @@ export function Serata() {
     if (timerUltimo.current) clearTimeout(timerUltimo.current);
   }, []);
 
+  const menuAltro = useRef<HTMLDetailsElement>(null);
+  // Il menu "Altro" si chiude toccando fuori o con Esc, come un menu qualsiasi.
+  useEffect(() => {
+    const chiudi = (e: Event) => {
+      const m = menuAltro.current;
+      if (!m?.open) return;
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !m.contains(e.target as Node)) m.open = false;
+    };
+    document.addEventListener('pointerdown', chiudi);
+    document.addEventListener('keydown', chiudi);
+    return () => {
+      document.removeEventListener('pointerdown', chiudi);
+      document.removeEventListener('keydown', chiudi);
+    };
+  }, []);
+
   if (!dati) return errore ? <p class="avviso-errore">{errore}</p> : null;
   const pronti = dati.data === data;
   const oggi = data === dataLocale();
@@ -167,6 +183,14 @@ export function Serata() {
    * Apre la piantina a tutto schermo; con una prenotazione, già scelta: sulla sala del suo tavolo, oppure
    * con i tavoli liberi adatti evidenziati se non ce l'ha ancora.
    */
+  const nuovaPrenotazione = () => setModulo({ predefiniti: { ora: oraNuova } });
+  const senzaPrenotazione = () => setModulo({ predefiniti: { ora: oraArrotondata(), stato: 'arrivato' } });
+  /** Esegue una voce del menu "Altro" e lo chiude. */
+  function dalMenu(azione: () => void) {
+    if (menuAltro.current) menuAltro.current.open = false;
+    azione();
+  }
+
   function apriPiantina(p?: Prenotazione) {
     setApertaId(p?.id ?? null);
     setPiantinaAperta(true);
@@ -209,21 +233,31 @@ export function Serata() {
           <button type="button" disabled={!pronti} onClick={() => apriPiantina()}>
             <Icona nome="tavoli" dimensione={20} /> Piantina
           </button>
-          <button type="button" disabled={!pronti} onClick={() => setSaleAperte(true)}>
+          <button type="button" class="solo-largo" disabled={!pronti} onClick={() => setSaleAperte(true)}>
             Disponi i tavoli
           </button>
           {oggi && (
-            <button
-              type="button"
-              disabled={!pronti}
-              onClick={() => setModulo({ predefiniti: { ora: oraArrotondata(), stato: 'arrivato' } })}
-            >
+            <button type="button" class="solo-largo" disabled={!pronti} onClick={senzaPrenotazione}>
               Senza prenotazione
             </button>
           )}
-          <button type="button" class="primario" disabled={!pronti} onClick={() => setModulo({ predefiniti: { ora: oraNuova } })}>
+          <button type="button" class="primario solo-largo" disabled={!pronti} onClick={nuovaPrenotazione}>
             Nuova prenotazione
           </button>
+          {/* Sul telefono le azioni meno frequenti stanno in "Altro", così i tasti restano su una riga. */}
+          <details class="menu-altro solo-telefono" ref={menuAltro}>
+            <summary>Altro</summary>
+            <div class="menu-altro__voci">
+              {oggi && (
+                <button type="button" disabled={!pronti} onClick={() => dalMenu(senzaPrenotazione)}>
+                  Senza prenotazione
+                </button>
+              )}
+              <button type="button" disabled={!pronti} onClick={() => dalMenu(() => setSaleAperte(true))}>
+                Disponi i tavoli
+              </button>
+            </div>
+          </details>
         </div>
       </header>
 
@@ -241,12 +275,21 @@ export function Serata() {
 
       {/* Contatori in una riga sottile: lo spazio va alle liste. */}
       <div class="contatori-serata" aria-live="polite">
-        <Contatore valore={r.personeAttese} etichetta="persone attese" />
+        <Contatore valore={r.personeAttese} etichetta="persone attese" breve="attese" />
         <Contatore valore={r.personeATavola} etichetta="a tavola" />
-        <Contatore valore={r.prenotazioniDaArrivare} etichetta={r.prenotazioniDaArrivare === 1 ? 'tavolo da arrivare' : 'tavoli da arrivare'} />
-        <Contatore valore={r.tavoliLiberi} di={r.tavoliTotali} etichetta="tavoli liberi" />
+        <Contatore
+          valore={r.prenotazioniDaArrivare}
+          etichetta={r.prenotazioniDaArrivare === 1 ? 'tavolo da arrivare' : 'tavoli da arrivare'}
+          breve="da arrivare"
+        />
+        <Contatore valore={r.tavoliLiberi} di={r.tavoliTotali} etichetta="tavoli liberi" breve="liberi" />
         {seggioloniInUso > 0 && (
-          <Contatore valore={seggioloniInUso} di={dati.impostazioni.seggioloni} etichetta={seggioloniInUso === 1 ? 'seggiolone' : 'seggioloni'} />
+          <Contatore
+            valore={seggioloniInUso}
+            di={dati.impostazioni.seggioloni}
+            etichetta={seggioloniInUso === 1 ? 'seggiolone' : 'seggioloni'}
+            breve="seggiol."
+          />
         )}
       </div>
 
@@ -290,6 +333,10 @@ export function Serata() {
             onKeyDown={(e) => e.key === 'Escape' && setRicerca('')}
           />
         </label>
+        {/* Sul telefono "Nuova prenotazione" è il "+" accanto alla ricerca (sul tablet è nell'intestazione). */}
+        <button type="button" class="primario ricerca-serata__nuova solo-telefono" aria-label="Nuova prenotazione" disabled={!pronti} onClick={nuovaPrenotazione}>
+          <Icona nome="nuova" />
+        </button>
         {cercando && (
           <>
             <span class="ricerca-serata__esito" aria-live="polite">
@@ -433,14 +480,24 @@ export function Serata() {
   );
 }
 
-function Contatore({ valore, etichetta, di }: { valore: number; etichetta: string; di?: number }) {
+/** `breve`: l'etichetta sul telefono, dove i contatori stanno tutti su una riga (il lettore di schermo legge quella intera). */
+function Contatore({ valore, etichetta, di, breve }: { valore: number; etichetta: string; di?: number; breve?: string }) {
   return (
-    <div class="contatore-mini">
-      <span class="contatore-mini__valore">
+    <div class="contatore-mini" aria-label={`${valore}${di !== undefined ? ` su ${di}` : ''} ${etichetta}`} role="group">
+      <span class="contatore-mini__valore" aria-hidden="true">
         {valore}
         {di !== undefined && <span class="contatore-mini__di">/{di}</span>}
       </span>
-      <span class="contatore-mini__etichetta">{etichetta}</span>
+      <span class="contatore-mini__etichetta" aria-hidden="true">
+        {breve ? (
+          <>
+            <span class="solo-largo">{etichetta}</span>
+            <span class="solo-telefono">{breve}</span>
+          </>
+        ) : (
+          etichetta
+        )}
+      </span>
     </div>
   );
 }

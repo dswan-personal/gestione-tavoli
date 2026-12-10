@@ -240,3 +240,73 @@
     padding: var(--spazio-1) var(--spazio-1) 0;
   }
 }
+
+/* Serata sul telefono: intestazione compatta (revisione 2026-12-10, seconda parte). */
+@media (max-width: 600px) {
+  .solo-telefono {
+    display: revert;
+  }
+  details.solo-telefono {
+    display: block;
+  }
+  button.solo-telefono {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  /* Frecce, Oggi, Piantina e Altro su una riga sola. */
+  .pagina-serata .intestazione > .azioni {
+    flex-wrap: nowrap;
+  }
+  .pagina-serata .menu-altro {
+    flex: 0 0 auto;
+  }
+  /* Contatori: tutti su una riga, numero sopra e etichetta breve sotto. */
+  .pagina-serata .contatori-serata {
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: var(--spazio-2);
+    padding: var(--spazio-1) var(--spazio-3);
+  }
+  .pagina-serata .contatore-mini {
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+  }
+  .pagina-serata .contatore-mini__valore {
+    font-size: 1.25rem;
+    line-height: 1.2;
+  }
+  .pagina-serata .contatore-mini__etichetta {
+    text-transform: none;
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+  /* Ricerca e "+" sulla stessa riga. */
+  .pagina-serata .ricerca-serata {
+    margin-bottom: var(--spazio-2);
+  }
+  .pagina-serata .ricerca-serata__campo {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  /* L'esito della ricerca va sotto, a tutta riga. */
+  .pagina-serata .ricerca-serata__esito {
+    flex-basis: 100%;
+  }
+  .ricerca-serata__nuova {
+    flex: 0 0 var(--tocco-minimo);
+    padding: 0;
+  }
+}
+
+@media (max-width: 600px) {
+  .pagina-serata .intestazione > .azioni > button:not(.solo-largo) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--spazio-1);
+    white-space: nowrap;
+  }
+}

@@ -957,11 +957,15 @@ non la usa mai (né il tasto, né l'importazione dall'agenda, né il controllo n
   regressione trovata (tavolo di chi resta tutta la sera diverso tra riga e piantina nel 2° turno:
   `postoPrenotazione` ora riceve il turno visto) e i ritocchi piccoli.
 - Da decidere col titolare (toccano struttura o logica, non fatti):
-  - Serata sul telefono ancora alta (la lista parte a ~57% dello schermo): togliere «Disponi i tavoli» dal
-    telefono o metterlo in un menu «Altro», contatori su una riga, ricerca a icona.
   - Piantina della Serata: «Togli i tavoli della sala» / «Togli tutti i tavoli» in cima al pannello durante il
     servizio; spostarli in «Disponi i tavoli».
   - La stessa vista di assegnazione si apre da tre ingressi (Piantina, Disponi → Assegna, Prenotazioni → Tavoli).
   - Tasti di stato (Arrivati, Non presentati) anche sulle serate future.
   - Prenotazioni che ricorda la data vista nella Serata.
   - Pagina Tavoli: piantina verticale a metà larghezza con il pannello quasi vuoto.
+
+## Serata sul telefono più compatta (2026-12-10, scelta del titolare)
+
+- Tasti su una riga (frecce, Oggi, Piantina, «Altro» con Senza prenotazione e Disponi i tavoli), «+» per la
+  nuova prenotazione accanto alla ricerca, contatori su una riga: la prima prenotazione parte a 369 px su 812
+  (prima 459). Sul tablet nulla cambia.

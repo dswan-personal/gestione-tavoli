@@ -195,3 +195,7 @@ L'app si usa anche dal telefono (richiesta del titolare, 2026-12-06). Le regole 
   con «Salvato.» accanto ai campi. Nessun tasto «Salva» per le impostazioni.
 - **Promemoria del backup:** mai da un'ora prima del 1° turno fino alle 6.
 - **Tocco:** anche i tag del modulo sono alti 48 px.
+- **Serata sul telefono:** una riga di tasti (frecce, Oggi, Piantina, «Altro»); in «Altro» le azioni meno
+  frequenti (Senza prenotazione, Disponi i tavoli); «Nuova prenotazione» è il tasto terracotta «+» accanto alla
+  ricerca; contatori tutti su una riga con etichette brevi (attese, a tavola, da arrivare, liberi). Il menu
+  «Altro» si chiude toccando fuori o con Esc. Sul tablet l'intestazione resta con tutti i tasti in vista.
