@@ -604,7 +604,8 @@ function ModificaTavolo({
           }}
         />
       </label>
-      {inFila && (
+      {/* Numero fisso e "unibile" sono regole della piantina di sempre: nella serata non si mostrano (restano come sono). */}
+      {inFila && perSempre && (
         <label class="campo-spunta">
           <input type="checkbox" checked={fisso} onChange={(e) => setFisso(e.currentTarget.checked)} />
           <span>Numero fisso: non scala quando si uniscono altri tavoli</span>
@@ -620,10 +621,12 @@ function ModificaTavolo({
           <input type="number" inputMode="numeric" min={1} max={100} required value={max} onInput={(e) => setMax(e.currentTarget.value)} />
         </label>
       </div>
+      {perSempre && (
       <label class="campo-spunta">
-        <input type="checkbox" checked={unibile} onChange={(e) => setUnibile(e.currentTarget.checked)} />
-        <span>Unibile in automatico ai tavoli vicini (tavoli centrali)</span>
-      </label>
+          <input type="checkbox" checked={unibile} onChange={(e) => setUnibile(e.currentTarget.checked)} />
+          <span>Unibile in automatico ai tavoli vicini (tavoli centrali)</span>
+        </label>
+      )}
       <div class="azioni">
         <button type="submit" class="primario">
           Salva
@@ -724,7 +727,8 @@ function ModificaComposto(p: {
           }}
         />
       </label>
-      {p.inFila && (
+      {/* Numero fisso, "unibile" e "divisibile" sono regole della piantina di sempre: nella serata non si mostrano. */}
+      {p.inFila && p.perSempre && (
         <label class="campo-spunta">
           <input type="checkbox" checked={fisso} onChange={(e) => setFisso(e.currentTarget.checked)} />
           <span>Numero fisso: non scala quando si uniscono altri tavoli</span>
@@ -746,11 +750,13 @@ function ModificaComposto(p: {
           Posti: {p.posti.ideali === p.posti.max ? p.posti.max : `${p.posti.ideali}–${p.posti.max}`} (dai tavoli uniti)
         </p>
       )}
+      {p.perSempre && (
       <label class="campo-spunta">
-        <input type="checkbox" checked={unibile} onChange={(e) => setUnibile(e.currentTarget.checked)} />
-        <span>Unibile in automatico ai tavoli vicini (tavoli centrali)</span>
-      </label>
-      {unione && (
+          <input type="checkbox" checked={unibile} onChange={(e) => setUnibile(e.currentTarget.checked)} />
+          <span>Unibile in automatico ai tavoli vicini (tavoli centrali)</span>
+        </label>
+      )}
+      {unione && p.perSempre && (
         <label class="campo-spunta">
           <input type="checkbox" checked={divisibile} onChange={(e) => setDivisibile(e.currentTarget.checked)} />
           <span>Il suggerimento può usarne una parte sola (come ripiego)</span>

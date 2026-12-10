@@ -1009,3 +1009,6 @@ non la usa mai (né il tasto, né l'importazione dall'agenda, né il controllo n
 - Calendario (2026-12-11, richiesta del titolare): caselle tutte della stessa misura (altezza fissa 108 px sul
   tablet, 64 sul telefono; prima 88/95/117 secondo il contenuto). «20 pers.» su una riga; sul telefono solo il
   numero.
+- «Disponi i tavoli» (2026-12-11, richiesta del titolare): toccando un tavolo non si vedono più «Numero fisso»,
+  «Unibile in automatico» e «Il suggerimento può usarne una parte»: sono regole della piantina di sempre e si
+  cambiano dalla pagina Tavoli. Nella serata restano numero, posti, Ruota e Togli.
