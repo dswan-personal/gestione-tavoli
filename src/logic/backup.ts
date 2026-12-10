@@ -292,6 +292,20 @@ export function serveBackup(ultimoBackup: string | undefined, adesso: Date = new
   return g === null || g >= GIORNI_PROMEMORIA_BACKUP;
 }
 
+/** Minuti prima del 1° turno da cui si considera iniziato il servizio. */
+export const MINUTI_PRIMA_DEL_SERVIZIO = 60;
+
+/**
+ * Si è in servizio: da un'ora prima del 1° turno fino alle 6 del mattino dopo. Il promemoria del backup in quel
+ * momento non compare (revisione 2026-12-10: non deve coprire la Serata mentre arrivano i clienti).
+ */
+export function inServizio(adesso: Date, inizioTurno1: string): boolean {
+  const minuti = adesso.getHours() * 60 + adesso.getMinutes();
+  if (minuti < 6 * 60) return true;
+  const [h, m] = inizioTurno1.split(':').map(Number);
+  return minuti >= (h ?? 0) * 60 + (m ?? 0) - MINUTI_PRIMA_DEL_SERVIZIO;
+}
+
 /** Riepilogo da mostrare prima di importare. */
 export function contenutoBackup(d: DatiBackup): string {
   const date = d.prenotazioni.map((p) => p.data).sort();

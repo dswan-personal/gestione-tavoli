@@ -364,6 +364,46 @@ export function ModuloPrenotazione({ dati, iniziale, predefiniti, onChiudi, onSa
             )}
           </div>
 
+          {/* Telefono subito dopo il nome: si chiede insieme, al telefono (revisione 2026-12-10). */}
+          <div class="riga-campi">
+            <label class="campo">
+              <span>Telefono (facoltativo)</span>
+              <input
+                type="tel"
+                inputMode="tel"
+                autoComplete="off"
+                maxLength={LIMITI.telefono}
+                value={telefono}
+                onInput={(e) => setTelefono(e.currentTarget.value)}
+              />
+            </label>
+            {(iniziale || predefiniti?.stato) && (
+              <label class="campo">
+                <span>Stato</span>
+                <select value={stato} onChange={(e) => setStato(e.currentTarget.value as StatoPrenotazione)}>
+                  {STATI_PRENOTAZIONE.map((s) => (
+                    <option key={s} value={s}>
+                      {NOMI_STATO[s]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
+          {segnalazione && (
+            <div class="avviso-segnalato" role="alert">
+              <Icona nome="bloccato" dimensione={26} />
+              <div>
+                <strong>Da non riprendere</strong>
+                <p>
+                  Segnato {titoloData(segnalazione.data, true)} ({segnalazione.nome})
+                  {segnalazione.motivo ? `: ${segnalazione.motivo}` : ''}.
+                </p>
+                <small>Puoi comunque salvare la prenotazione o annullarla.</small>
+              </div>
+            </div>
+          )}
+
           <div class="riga-campi">
             <div class="campo">
               <span id="etichetta-persone">Persone</span>
@@ -485,45 +525,6 @@ export function ModuloPrenotazione({ dati, iniziale, predefiniti, onChiudi, onSa
               </>
             )}
           </div>
-
-          <div class="riga-campi">
-            <label class="campo">
-              <span>Telefono (facoltativo)</span>
-              <input
-                type="tel"
-                inputMode="tel"
-                autoComplete="off"
-                maxLength={LIMITI.telefono}
-                value={telefono}
-                onInput={(e) => setTelefono(e.currentTarget.value)}
-              />
-            </label>
-            {(iniziale || predefiniti?.stato) && (
-              <label class="campo">
-                <span>Stato</span>
-                <select value={stato} onChange={(e) => setStato(e.currentTarget.value as StatoPrenotazione)}>
-                  {STATI_PRENOTAZIONE.map((s) => (
-                    <option key={s} value={s}>
-                      {NOMI_STATO[s]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-          </div>
-          {segnalazione && (
-            <div class="avviso-segnalato" role="alert">
-              <Icona nome="bloccato" dimensione={26} />
-              <div>
-                <strong>Da non riprendere</strong>
-                <p>
-                  Segnato {titoloData(segnalazione.data, true)} ({segnalazione.nome})
-                  {segnalazione.motivo ? `: ${segnalazione.motivo}` : ''}.
-                </p>
-                <small>Puoi comunque salvare la prenotazione o annullarla.</small>
-              </div>
-            </div>
-          )}
 
           <fieldset class="tag-prenotazione">
             <legend>Tag</legend>

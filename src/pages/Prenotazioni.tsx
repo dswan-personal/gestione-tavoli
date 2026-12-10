@@ -144,7 +144,7 @@ export function Prenotazioni() {
           <Icona nome="avanti" />
         </button>
         {data !== dataLocale() && (
-          <button type="button" onClick={() => setData(dataLocale())}>
+          <button type="button" class="barra-data__oggi" onClick={() => setData(dataLocale())}>
             Oggi
           </button>
         )}
@@ -321,6 +321,7 @@ export function Prenotazioni() {
                         </span>
                         <span class="sottotitolo">
                           {testoPersone(p)}
+                          {p.tuttaSera && ' · tutta la sera'}
                           {p.note ? ` · ${p.note}` : ''}
                         </span>
                       </span>

@@ -38,6 +38,8 @@ export function Serata() {
   const [assegnando, setAssegnando] = useState(false);
   /** Ricerca per nome (o telefono): a che tavolo va una prenotazione. */
   const [ricerca, setRicerca] = useState('');
+  /** Sul telefono le due colonne sono due schede: quale si vede. */
+  const [colonna, setColonna] = useState<'da-arrivare' | 'arrivati'>('da-arrivare');
   const richiesta = useRef(data);
 
   async function carica(giorno: string) {
@@ -150,7 +152,9 @@ export function Serata() {
 
   // Cercando, si guardano tutti e due i turni.
   const cercando = ricerca.trim() !== '';
-  const delTurno = dati.prenotazioni.filter((p) => (cercando || p.turno === turno) && corrispondeRicerca(p, ricerca));
+  // Nel 2° turno si vedono anche quelli del 1° che restano tutta la sera (revisione 2026-12-10).
+  const restaAncora = (p: Prenotazione) => turno === 2 && serata.doppioTurno && p.turno === 1 && p.tuttaSera === true;
+  const delTurno = dati.prenotazioni.filter((p) => (cercando || p.turno === turno || restaAncora(p)) && corrispondeRicerca(p, ricerca));
   const trovate = cercando ? delTurno.filter((p) => p.stato !== 'cancellata').length : 0;
   const daArrivare = delTurno.filter((p) => p.stato === 'in_attesa');
   const arrivati = delTurno.filter((p) => p.stato === 'arrivato');
@@ -187,26 +191,26 @@ export function Serata() {
           <h1>{oggi ? 'Stasera' : 'Serata'}</h1>
           <span class="sottotitolo">
             <time dateTime={data}>{titoloData(data)}</time>
-            {serata.doppioTurno && ` · doppio turno ${serata.inizioTurno1} e ${serata.inizioTurno2}`}
+            {serata.doppioTurno && <span class="solo-largo">{` · doppio turno ${serata.inizioTurno1} e ${serata.inizioTurno2}`}</span>}
           </span>
         </div>
         <div class="azioni">
           <button type="button" aria-label="Giorno precedente" onClick={() => setData(spostaGiorno(data, -1))}>
             <Icona nome="indietro" />
           </button>
+          <button type="button" aria-label="Giorno successivo" onClick={() => setData(spostaGiorno(data, 1))}>
+            <Icona nome="avanti" />
+          </button>
           {!oggi && (
             <button type="button" onClick={() => setData(dataLocale())}>
               Oggi
             </button>
           )}
-          <button type="button" aria-label="Giorno successivo" onClick={() => setData(spostaGiorno(data, 1))}>
-            <Icona nome="avanti" />
-          </button>
           <button type="button" disabled={!pronti} onClick={() => apriPiantina()}>
             <Icona nome="tavoli" dimensione={20} /> Piantina
           </button>
           <button type="button" disabled={!pronti} onClick={() => setSaleAperte(true)}>
-            Modifica sale
+            Disponi i tavoli
           </button>
           {oggi && (
             <button
@@ -280,7 +284,7 @@ export function Serata() {
             type="search"
             value={ricerca}
             maxLength={60}
-            placeholder="Cerca una prenotazione per nome o telefono"
+            placeholder="Cerca nome o telefono"
             aria-label="Cerca una prenotazione per nome o telefono"
             onInput={(e) => setRicerca(e.currentTarget.value)}
             onKeyDown={(e) => e.key === 'Escape' && setRicerca('')}
@@ -299,9 +303,18 @@ export function Serata() {
         )}
       </div>
 
-      {/* Layout A: due colonne a tutta pagina, ognuna scorre per conto suo. */}
-      <div class="colonne-serata">
-        <section class="colonna-serata" aria-labelledby="titolo-da-arrivare">
+      {/* Sul telefono le colonne diventano due schede (sul tablet questa barra non si vede). */}
+      <div class="schede-sale schede-colonne" role="tablist" aria-label="Colonna">
+        <button type="button" role="tab" class="schede-sale__voce" aria-selected={colonna === 'da-arrivare'} onClick={() => setColonna('da-arrivare')}>
+          Da arrivare <span class="conteggio">{daArrivare.length}</span>
+        </button>
+        <button type="button" role="tab" class="schede-sale__voce" aria-selected={colonna === 'arrivati'} onClick={() => setColonna('arrivati')}>
+          Arrivati <span class="conteggio">{arrivati.length}</span>
+        </button>
+      </div>
+      {/* Layout A: due colonne a tutta pagina, ognuna scorre per conto suo. Finché nessuno è arrivato, la prima è più larga. */}
+      <div class={`colonne-serata colonne-serata--${colonna}${arrivati.length === 0 ? ' colonne-serata--arrivati-vuoti' : ''}`}>
+        <section class="colonna-serata colonna-serata--da-arrivare" aria-labelledby="titolo-da-arrivare">
           <h2 id="titolo-da-arrivare" class="titolo-sezione">
             Da arrivare <span class="conteggio">{daArrivare.length}</span>
           </h2>
@@ -317,7 +330,7 @@ export function Serata() {
             )}
           </div>
         </section>
-        <section class="colonna-serata" aria-labelledby="titolo-arrivati">
+        <section class="colonna-serata colonna-serata--arrivati" aria-labelledby="titolo-arrivati">
           <h2 id="titolo-arrivati" class="titolo-sezione">
             Arrivati <span class="conteggio">{arrivati.length}</span>
           </h2>
@@ -368,7 +381,7 @@ export function Serata() {
                       onClick={() => setModulo({ predefiniti: { ora: oraArrotondata(), stato: 'arrivato', tavoliIds: ids } })}
                       disabled={!oggi}
                     >
-                      Clienti senza prenotazione
+                      Senza prenotazione
                     </button>
                     <button type="button" onClick={() => setModulo({ predefiniti: { ora: oraNuova, tavoliIds: ids } })}>
                       Prenota questo tavolo
@@ -476,6 +489,7 @@ function SchedaPrenotazione({ p, posto, ritardo, onTavolo, onStato, onModifica }
       <div class="scheda-prenotazione__corpo">
         <p class="scheda-prenotazione__note">
           <strong>{testoPersone(p)}</strong>
+          {p.tuttaSera && ` · tutta la sera${p.turno === 1 ? ' (dal 1° turno)' : ''}`}
           {p.stato === 'arrivato' && p.arrivatoAlle && ` · arrivati alle ${oraDi(p.arrivatoAlle)}`}
           {p.tag?.length ? ` · ${p.tag.map((t) => NOMI_TAG[t]).join(', ')}` : ''}
           {p.motivoBlocco && ` (${p.motivoBlocco})`}

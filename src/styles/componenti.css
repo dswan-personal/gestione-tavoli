@@ -442,36 +442,6 @@ legend {
   stroke-width: 5;
 }
 
-/* Colori per stato (usati anche dalla legenda) */
-.tavolo--libero .piantina__piano {
-  fill: var(--tavolo);
-  stroke: var(--bordo-forte);
-}
-
-.tavolo--occupato .piantina__piano {
-  fill: var(--pericolo-tenue);
-  stroke: var(--pericolo);
-}
-
-.tavolo--proposto .piantina__piano {
-  fill: var(--attenzione-tenue);
-  stroke: var(--attenzione);
-  stroke-dasharray: 6 4;
-}
-
-/* Selezione: solo il contorno più spesso del colore d'accento, come in sala si "cerchia" il tavolo */
-.tavolo--selezionato .piantina__piano {
-  fill: var(--accento-tenue);
-  stroke: var(--accento);
-  stroke-width: 5;
-}
-
-.tavolo--inattivo .piantina__piano {
-  fill: transparent;
-  stroke: var(--testo-secondario);
-  stroke-dasharray: 4 4;
-}
-
 .piantina .tavolo--inattivo .piantina__nome {
   fill: var(--testo-secondario);
 }
@@ -504,27 +474,14 @@ legend {
   border: 2px solid var(--bordo);
 }
 
-.legenda__colore.tavolo--libero {
-  background: var(--tavolo);
-}
-
 .legenda__colore.tavolo--occupato {
   background: var(--pericolo-tenue);
   border-color: var(--pericolo);
 }
 
-.legenda__colore.tavolo--proposto {
-  background: var(--attenzione-tenue);
-  border: 2px dashed var(--attenzione);
-}
-
 .legenda__colore.tavolo--selezionato {
   background: var(--accento-tenue);
   border: 3px solid var(--accento);
-}
-
-.legenda__colore.tavolo--inattivo {
-  border: 2px dashed var(--testo-secondario);
 }
 
 /* ---- Prenotazioni ---- */
@@ -2787,4 +2744,106 @@ button.riga-agenda__modifica {
   border-color: var(--successo);
   color: var(--successo);
   font-weight: 600;
+}
+
+/* ---- Revisione impeccable, seconda parte (2026-12-10) ---- */
+
+/* La barra delle schede "Da arrivare / Arrivati" serve solo sul telefono. */
+.schede-colonne {
+  display: none;
+}
+
+/* Finché nessuno è arrivato, "Da arrivare" prende più spazio. */
+.colonne-serata--arrivati-vuoti {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+
+/* Righe della Serata più basse sul tablet: persone e note a sinistra, tasti a destra sulla stessa riga. */
+@media (min-width: 601px) {
+  .colonne-serata .scheda-prenotazione__testa {
+    padding: var(--spazio-1) var(--spazio-3) 0;
+  }
+  .colonne-serata .scheda-prenotazione__corpo {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spazio-1) var(--spazio-3);
+    padding-bottom: var(--spazio-2);
+  }
+  .colonne-serata .scheda-prenotazione__note {
+    flex: 1 1 10em;
+    min-width: 0;
+  }
+  .colonne-serata .scheda-prenotazione__corpo .azioni--piccole {
+    flex: 0 1 auto;
+    justify-content: flex-end;
+  }
+  .colonne-serata .azione-lontana {
+    margin-left: var(--spazio-4);
+  }
+}
+
+/* Piantina: "Proposto" tratteggiato, "Scelto" pieno con il bordo spesso: si distinguono anche senza colori. */
+.tavolo--proposto .piantina__piano {
+  stroke-dasharray: 10 6;
+  stroke-width: 3;
+}
+
+.legenda__colore.tavolo--proposto {
+  border-style: dashed;
+}
+
+/* Nomi sui tavoli: più grandi sul tablet (prima ~10 px a schermo). */
+.piantina .piantina__nota {
+  font-size: 17px;
+}
+
+.turni-telefono {
+  display: none;
+}
+
+/* Passa i dati: tre scelte grandi e uguali, con una riga di spiegazione ciascuna. */
+.passa-dati__intestazione {
+  flex: 1;
+  min-width: 0;
+}
+
+.passa-dati__scelte {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-3);
+  width: 100%;
+}
+
+.passa-dati__scelta-tasto {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spazio-1);
+  width: 100%;
+  min-height: 72px;
+  padding: var(--spazio-3) var(--spazio-4);
+  text-align: left;
+  background: var(--superficie);
+  border-radius: var(--raggio-grande);
+}
+
+.passa-dati__scelta-tasto strong {
+  font-size: var(--testo-grande);
+  font-weight: 500;
+}
+
+/* Statistiche: con 5 numeri stanno tutti su una riga; sul telefono l'ultimo dispari prende la riga intera. */
+.contatori:has(> :nth-child(5)) {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+@media (max-width: 700px) {
+  .contatori:has(> :nth-child(5)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .contatori > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
 }

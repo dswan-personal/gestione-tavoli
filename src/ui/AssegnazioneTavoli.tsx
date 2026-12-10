@@ -189,7 +189,10 @@ export function AssegnazioneTavoli(props: Props) {
           turno: turnoVisto,
           tuttaSera: serata.doppioTurno && scelta.tuttaSera === true,
           escludiId: scelta.id,
-        })
+        }).filter(
+          // "Sposta su un tavolo libero" non propone il tavolo che ha già (revisione 2026-12-10).
+          (a) => !(a.tavoliIds.length === scelta.tavoliIds.length && a.tavoliIds.every((id) => scelta.tavoliIds.includes(id))),
+        )
       : [];
   const proposti = new Set(adatti.flatMap((a) => a.tavoliIds).filter((id) => !scelta?.tavoliIds.includes(id)));
   const libero = liberoId && !scelta && !visti.has(liberoId) ? dati.tavoli.find((t) => t.id === liberoId && t.attivo) : undefined;
@@ -518,9 +521,38 @@ export function AssegnazioneTavoli(props: Props) {
     );
   }
 
+
+  // Con i tavoli uniti i numeri di stasera scalano (regola del titolare): lo si dice, perché non sono quelli di sempre.
+  const numeriCambiati = !!sala && tavoliSala.some((t) => {
+    const n = decorazioni.numeri.get(t.id);
+    return n !== undefined && n !== t.nome;
+  });
+
+  const schedeTurno = (classe: string) => (
+    <div class={`schede-sale ${classe}`} role="tablist" aria-label="Turno">
+      {([1, 2] as const).map((t) => (
+        <button
+          key={t}
+          type="button"
+          role="tab"
+          class="schede-sale__voce"
+          aria-selected={turnoVisto === t}
+          onClick={() => {
+            setTurno(t);
+            setSceltaId(null);
+            setLiberoId(null);
+          }}
+        >
+          {t}° turno · {t === 1 ? serata.inizioTurno1 : serata.inizioTurno2}
+        </button>
+      ))}
+    </div>
+  );
   return (
     <div class="layout-piantina assegnazione">
       <div class="assegnazione__piantina">
+        {/* Sul telefono il turno si sceglie in cima, sopra la piantina (nel pannello finirebbe in fondo). */}
+        {serata.doppioTurno && schedeTurno('turni-telefono')}
         <SchedeSale
           sale={saleVisibili}
           attiva={sala?.id ?? ''}
@@ -538,6 +570,7 @@ export function AssegnazioneTavoli(props: Props) {
                 ? `Tocca un tavolo libero per ${scelta.nome}: quelli adatti sono evidenziati.`
                 : `Per spostare ${scelta.nome} trascina il suo tavolo su un altro (su uno occupato si scambiano). Tocca fuori per chiudere.`
             : 'Tocca un tavolo per vedere la sua prenotazione. Per spostare o scambiare trascina un tavolo su un altro; chi è senza tavolo si trascina dalla maniglia.'}
+          {numeriCambiati && ' I numeri sono quelli di stasera: cambiano con i tavoli uniti.'}
         </p>
         {sala && tavoliSala.length === 0 ? (
           <p class="segnaposto">La piantina di questa sala non è ancora disegnata.</p>
@@ -575,26 +608,7 @@ export function AssegnazioneTavoli(props: Props) {
       </div>
 
       <aside class="pannello" aria-live="polite">
-        {serata.doppioTurno && (
-          <div class="schede-sale" role="tablist" aria-label="Turno">
-            {([1, 2] as const).map((t) => (
-              <button
-                key={t}
-                type="button"
-                role="tab"
-                class="schede-sale__voce"
-                aria-selected={turnoVisto === t}
-                onClick={() => {
-                  setTurno(t);
-                  setSceltaId(null);
-                  setLiberoId(null);
-                }}
-              >
-                {t}° turno · {t === 1 ? serata.inizioTurno1 : serata.inizioTurno2}
-              </button>
-            ))}
-          </div>
-        )}
+        {serata.doppioTurno && schedeTurno('turni-pannello')}
 
         {messaggio && (
           <p class={messaggio.tipo === 'ok' ? 'avviso-ok' : 'avviso-errore'} role={messaggio.tipo === 'ok' ? 'status' : 'alert'}>

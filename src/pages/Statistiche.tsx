@@ -77,7 +77,8 @@ export function Statistiche() {
           </p>
 
           <div class="griglia-statistiche">
-            <Grafico titolo="Persone per giorno della settimana" voci={s.perGiornoSettimana} valore="persone" />
+            {/* I giorni sempre vuoti (es. quello di chiusura) non si mostrano. */}
+            <Grafico titolo="Persone per giorno della settimana" voci={s.perGiornoSettimana.filter((v) => v.persone > 0)} valore="persone" />
             <Grafico titolo="Grandezza dei gruppi (prenotazioni)" voci={s.perGrandezza} valore="prenotazioni" unita="persone" />
             <Grafico titolo="Orari di arrivo (prenotazioni)" voci={s.perOrario} valore="prenotazioni" />
             <Grafico
@@ -86,7 +87,11 @@ export function Statistiche() {
               valore="persone"
             />
             {s.tavoliPiuUsati.length > 0 && (
-              <Grafico titolo="Tavoli più usati (prenotazioni)" voci={s.tavoliPiuUsati} valore="prenotazioni" />
+              <Grafico
+                titolo="Tavoli più usati (prenotazioni)"
+                voci={s.tavoliPiuUsati.map((v) => ({ ...v, etichetta: `Tavolo ${v.etichetta}` }))}
+                valore="prenotazioni"
+              />
             )}
             <GraficoDurate titolo="Tempo a tavola per tavolo (media)" prefisso="Tavolo " durate={s.duratePerTavolo} />
             <GraficoDurate titolo="Tempo a tavola per numero di persone (media)" durate={s.duratePerPersone} />

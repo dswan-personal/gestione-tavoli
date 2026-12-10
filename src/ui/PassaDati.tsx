@@ -1,7 +1,7 @@
 // Passa i dati a un altro dispositivo con i QR animati, in tutti e due i sensi, senza wifi (2026-12-10).
 //
 // In un verso solo (2026-12-10, dal titolare: "il telefono prende i dati dal tablet"): chi manda mostra subito
-// i dati (da oggi in poi, o tutti) come ultimo passaggio; l'altro tocca «Ricevi» e inquadra. Niente altro.
+// i dati (da oggi in poi, o tutti) come ultimo passaggio; l'altro tocca «Ricevo i dati» e inquadra. Niente altro.
 //
 // In tutti e due i sensi: un dispositivo "inizia" (mostra il suo riassunto), l'altro "inquadra". Poi si alternano:
 //   riassunto  → l'altro manda i dati che mancano qui, col suo riassunto
@@ -15,6 +15,7 @@ import { dataLocale, spostaGiorno } from '../logic/date';
 import { datiDal, datiDeiMesi, mesiDaMandare, riassunto, testoUnione, type Riassunto } from '../logic/sincronia';
 import { messaggioErrore } from './errori';
 import { LettoreQr, QrAnimato } from './QrAnimato';
+import { Icona } from './Icone';
 
 type Passo =
   | { tipo: 'scegli' }
@@ -86,7 +87,7 @@ export function PassaDati({ onChiudi }: { onChiudi: () => void }) {
         tipo: 'mostra',
         fotogrammi: await preparaQr({ tipo: 'dati', riassunto: riassunto(tutti), dati, fine: true }),
         titolo: "Fai inquadrare questo codice all'altro dispositivo",
-        testo: `${quantePrenotazioni(dati.prenotazioni.length)} ${periodo === 'tutto' ? 'in tutto' : "da oggi in poi"}. Sull'altro: Impostazioni → Passa i dati → «Ricevi». Quando dice «Fatto», tocca «Fine».`,
+        testo: `${quantePrenotazioni(dati.prenotazioni.length)} ${periodo === 'tutto' ? 'in tutto' : "da oggi in poi"}. Sull'altro: Impostazioni → Passa i dati → «Ricevo i dati». Quando dice «Fatto», tocca «Fine» in alto.`,
         poi: 'fine',
         manda: periodo,
       });
@@ -100,7 +101,7 @@ export function PassaDati({ onChiudi }: { onChiudi: () => void }) {
         tipo: 'mostra',
         fotogrammi: await preparaQr({ tipo: 'riassunto', riassunto: mio }),
         titolo: "1. Fai inquadrare questo codice all'altro dispositivo",
-        testo: "Sull'altro dispositivo: Impostazioni → Passa i dati → «Ricevi». Quando l'altro mostra il suo codice, tocca «Avanti».",
+        testo: "Sull'altro dispositivo: Impostazioni → Passa i dati → «Ricevo i dati». Quando l'altro mostra il suo codice, tocca «Avanti».",
         poi: 'leggi',
       });
     });
@@ -138,7 +139,7 @@ export function PassaDati({ onChiudi }: { onChiudi: () => void }) {
       tipo: 'mostra',
       fotogrammi: await preparaQr(messaggio),
       titolo: "3. Ultimo passo: fai inquadrare questo codice all'altro dispositivo",
-      testo: `${arrivati} Da qui all'altro: ${quantePrenotazioni(quante)}. Quando l'altro dice «Fatto», tocca «Fine».`,
+      testo: `${arrivati} Da qui all'altro: ${quantePrenotazioni(quante)}. Quando l'altro dice «Fatto», tocca «Fine» in alto.`,
       poi: 'fine',
     });
   }
@@ -156,12 +157,18 @@ export function PassaDati({ onChiudi }: { onChiudi: () => void }) {
   return (
     <div class="sale-serata passa-dati" role="dialog" aria-modal="true" aria-labelledby="titolo-passa-dati">
       <header class="sale-serata__testa">
-        <div>
+        {/* Un'uscita sola in alto: "Indietro" torna alla scelta, "Fine"/"Chiudi" chiude (revisione 2026-12-10). */}
+        {passo.tipo !== 'scegli' && passo.tipo !== 'fine' && (
+          <button type="button" onClick={() => setPasso({ tipo: 'scegli' })}>
+            <Icona nome="indietro" /> Indietro
+          </button>
+        )}
+        <div class="passa-dati__intestazione">
           <h1 id="titolo-passa-dati">Passa i dati</h1>
-          <span class="sottotitolo">Tra due dispositivi con i codici QR, senza wifi né internet</span>
+          {passo.tipo === 'scegli' && <span class="sottotitolo">Tra due dispositivi con i codici QR, senza wifi né internet</span>}
         </div>
         <button type="button" onClick={onChiudi}>
-          {passo.tipo === 'fine' ? 'Fine' : 'Chiudi'}
+          {passo.tipo === 'fine' || (passo.tipo === 'mostra' && passo.poi === 'fine') ? 'Fine' : 'Chiudi'}
         </button>
       </header>
 
@@ -174,34 +181,24 @@ export function PassaDati({ onChiudi }: { onChiudi: () => void }) {
 
         {passo.tipo === 'scegli' && (
           <>
-            <div class="scheda passa-dati__scelta">
-              <h2 class="passa-dati__titolo">Da un dispositivo all'altro</h2>
-              <p class="sottotitolo">
-                Su quello che ha i dati tocca <strong>«Manda»</strong>, sull'altro <strong>«Ricevi»</strong> e inquadra il codice. Chi
-                riceve aggiunge le prenotazioni che gli mancano e prende le modifiche più recenti.
-              </p>
-              <div class="azioni">
-                <button type="button" onClick={() => manda('da-oggi')}>
-                  Manda
-                </button>
-                <button type="button" onClick={() => leggi("Inquadra il codice dell'altro dispositivo")}>
-                  Ricevi
-                </button>
-              </div>
+            {/* Tre scelte uguali e grandi: nessuna è "quella giusta", dipende da cosa si vuole fare. */}
+            <div class="passa-dati__scelte">
+              <button type="button" class="passa-dati__scelta-tasto" onClick={() => manda('da-oggi')}>
+                <strong>Mando i dati</strong>
+                <span class="sottotitolo">Questo dispositivo ha le prenotazioni: mostra il codice all'altro.</span>
+              </button>
+              <button type="button" class="passa-dati__scelta-tasto" onClick={() => leggi("Inquadra il codice dell'altro dispositivo")}>
+                <strong>Ricevo i dati</strong>
+                <span class="sottotitolo">Inquadra il codice dell'altro: arrivano le prenotazioni che mancano qui.</span>
+              </button>
+              <button type="button" class="passa-dati__scelta-tasto" onClick={inizia}>
+                <strong>Scambio in tutti e due i sensi</strong>
+                <span class="sottotitolo">Tutti e due hanno prenotazioni nuove: sull'altro tocca «Ricevo i dati», poi seguite i passi.</span>
+              </button>
             </div>
-            <div class="scheda passa-dati__scelta">
-              <h2 class="passa-dati__titolo">In tutti e due i sensi</h2>
-              <p class="sottotitolo">
-                Quando tutti e due hanno prenotazioni nuove: su uno tocca <strong>«Scambia»</strong>, sull'altro <strong>«Ricevi»</strong>,
-                poi seguite i passi. Alla fine sono uguali.
-              </p>
-              <div class="azioni">
-                <button type="button" onClick={inizia}>
-                  Scambia
-                </button>
-              </div>
-            </div>
-            <p class="sottotitolo">La piantina e le impostazioni restano quelle di ciascun dispositivo.</p>
+            <p class="sottotitolo">
+              Chi riceve prende le modifiche più recenti. La piantina e le impostazioni restano quelle di ciascun dispositivo.
+            </p>
           </>
         )}
 
@@ -232,17 +229,13 @@ export function PassaDati({ onChiudi }: { onChiudi: () => void }) {
             )}
             <QrAnimato fotogrammi={passo.fotogrammi} />
             <p class="sottotitolo">{passo.testo}</p>
-            <div class="azioni">
-              {passo.poi === 'leggi' ? (
+            {passo.poi === 'leggi' && (
+              <div class="azioni">
                 <button type="button" class="primario" onClick={() => leggi("Ora inquadra il codice dell'altro dispositivo")}>
                   Avanti: inquadra l'altro
                 </button>
-              ) : (
-                <button type="button" onClick={onChiudi}>
-                  Fine
-                </button>
-              )}
-            </div>
+              </div>
+            )}
           </>
         )}
 

@@ -124,7 +124,7 @@ export function SaleSerata({ dati, onCambiato, onModifica, onChiudi }: Props) {
     <div class="sale-serata" role="dialog" aria-modal="true" aria-labelledby="titolo-sale-serata">
       <header class="sale-serata__testa">
         <div>
-          <h1 id="titolo-sale-serata">Sale della serata</h1>
+          <h1 id="titolo-sale-serata">Disponi i tavoli</h1>
           <span class="sottotitolo">{titoloData(dati.data)} · le modifiche valgono solo per questa sera</span>
         </div>
         <div class="schede-sale sale-serata__modi" role="tablist" aria-label="Cosa fare">

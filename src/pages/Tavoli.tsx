@@ -114,7 +114,7 @@ export function Tavoli() {
         <div>
           <h1>Tavoli</h1>
           <span class="sottotitolo">
-            {sala.nome} · {tavoliSala.filter((t) => t.attivo).length} tavoli fisici
+            {sala.nome} · {tavoliSala.filter((t) => t.attivo).length} tavoli
           </span>
         </div>
         <div class="azioni">

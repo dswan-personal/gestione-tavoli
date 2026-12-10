@@ -3,7 +3,8 @@
 
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { getDati } from '../data';
-import { GIORNI_PROMEMORIA_BACKUP, serveBackup } from '../logic/backup';
+import { GIORNI_PROMEMORIA_BACKUP, inServizio, serveBackup } from '../logic/backup';
+import { dataLocale } from '../logic/date';
 
 export function PromemoriaBackup() {
   const dialogo = useRef<HTMLDialogElement>(null);
@@ -11,9 +12,13 @@ export function PromemoriaBackup() {
 
   useEffect(() => {
     void getDati()
-      .then((d) => d.getImpostazioni())
-      .then((imp) => {
-        if (serveBackup(imp.ultimoBackup)) setMai(!imp.ultimoBackup);
+      .then(async (d) => {
+        const imp = await d.getImpostazioni();
+        if (!serveBackup(imp.ultimoBackup)) return;
+        // Durante il servizio non si disturba: lo si ricorderà alla prossima apertura.
+        const serata = await d.getSerata(dataLocale());
+        if (inServizio(new Date(), serata.inizioTurno1)) return;
+        setMai(!imp.ultimoBackup);
       })
       .catch(() => undefined);
   }, []);

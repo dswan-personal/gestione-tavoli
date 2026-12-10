@@ -197,3 +197,16 @@ describe('dimensione del backup', () => {
     expect(!troppo.ok && troppo.errori.join()).toMatch(/troppo grande/);
   });
 });
+
+describe('promemoria del backup durante il servizio', () => {
+  const alle = (h: number, m = 0) => new Date(2026, 11, 17, h, m);
+  it("non disturba da un'ora prima del 1° turno fino alle 6", async () => {
+    const { inServizio } = await import('./backup');
+    expect(inServizio(alle(15), '20:00')).toBe(false);
+    expect(inServizio(alle(18, 59), '20:00')).toBe(false);
+    expect(inServizio(alle(19), '20:00')).toBe(true);
+    expect(inServizio(alle(23, 30), '20:00')).toBe(true);
+    expect(inServizio(alle(2), '20:00')).toBe(true);
+    expect(inServizio(alle(6), '20:00')).toBe(false);
+  });
+});

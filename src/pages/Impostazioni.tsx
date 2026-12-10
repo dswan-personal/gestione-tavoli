@@ -45,6 +45,8 @@ export function Impostazioni() {
   const [occupato, setOccupato] = useState(false);
   const [aggiornamentoPronto, setAggiornamentoPronto] = useState(false);
   const [passaDati, setPassaDati] = useState(false);
+  /** Esito dell'ultimo salvataggio delle serate, mostrato accanto ai campi. */
+  const [esitoSerate, setEsitoSerate] = useState<{ tipo: 'ok' | 'errore'; testo: string } | null>(null);
   useEffect(() => seguiAggiornamento(setAggiornamentoPronto), []);
 
   async function carica() {
@@ -71,6 +73,41 @@ export function Impostazioni() {
       setMessaggio({ tipo: 'ok', testo: conferma });
     } catch (e) {
       setMessaggio({ tipo: 'errore', testo: messaggioErrore(e) });
+    }
+  }
+
+  /**
+   * Serate: si salvano da sole a ogni cambio, come gli orari della serata in Prenotazioni e il tema
+   * (revisione 2026-12-10: un solo modo di salvare).
+   */
+  async function salvaSerate(c: { doppio?: boolean; turno1?: string; turno2?: string; soglia?: string; seggioloni?: string }) {
+    const v = { doppio, turno1, turno2, soglia, seggioloni, ...c };
+    if (!isOra(v.turno1) || !isOra(v.turno2)) {
+      setEsitoSerate({ tipo: 'errore', testo: 'Orari dei turni non validi.' });
+      return;
+    }
+    const nSoglia = Number(v.soglia);
+    const nSeggioloni = Number(v.seggioloni);
+    if (!Number.isInteger(nSoglia) || nSoglia < 2 || nSoglia > LIMITI.persone) {
+      setEsitoSerate({ tipo: 'errore', testo: `"Gruppo grande da" deve essere tra 2 e ${LIMITI.persone}.` });
+      return;
+    }
+    if (!Number.isInteger(nSeggioloni) || nSeggioloni < 0 || nSeggioloni > LIMITI.seggioloni) {
+      setEsitoSerate({ tipo: 'errore', testo: `I seggioloni devono essere tra 0 e ${LIMITI.seggioloni}.` });
+      return;
+    }
+    const nuove: Imp = {
+      ...imp!,
+      turniPredefiniti: { doppioTurno: v.doppio, inizioTurno1: v.turno1, inizioTurno2: v.turno2 },
+      sogliaGruppoGrande: nSoglia,
+      seggioloni: nSeggioloni,
+    };
+    try {
+      await (await getDati()).salvaImpostazioni(nuove);
+      setImp(nuove);
+      setEsitoSerate({ tipo: 'ok', testo: 'Salvato.' });
+    } catch (e) {
+      setEsitoSerate({ tipo: 'errore', testo: messaggioErrore(e) });
     }
   }
 
@@ -220,40 +257,30 @@ export function Impostazioni() {
       </section>
       {passaDati && <PassaDati onChiudi={() => setPassaDati(false)} />}
 
-      <form
-        class="scheda modulo"
-        aria-labelledby="titolo-turni"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!isOra(turno1) || !isOra(turno2)) {
-            setMessaggio({ tipo: 'errore', testo: 'Orari dei turni non validi.' });
-            return;
-          }
-          void salva(
-            {
-              ...imp,
-              turniPredefiniti: { doppioTurno: doppio, inizioTurno1: turno1, inizioTurno2: turno2 },
-              sogliaGruppoGrande: Number(soglia),
-              seggioloni: Number(seggioloni),
-            },
-            'Impostazioni delle serate salvate.',
-          );
-        }}
-      >
+      <form class="scheda modulo" aria-labelledby="titolo-turni" onSubmit={(e) => e.preventDefault()}>
         <h2 id="titolo-turni">Serate</h2>
-        <p class="sottotitolo">Valori predefiniti: ogni serata si può cambiare dalla pagina Prenotazioni.</p>
+        <p class="sottotitolo">
+          Valori predefiniti: ogni serata si può cambiare dalla pagina Prenotazioni. Si salvano da soli a ogni cambio.
+        </p>
         <label class="campo-spunta">
-          <input type="checkbox" checked={doppio} onChange={(e) => setDoppio(e.currentTarget.checked)} />
+          <input
+            type="checkbox"
+            checked={doppio}
+            onChange={(e) => {
+              setDoppio(e.currentTarget.checked);
+              void salvaSerate({ doppio: e.currentTarget.checked });
+            }}
+          />
           <span>Doppio turno di solito</span>
         </label>
         <div class="griglia-campi">
           <label class="campo">
             <span>Inizio 1° turno</span>
-            <input type="time" required value={turno1} onInput={(e) => setTurno1(e.currentTarget.value)} />
+            <input type="time" required value={turno1} onInput={(e) => setTurno1(e.currentTarget.value)} onChange={(e) => void salvaSerate({ turno1: e.currentTarget.value })} />
           </label>
           <label class="campo">
             <span>Inizio 2° turno</span>
-            <input type="time" required value={turno2} onInput={(e) => setTurno2(e.currentTarget.value)} />
+            <input type="time" required value={turno2} onInput={(e) => setTurno2(e.currentTarget.value)} onChange={(e) => void salvaSerate({ turno2: e.currentTarget.value })} />
           </label>
           <label class="campo">
             <span>Gruppo grande da</span>
@@ -265,6 +292,7 @@ export function Impostazioni() {
               required
               value={soglia}
               onInput={(e) => setSoglia(e.currentTarget.value)}
+              onChange={(e) => void salvaSerate({ soglia: e.currentTarget.value })}
             />
           </label>
           <label class="campo">
@@ -277,17 +305,18 @@ export function Impostazioni() {
               required
               value={seggioloni}
               onInput={(e) => setSeggioloni(e.currentTarget.value)}
+              onChange={(e) => void salvaSerate({ seggioloni: e.currentTarget.value })}
             />
           </label>
         </div>
         <p class="sottotitolo">
           Da quante persone un gruppo è grande: va prima nella sala tavoloni, quando è aperta.
         </p>
-        <div class="azioni">
-          <button type="submit" class="primario">
-            Salva
-          </button>
-        </div>
+        {esitoSerate && (
+          <p class={esitoSerate.tipo === 'ok' ? 'avviso-ok' : 'avviso-errore'} role={esitoSerate.tipo === 'ok' ? 'status' : 'alert'}>
+            {esitoSerate.testo}
+          </p>
+        )}
       </form>
 
       <fieldset class="scheda">
@@ -303,7 +332,7 @@ export function Impostazioni() {
       <section class="scheda modulo" aria-labelledby="titolo-versione">
         <h2 id="titolo-versione">Versione dell’app</h2>
         <p>
-          In uso: <strong class="cifre">{VERSIONE_APP}</strong>
+          In uso: <strong class="cifre" title={VERSIONE_APP}>{VERSIONE_APP.split(' · ')[0]}</strong>
         </p>
         {aggiornamentoPronto ? (
           <>
