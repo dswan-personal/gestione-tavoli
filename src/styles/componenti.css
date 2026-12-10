@@ -2642,7 +2642,8 @@ button.riga-agenda__modifica {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--spazio-3);
+  gap: var(--spazio-5);
+  padding: var(--spazio-4) 0 var(--spazio-5);
   width: 100%;
   max-width: 640px;
   margin: 0 auto;
@@ -2650,7 +2651,32 @@ button.riga-agenda__modifica {
 }
 
 .passa-dati__scelta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-4);
+  width: 100%;
+  padding: var(--spazio-5);
   text-align: left;
+}
+
+.passa-dati__scelta p,
+.passa-dati__corpo > p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.passa-dati__corpo .azioni {
+  gap: var(--spazio-3);
+  justify-content: center;
+}
+
+.passa-dati__scelta .azioni {
+  justify-content: flex-start;
+  margin-top: var(--spazio-2);
+}
+
+.passa-dati__corpo .azioni button {
+  min-width: 8.5rem;
 }
 
 .passa-dati__titolo {
@@ -2698,4 +2724,19 @@ button.riga-agenda__modifica {
 .passa-dati__avanzamento {
   width: min(92vw, 520px);
   accent-color: var(--accento);
+}
+
+/* "Chiudi" sempre in alto a destra, anche sul telefono. */
+.passa-dati .sale-serata__testa {
+  flex-wrap: nowrap;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.passa-dati .sale-serata__testa > div {
+  min-width: 0;
+}
+
+.passa-dati .sale-serata__testa > button {
+  flex-shrink: 0;
 }
