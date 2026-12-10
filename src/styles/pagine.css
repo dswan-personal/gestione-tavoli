@@ -61,7 +61,9 @@
 
 .calendario__giorno {
   width: 100%;
-  min-height: 88px;
+  /* Altezza fissa: tutte le caselle uguali, con o senza prenotazioni e segni (prima 88, 95 o 117 px). */
+  height: 108px;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -124,10 +126,11 @@
 
 @media (max-width: 600px) {
   .calendario__giorno {
-    min-height: 64px;
+    height: 64px;
     padding: var(--spazio-1);
   }
   .calendario__prenotazioni,
+  .calendario__unita,
   .calendario__segni {
     display: none;
   }

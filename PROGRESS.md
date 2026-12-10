@@ -1006,3 +1006,6 @@ non la usa mai (né il tasto, né l'importazione dall'agenda, né il controllo n
   ci stanno (18–32); descrizioni per il lettore di schermo «Tavolo 9, di solito 8».
 - Restano: numeri dei tavoli piccoli nella piantina di «Disponi» sul telefono, bersagli dei tavoli < 44 px
   sulle piantine (dipendono dallo zoom), selettore del turno `button` nella Serata e `tab` nella Piantina.
+- Calendario (2026-12-11, richiesta del titolare): caselle tutte della stessa misura (altezza fissa 108 px sul
+  tablet, 64 sul telefono; prima 88/95/117 secondo il contenuto). «20 pers.» su una riga; sul telefono solo il
+  numero.

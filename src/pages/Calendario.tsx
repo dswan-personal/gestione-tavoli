@@ -122,7 +122,10 @@ export function Calendario() {
                     <span class="calendario__numero">{g.giorno}</span>
                     {r && (
                       <span class="calendario__dati">
-                        <strong>{r.persone}</strong> pers.
+                        <span>
+                          <strong>{r.persone}</strong>
+                          <span class="calendario__unita"> pers.</span>
+                        </span>
                         <span class="calendario__prenotazioni">{r.prenotazioni} pren.</span>
                       </span>
                     )}
