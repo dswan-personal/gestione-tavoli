@@ -12,6 +12,7 @@ import { nelTurno, occupaTavoli } from '../logic/assegnazioneTavoli';
 import { SedieFuori } from './SedieFuori';
 import { PulsanteConferma } from './PulsanteConferma';
 import { SchedeSale } from './SchedeSale';
+import { PrenotazioniDaDisporre } from './PrenotazioniDaDisporre';
 
 interface Props {
   dati: DatiGiorno;
@@ -163,6 +164,17 @@ export function SaleSerata({ dati, onCambiato, onChiudi }: Props) {
                   {sedieFuori}
                   {tornaASempre}
                 </>
+              }
+              sempre={
+                <PrenotazioniDaDisporre
+                  key={`${sala.id}:${turnoVisto}`}
+                  dati={dati}
+                  sala={sala}
+                  turno={turnoVisto}
+                  selezionati={selezionati.filter((id) => dati.tavoli.some((t) => t.id === id && t.salaId === sala.id))}
+                  esegui={esegui}
+                  onAssegnato={() => setSelezionati([])}
+                />
               }
             />
           </>

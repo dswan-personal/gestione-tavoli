@@ -975,3 +975,11 @@ non la usa mai (né il tasto, né l'importazione dall'agenda, né il controllo n
 - Pagina Tavoli: piantina a tutta larghezza (la sala lunga si gira in orizzontale), dettagli del tavolo sotto.
 - Telefono: menu in basso a 12 px con «Prenot.» e «Impost.»; contatore «liberi» senza totale; Seggioloni largo
   come Persone; legenda dell'editor senza «Libero»; «Tema» con titolo come le altre schede.
+
+## Disponi i tavoli: lista delle prenotazioni con assegnazione (2026-12-10, richiesta del titolare)
+
+- In cima al pannello di «Disponi i tavoli» (`ui/PrenotazioniDaDisporre.tsx`): le prenotazioni del turno,
+  «Senza tavolo» (i gruppi grandi prima) e «In <sala>». Si tocca una prenotazione, si selezionano nella piantina
+  il tavolo o i tavoli da unire (i doppi si prendono interi), «Assegna» le dà quei tavoli; «Togli il tavolo».
+  Mostra posti e «stretti»/«posti insufficienti»; non assegna tavoli già occupati nel turno. Chi resta tutta la
+  sera, nel 2° turno, non si tocca (si sistema dal 1°). Scelta del titolare: vedere e assegnare lì.

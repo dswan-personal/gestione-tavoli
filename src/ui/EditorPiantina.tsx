@@ -210,6 +210,8 @@ interface Props {
   perSempre: boolean;
   /** Contenuto in più nel pannello quando nessun tavolo è selezionato (es. ripristino). */
   extra?: ComponentChildren;
+  /** Contenuto in cima al pannello che resta anche con dei tavoli selezionati (es. le prenotazioni da sistemare). */
+  sempre?: ComponentChildren;
   /**
    * Solo per la serata: tavoli uniti per le prenotazioni del turno. Si vedono attaccati come nella piantina della
    * serata e si spostano insieme; spostandoli, la nuova posizione vale per la serata.
@@ -231,7 +233,7 @@ function numero(v: string): number {
 }
 
 export function EditorPiantina(props: Props) {
-  const { sala, sale, tavoli, unioni, operazioni: base, esegui, errore, perSempre, extra, gruppi, sopra } = props;
+  const { sala, sale, tavoli, unioni, operazioni: base, esegui, errore, perSempre, extra, sempre, gruppi, sopra } = props;
   const [selezionatiInterni, setSelezionatiInterni] = useState<Id[]>([]);
   const selezionati = props.selezionati ?? selezionatiInterni;
   const setSelezionati = (agg: Id[] | ((s: Id[]) => Id[])) => {
@@ -436,6 +438,7 @@ export function EditorPiantina(props: Props) {
             Annulla l’ultima modifica
           </button>
         </div>
+        {sempre}
         {avviso && (
           <p class="avviso-errore" role="alert">
             {avviso}

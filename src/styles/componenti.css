@@ -2907,3 +2907,90 @@ button.riga-agenda__modifica {
 .layout-piantina--larga .pannello {
   position: static;
 }
+
+/* "Disponi i tavoli": prenotazioni del turno da sistemare (richiesta del titolare, 2026-12-10). */
+.da-disporre {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-2);
+}
+
+.da-disporre h2 {
+  margin: 0;
+}
+
+.da-disporre__gruppo {
+  margin: var(--spazio-2) 0 0;
+  font-size: var(--testo-piccolo);
+  font-weight: 500;
+  color: var(--testo-secondario);
+}
+
+.da-disporre__lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-1);
+}
+
+.riga-da-disporre {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-3);
+  min-height: 56px;
+  padding: var(--spazio-1) var(--spazio-3);
+  text-align: left;
+  background: var(--superficie-alta);
+}
+
+.riga-da-disporre[aria-pressed='true'] {
+  border-color: var(--accento);
+  box-shadow: inset 0 0 0 1px var(--accento);
+}
+
+.riga-da-disporre:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.riga-da-disporre__ora {
+  font-family: var(--font-numeri);
+  color: var(--testo-secondario);
+}
+
+.riga-da-disporre__nome {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  font-weight: 500;
+}
+
+.riga-da-disporre__nome .sottotitolo {
+  font-weight: 400;
+}
+
+.riga-da-disporre__tavolo {
+  font-family: var(--font-numeri);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.riga-da-disporre__tavolo--manca {
+  font-family: var(--font);
+  font-size: var(--testo-piccolo);
+  color: var(--attenzione);
+}
+
+.da-disporre__scelta {
+  padding: var(--spazio-3);
+  border: 1px solid var(--accento);
+  border-radius: var(--raggio);
+}
+
+.da-disporre__scelta p {
+  margin: 0 0 var(--spazio-2);
+}
