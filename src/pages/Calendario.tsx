@@ -78,11 +78,12 @@ export function Calendario() {
           <button type="button" aria-label="Mese precedente" onClick={() => sposta(-1)}>
             <Icona nome="indietro" />
           </button>
-          <button type="button" onClick={() => setMese({ anno: oggi.getFullYear(), mese: oggi.getMonth() + 1 })}>
-            Oggi
-          </button>
           <button type="button" aria-label="Mese successivo" onClick={() => sposta(1)}>
             <Icona nome="avanti" />
+          </button>
+          {/* "Oggi" dopo le frecce, come in Serata e Prenotazioni. */}
+          <button type="button" onClick={() => setMese({ anno: oggi.getFullYear(), mese: oggi.getMonth() + 1 })}>
+            Oggi
           </button>
         </div>
       </header>

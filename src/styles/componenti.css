@@ -527,6 +527,11 @@ legend {
   padding-block: var(--spazio-2);
 }
 
+/* Sul tablet il corpo non conta: i campi stanno nella riga come prima. Sul telefono si chiude (telefono.css). */
+.impostazioni-serata__corpo {
+  display: contents;
+}
+
 .impostazioni-serata .campo {
   flex-direction: row;
   align-items: center;
@@ -1732,7 +1737,8 @@ button.azione-testo {
 
 .piantina .tavolo--prenotato .piantina__nome,
 .piantina .tavolo--prenotato .piantina__nota,
-.piantina--modifica .tavolo--libero .piantina__nome {
+.piantina--modifica .tavolo--libero .piantina__nome,
+.piantina--modifica .tavolo--libero .piantina__nota {
   fill: var(--tavolo-testo);
 }
 
@@ -2873,6 +2879,21 @@ button.riga-agenda__modifica {
   border-color: var(--bordo-forte);
 }
 
+/* Freccia: fa capire che "Altro" si apre. */
+.menu-altro > summary::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin-left: var(--spazio-2);
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+}
+
+.menu-altro[open] > summary::after {
+  transform: translateY(2px) rotate(-135deg);
+}
+
 .menu-altro__voci {
   position: absolute;
   right: 0;
@@ -2993,4 +3014,57 @@ button.riga-agenda__modifica {
 
 .da-disporre__scelta p {
   margin: 0 0 var(--spazio-2);
+}
+
+/* "Disponi i tavoli": come nella Piantina della Serata, liberi neutri e presi nel turno di legno. */
+.editor-piantina--turno .piantina--modifica .tavolo--libero .piantina__piano {
+  fill: var(--tavolo-libero);
+  stroke: var(--rovere);
+}
+
+.editor-piantina--turno .piantina--modifica .tavolo--libero .piantina__nome,
+.editor-piantina--turno .piantina--modifica .tavolo--libero .piantina__nota {
+  fill: var(--testo-primario);
+}
+
+/* Le schede delle sale non si stringono: se non ci stanno, scorrono di lato (prima si accavallavano). */
+.schede-sale__voce {
+  flex: none;
+}
+
+/* "Annulla l'ultima modifica" resta in vista mentre il pannello scorre. */
+.editor-piantina .pannello > .azioni:first-child {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: 0;
+  padding-bottom: var(--spazio-2);
+  background: var(--sfondo);
+}
+
+.azioni--in-fondo {
+  margin-top: var(--spazio-4);
+}
+
+/* Serate future: c'è solo "Modifica", che sta accanto alle persone invece che su una riga sua. */
+.scheda-prenotazione__corpo--in-riga {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--spazio-2);
+}
+
+.scheda-prenotazione__corpo--in-riga .scheda-prenotazione__note {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.scheda-prenotazione__corpo--in-riga .azioni {
+  flex: none;
+  margin: 0;
+}
+
+.colonne-serata .scheda-prenotazione__corpo--in-riga .azioni--piccole button {
+  flex: none;
 }

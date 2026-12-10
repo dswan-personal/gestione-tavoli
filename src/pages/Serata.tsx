@@ -249,20 +249,25 @@ export function Serata() {
           <button type="button" class="primario solo-largo" disabled={!pronti} onClick={nuovaPrenotazione}>
             Nuova prenotazione
           </button>
-          {/* Sul telefono le azioni meno frequenti stanno in "Altro", così i tasti restano su una riga. */}
-          <details class="menu-altro solo-telefono" ref={menuAltro}>
-            <summary>Altro</summary>
-            <div class="menu-altro__voci">
-              {oggi && (
+          {/* Sul telefono le azioni meno frequenti stanno in "Altro", così i tasti restano su una riga. Fuori da oggi
+              resta solo "Disponi i tavoli": allora il tasto è diretto, senza menu. */}
+          {oggi ? (
+            <details class="menu-altro solo-telefono" ref={menuAltro}>
+              <summary>Altro</summary>
+              <div class="menu-altro__voci">
                 <button type="button" disabled={!pronti} onClick={() => dalMenu(senzaPrenotazione)}>
                   Senza prenotazione
                 </button>
-              )}
-              <button type="button" disabled={!pronti} onClick={() => dalMenu(() => setSaleAperte(true))}>
-                Disponi i tavoli
-              </button>
-            </div>
-          </details>
+                <button type="button" disabled={!pronti} onClick={() => dalMenu(() => setSaleAperte(true))}>
+                  Disponi i tavoli
+                </button>
+              </div>
+            </details>
+          ) : (
+            <button type="button" class="solo-telefono" aria-label="Disponi i tavoli" disabled={!pronti} onClick={() => setSaleAperte(true)}>
+              Disponi
+            </button>
+          )}
         </div>
       </header>
 
@@ -417,7 +422,7 @@ export function Serata() {
               key={`${data}:${apertaId ?? ''}`}
               dati={dati}
               sale={sale}
-              noteSale={new Map(sale.filter((x) => salaDispostaPerSerata(serata, x.id)).map((x) => [x.id, 'solo stasera']))}
+              noteSale={new Map(sale.filter((x) => salaDispostaPerSerata(serata, x.id)).map((x) => [x.id, 'solo questa sera']))}
               turnoIniziale={turno}
               sceltaIniziale={apertaId ?? undefined}
               ritardo={oggi ? (p) => minutiRitardo(p, adesso) : undefined}
@@ -550,7 +555,7 @@ function SchedaPrenotazione({ p, posto, ritardo, onTavolo, onStato, onModifica }
           <span class={classeTavolo}>{tavolo}</span>
         )}
       </div>
-      <div class="scheda-prenotazione__corpo">
+      <div class={`scheda-prenotazione__corpo${onStato ? '' : ' scheda-prenotazione__corpo--in-riga'}`}>
         <p class="scheda-prenotazione__note">
           <strong>{testoPersone(p)}</strong>
           {p.tuttaSera && ' · tutta la sera'}

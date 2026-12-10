@@ -23,6 +23,7 @@ export function Prenotazioni() {
   const [dati, setDati] = useState<DatiGiorno | null>(null);
   const [errore, setErrore] = useState<string | null>(null);
   const [modulo, setModulo] = useState<Modulo>(null);
+  const [impostazioniAperte, setImpostazioniAperte] = useState(false);
   const [vista, setVista] = useState<Vista>('elenco');
   /** Prenotazione da aprire sulla piantina dei tavoli (es. dopo il modulo, per ingrandire il tavolo a mano). */
   const [sceltaPiantina, setSceltaPiantina] = useState<string | null>(null);
@@ -118,7 +119,7 @@ export function Prenotazioni() {
           </span>
         </div>
         <div class="azioni">
-          <button type="button" disabled={!pronti} onClick={() => setImporta(true)}>
+          <button type="button" class="solo-largo" disabled={!pronti} onClick={() => setImporta(true)}>
             Importa dall'agenda
           </button>
           <button type="button" class="primario" disabled={!pronti} onClick={() => setModulo({ tipo: 'nuova' })}>
@@ -155,6 +156,19 @@ export function Prenotazioni() {
 
       {pronti && (
       <div class="scheda impostazioni-serata">
+        {/* Sul telefono le impostazioni della serata stanno chiuse in una riga, così la lista parte più in alto. */}
+        <button
+          type="button"
+          class="solo-telefono impostazioni-serata__apri"
+          aria-expanded={impostazioniAperte}
+          onClick={() => setImpostazioniAperte((a) => !a)}
+        >
+          <span>
+            {serata.doppioTurno ? `Doppio turno · ${serata.inizioTurno1} / ${serata.inizioTurno2}` : 'Un turno solo'}
+            {haSalaSotto && serata.salaSottoAperta ? ' · tavoloni aperta' : ''}
+          </span>
+        </button>
+        <div class={`impostazioni-serata__corpo${impostazioniAperte ? ' impostazioni-serata__corpo--aperto' : ''}`}>
         <label class="campo-spunta">
           <input
             type="checkbox"
@@ -242,6 +256,10 @@ export function Prenotazioni() {
             </span>
           </label>
         )}
+        <button type="button" class="solo-telefono" onClick={() => setImporta(true)}>
+          Importa dall'agenda
+        </button>
+        </div>
       </div>
       )}
 

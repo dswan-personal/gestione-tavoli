@@ -208,3 +208,9 @@ L'app si usa anche dal telefono (richiesta del titolare, 2026-12-06). Le regole 
 - **Menu in basso sul telefono:** 12 px, etichette brevi dove servono («Prenot.», «Impost.»); il nome intero
   resta per il lettore di schermo.
 - **Contatori:** «tavoli liberi» senza il totale, che cambia tra i turni con i tavoli uniti.
+
+- **Serate future e «stasera»:** nei testi si dice «questa sera», che vale anche guardando un'altra data.
+- **Tavoli presi in «Disponi i tavoli»:** come nella Piantina, liberi neutri e presi nel turno di legno; i tavoli
+  della prenotazione scelta tratteggiati («Proposto»). Un'azione che va contro un avviso (posti insufficienti) è
+  neutra e chiede conferma («Assegna lo stesso»).
+- **Azioni di massa distruttive** («Togli tutti i tavoli») in fondo al pannello, neutre, con conferma.

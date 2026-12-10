@@ -6,6 +6,7 @@ import { useState } from 'preact/hooks';
 import { getDati, type Id, type Prenotazione, type Sala } from '../data';
 import { conflitti, daAssegnare, nelTurno, occupaTavoli, postiCombinazione, postiRichiesti, turniDi } from '../logic/assegnazioneTavoli';
 import { nomeTavoli, testoPersone, type DatiGiorno } from './giorno';
+import { PulsanteConferma } from './PulsanteConferma';
 
 interface Props {
   dati: DatiGiorno;
@@ -17,14 +18,16 @@ interface Props {
   esegui: (azione: () => Promise<void>) => Promise<boolean>;
   /** Dopo un'assegnazione: toglie la selezione dalla piantina. */
   onAssegnato: () => void;
+  /** La prenotazione scelta (la tiene "Disponi i tavoli", che ne evidenzia i tavoli sulla piantina). */
+  sceltaId: Id | null;
+  onScegli: (id: Id | null) => void;
 }
 
 function testoPosti(ideali: number, max: number): string {
   return ideali === max ? `${max} posti` : `${ideali} posti (fino a ${max})`;
 }
 
-export function PrenotazioniDaDisporre({ dati, sala, turno, selezionati, esegui, onAssegnato }: Props) {
-  const [sceltaId, setSceltaId] = useState<Id | null>(null);
+export function PrenotazioniDaDisporre({ dati, sala, turno, selezionati, esegui, onAssegnato, sceltaId, onScegli: setSceltaId }: Props) {
   const [esito, setEsito] = useState<string | null>(null);
 
   const idsSala = new Set(dati.tavoli.filter((t) => t.salaId === sala.id).map((t) => t.id));
@@ -57,6 +60,8 @@ export function PrenotazioniDaDisporre({ dati, sala, turno, selezionati, esegui,
 
   const riga = (p: Prenotazione) => {
     const posto = p.tavoliIds.length > 0 ? nomeTavoli(p.tavoliIds, dati, turno) : null;
+    // Come nella Piantina della Serata: l'avviso sulla riga se i tavoli non bastano.
+    const pochi = p.tavoliIds.length > 0 && postiCombinazione(p.tavoliIds, dati.tavoli, dati.unioni, dati.sale).max < postiRichiesti(p);
     return (
       <li key={p.id}>
         <button
@@ -77,7 +82,10 @@ export function PrenotazioniDaDisporre({ dati, sala, turno, selezionati, esegui,
               {bloccata(p) && ' · dal 1° turno'}
             </span>
           </span>
-          <span class={`riga-da-disporre__tavolo${posto ? '' : ' riga-da-disporre__tavolo--manca'}`}>{posto ?? 'senza'}</span>
+          <span class={`riga-da-disporre__tavolo${posto ? '' : ' riga-da-disporre__tavolo--manca'}`}>
+            {posto ?? 'Senza tavolo'}
+            {pochi && <span class="avviso-errore"> · posti insufficienti</span>}
+          </span>
         </button>
       </li>
     );
@@ -110,14 +118,25 @@ export function PrenotazioniDaDisporre({ dati, sala, turno, selezionati, esegui,
             </p>
           )}
           <div class="azioni">
-            <button
-              type="button"
-              class="primario"
-              disabled={tavoliScelti.length === 0 || occupanti.length > 0}
-              onClick={() => void salva(scelta, tavoliScelti, `${scelta.nome}: tavolo ${nomeTavoli(tavoliScelti, dati, turno)}.`)}
-            >
-              Assegna
-            </button>
+            {posti && posti.max < servono && occupanti.length === 0 ? (
+              // Posti che non bastano: si può fare lo stesso (sedie in più), ma lo si conferma.
+              <PulsanteConferma
+                classe=""
+                etichetta="Assegna lo stesso"
+                domanda={`Al tavolo ${nomeTavoli(tavoliScelti, dati, turno)} ci stanno ${posti.max} persone, ${scelta.nome} sono ${servono}. Assegnarlo lo stesso?`}
+                conferma="Sì, assegna"
+                onConferma={() => void salva(scelta, tavoliScelti, `${scelta.nome}: tavolo ${nomeTavoli(tavoliScelti, dati, turno)}.`)}
+              />
+            ) : (
+              <button
+                type="button"
+                class="primario"
+                disabled={tavoliScelti.length === 0 || occupanti.length > 0}
+                onClick={() => void salva(scelta, tavoliScelti, `${scelta.nome}: tavolo ${nomeTavoli(tavoliScelti, dati, turno)}.`)}
+              >
+                Assegna
+              </button>
+            )}
             {scelta.tavoliIds.length > 0 && (
               <button type="button" onClick={() => void salva(scelta, [], `${scelta.nome} è di nuovo senza tavolo.`)}>
                 Togli il tavolo
@@ -137,13 +156,22 @@ export function PrenotazioniDaDisporre({ dati, sala, turno, selezionati, esegui,
         </p>
       )}
 
-      <h3 class="da-disporre__gruppo">Senza tavolo · {senza.length}</h3>
-      {senza.length === 0 ? <p class="sottotitolo">Hanno tutti un tavolo.</p> : <ul class="da-disporre__lista">{senza.map(riga)}</ul>}
+      {/* Stessi titoli e testi delle liste della Piantina della Serata. */}
+      <h3 class="titolo-sezione">Senza tavolo · {senza.length}</h3>
+      {senza.length === 0 ? (
+        <p class="sottotitolo">Tutte le prenotazioni di questo turno hanno un tavolo.</p>
+      ) : (
+        <ul class="da-disporre__lista">{senza.map(riga)}</ul>
+      )}
 
-      <h3 class="da-disporre__gruppo">
-        In {sala.nome.toLowerCase()} · {inSala.length}
+      <h3 class="titolo-sezione">
+        Con il tavolo · {sala.nome} · {inSala.length}
       </h3>
-      {inSala.length === 0 ? <p class="sottotitolo">Nessuna prenotazione in questa sala.</p> : <ul class="da-disporre__lista">{inSala.map(riga)}</ul>}
+      {inSala.length === 0 ? (
+        <p class="sottotitolo">Nessuna prenotazione di questo turno in questa sala.</p>
+      ) : (
+        <ul class="da-disporre__lista">{inSala.map(riga)}</ul>
+      )}
     </section>
   );
 }

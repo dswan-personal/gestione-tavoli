@@ -67,7 +67,11 @@ export function Statistiche() {
             <Numero valore={s.mediaPersone.toLocaleString('it-IT')} etichetta="persone per prenotazione" />
             <Numero
               valore={`${s.percentualeNonPresentati}%`}
-              etichetta={`non presentati (${s.nonPresentati})`}
+              etichetta={
+                s.nonPresentati === 0
+                  ? 'non presentati'
+                  : `non presentati · ${s.nonPresentati === 1 ? '1 prenotazione' : `${s.nonPresentati} prenotazioni`}`
+              }
             />
             {s.durataMedia && <Numero valore={testoDurata(s.durataMedia.minuti)} etichetta="a tavola in media" />}
           </div>

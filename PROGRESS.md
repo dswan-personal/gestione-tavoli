@@ -983,3 +983,26 @@ non la usa mai (né il tasto, né l'importazione dall'agenda, né il controllo n
   il tavolo o i tavoli da unire (i doppi si prendono interi), «Assegna» le dà quei tavoli; «Togli il tavolo».
   Mostra posti e «stretti»/«posti insufficienti»; non assegna tavoli già occupati nel turno. Chi resta tutta la
   sera, nel 2° turno, non si tocca (si sistema dal 1°). Scelta del titolare: vedere e assegnare lì.
+
+## Terza revisione impeccable (2026-12-11) e correzioni («correggi tutto» del titolare)
+
+- Revisione: 29/40 (seconda 30/40), perso un punto per i numeri diversi in «Disponi i tavoli». Misure: pagine
+  pulite (contrasto, testi tagliati, bersagli, nomi accessibili), problemi solo sulle piantine.
+- «Disponi i tavoli»: la piantina usa i numeri del turno (`numeriTurno`, gli stessi della lista e della
+  Piantina); i tavoli presi nel turno si vedono «prenotati» (legno) e i liberi neutri; i tavoli della
+  prenotazione scelta sono tratteggiati; con posti che non bastano «Assegna lo stesso» neutro con conferma;
+  «Annulla l'ultima modifica» resta in cima al pannello; nomi scuri sul legno (prima crema, contrasto 2).
+  Sul telefono il riquadro per assegnare sta fisso in basso.
+- Liste «Senza tavolo / Con il tavolo» con gli stessi titoli, testi e avviso «posti insufficienti» ovunque.
+- Prenotazioni → Tavoli: «Togli i tavoli…» in fondo al pannello e neutri (con la conferma).
+- Schede delle sale che scorrono di lato senza accavallarsi; «Oggi» dopo le frecce anche in Calendario e
+  Prenotazioni sul telefono; «questa sera» al posto di «stasera» (vale anche per le serate future).
+- Modulo: il tasto del turno corrispondente all'orario è evidenziato. Statistiche: «non presentati · N
+  prenotazioni» solo se ce ne sono.
+- Telefono: fuori da oggi il tasto «Disponi» diretto al posto di «Altro» (che ha la freccia); sulle serate
+  future «Modifica» accanto alle persone; in Prenotazioni impostazioni della serata chiuse in una riga e
+  «Importa» lì dentro (prima prenotazione a 415 px, prima circa 650).
+- Piantina: sui tavoli pronti per il 2° turno l'orario prima del nome; scritte degli ambienti grandi quanto
+  ci stanno (18–32); descrizioni per il lettore di schermo «Tavolo 9, di solito 8».
+- Restano: numeri dei tavoli piccoli nella piantina di «Disponi» sul telefono, bersagli dei tavoli < 44 px
+  sulle piantine (dipendono dallo zoom), selettore del turno `button` nella Serata e `tab` nella Piantina.

@@ -7,8 +7,8 @@ import { getDati, type Id } from '../data';
 import { salaDispostaPerSerata } from '../logic/disposizione';
 import { dimenticaModifiche, EditorPiantina, operazioniSerata } from './EditorPiantina';
 import { messaggioErrore } from './errori';
-import { decorazioniPiantina, sedieTurno, titoloData, type DatiGiorno } from './giorno';
-import { nelTurno, occupaTavoli } from '../logic/assegnazioneTavoli';
+import { decorazioniPiantina, numeriTurno, sedieTurno, titoloData, type DatiGiorno } from './giorno';
+import { nelTurno, occupaTavoli, tavoliOccupati } from '../logic/assegnazioneTavoli';
 import { SedieFuori } from './SedieFuori';
 import { PulsanteConferma } from './PulsanteConferma';
 import { SchedeSale } from './SchedeSale';
@@ -26,8 +26,11 @@ export function SaleSerata({ dati, onCambiato, onChiudi }: Props) {
   const [turnoDisponi, setTurnoDisponi] = useState<1 | 2>(1);
   /** Tavoli selezionati in "Disponi i tavoli": "Fine" (ed Esc) prima chiudono la selezione, poi la piantina. */
   const [selezionati, setSelezionati] = useState<Id[]>([]);
+  /** Prenotazione scelta nella lista: i suoi tavoli si vedono tratteggiati sulla piantina. */
+  const [sceltaId, setSceltaId] = useState<Id | null>(null);
   const fine = () => {
     if (selezionati.length > 0) setSelezionati([]);
+    else if (sceltaId) setSceltaId(null);
     else onChiudi();
   };
   const [salaId, setSalaId] = useState<Id>(dati.sale[0]?.id ?? '');
@@ -58,7 +61,7 @@ export function SaleSerata({ dati, onCambiato, onChiudi }: Props) {
   }
 
   const sala = dati.sale.find((s) => s.id === salaId) ?? dati.sale[0];
-  const note = new Map(dati.sale.filter((s) => salaDispostaPerSerata(dati.serata, s.id)).map((s) => [s.id, 'solo stasera']));
+  const note = new Map(dati.sale.filter((s) => salaDispostaPerSerata(dati.serata, s.id)).map((s) => [s.id, 'solo questa sera']));
   const disposta = sala ? salaDispostaPerSerata(dati.serata, sala.id) : false;
 
   const turni: (1 | 2)[] = dati.serata.doppioTurno ? [1, 2] : [1];
@@ -71,7 +74,7 @@ export function SaleSerata({ dati, onCambiato, onChiudi }: Props) {
   const sceltaTurno = dati.serata.doppioTurno && (
     <div class="schede-sale" role="tablist" aria-label="Turno">
       {turni.map((t) => (
-        <button key={t} type="button" role="tab" class="schede-sale__voce" aria-selected={turnoVisto === t} onClick={() => setTurnoDisponi(t)}>
+        <button key={t} type="button" role="tab" class="schede-sale__voce" aria-selected={turnoVisto === t} onClick={() => { setTurnoDisponi(t); setSceltaId(null); }}>
           {t}° turno · {t === 1 ? dati.serata.inizioTurno1 : dati.serata.inizioTurno2}
         </button>
       ))}
@@ -83,7 +86,7 @@ export function SaleSerata({ dati, onCambiato, onChiudi }: Props) {
 
   const tornaASempre = sala && (
     <div class="scheda scheda-ripristino">
-      <h2>{disposta ? 'Disposta solo per stasera' : 'Piantina di sempre'}</h2>
+      <h2>{disposta ? 'Disposta solo per questa sera' : 'Piantina di sempre'}</h2>
       <p class="sottotitolo">
         {disposta
           ? `Le modifiche di ${sala.nome} valgono solo per ${titoloData(dati.data)}.`
@@ -98,7 +101,7 @@ export function SaleSerata({ dati, onCambiato, onChiudi }: Props) {
         <div class="azioni">
           <PulsanteConferma
             etichetta="Torna alla piantina di sempre"
-            domanda={`Rimettere ${sala.nome} come sempre per questa serata? Chi è su un tavolo aggiunto stasera torna senza tavolo.`}
+            domanda={`Rimettere ${sala.nome} come sempre per questa serata? Chi è su un tavolo aggiunto per questa sera torna senza tavolo.`}
             conferma="Sì, torna come sempre"
             onConferma={() =>
               void esegui(async () => {
@@ -138,6 +141,7 @@ export function SaleSerata({ dati, onCambiato, onChiudi }: Props) {
               note={note}
               onCambia={(id) => {
                 setSalaId(id);
+                setSceltaId(null);
                 setSelezionati([]);
                 setErrore(null);
                 setAvviso(null);
@@ -165,9 +169,14 @@ export function SaleSerata({ dati, onCambiato, onChiudi }: Props) {
                   {tornaASempre}
                 </>
               }
+              numeri={numeriTurno(dati, turnoVisto)}
+              occupati={new Set(tavoliOccupati(dati.prenotazioni, turnoVisto).keys())}
+              evidenziati={new Set(dati.prenotazioni.find((p) => p.id === sceltaId)?.tavoliIds ?? [])}
               sempre={
                 <PrenotazioniDaDisporre
                   key={`${sala.id}:${turnoVisto}`}
+                  sceltaId={sceltaId}
+                  onScegli={setSceltaId}
                   dati={dati}
                   sala={sala}
                   turno={turnoVisto}

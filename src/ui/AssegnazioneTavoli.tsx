@@ -228,7 +228,8 @@ export function AssegnazioneTavoli(props: Props) {
               ? 'ritardo'
               : 'prenotato',
       );
-      note.set(t.id, nomeSulTavolo(occ.nome, 10));
+      // Sui tavoli già pronti per il 2° turno si vede anche l'orario: non sono clienti del 1° turno.
+      note.set(t.id, dopoAndatiVia.has(t.id) && !occupanti.has(t.id) ? `${occ.ora} ${nomeSulTavolo(occ.nome, 8)}` : nomeSulTavolo(occ.nome, 10));
       // Chi resta dal 1° turno si sposta dal 1° turno.
       if (!restaDal1(occ)) trascinabili.add(t.id);
     } else if (liberiScelti.includes(t.id)) {
@@ -576,7 +577,7 @@ export function AssegnazioneTavoli(props: Props) {
                 ? `Tocca un tavolo libero per ${scelta.nome}: quelli adatti sono evidenziati.`
                 : `Per spostare ${scelta.nome} trascina il suo tavolo su un altro (su uno occupato si scambiano). Tocca fuori per chiudere.`
             : 'Tocca un tavolo per vedere la sua prenotazione. Per spostare o scambiare trascina un tavolo su un altro; chi è senza tavolo si trascina dalla maniglia.'}
-          {numeriCambiati && ' I numeri sono quelli di stasera: cambiano con i tavoli uniti.'}
+          {numeriCambiati && ' I numeri sono quelli di questa serata: cambiano con i tavoli uniti.'}
         </p>
         {sala && tavoliSala.length === 0 ? (
           <p class="segnaposto">La piantina di questa sala non è ancora disegnata.</p>
@@ -715,42 +716,6 @@ export function AssegnazioneTavoli(props: Props) {
               Assegna sala principale e saletta ({tutteDaAssegnare.length})
             </button>
           )}
-          {sala && daTogliereSala.length > 0 && (
-            <PulsanteConferma
-              etichetta={`Togli i tavoli della ${nomeSalaMinuscolo(sala.nome)}`}
-              domanda={`Togliere il tavolo a ${
-                daTogliereSala.length === 1 ? '1 prenotazione' : `${daTogliereSala.length} prenotazioni`
-              } della ${nomeSalaMinuscolo(sala.nome)}? Tornano "senza tavolo". Chi è già arrivato resta al suo tavolo; le altre sale non cambiano.`}
-              conferma="Sì, togli i tavoli"
-              disabled={occupato}
-              onConferma={() => {
-                setSceltaId(null);
-                setUnisci(false);
-                void salvaTutte(
-                  daTogliereSala.map((p) => ({ ...p, tavoliIds: [], salaId: undefined })),
-                  daTogliereSala.length === 1 ? 'Tolto il tavolo a 1 prenotazione.' : `Tolti i tavoli a ${daTogliereSala.length} prenotazioni.`,
-                );
-              }}
-            />
-          )}
-          {daTogliere.length > 0 && (
-            <PulsanteConferma
-              etichetta="Togli tutti i tavoli"
-              domanda={`Togliere il tavolo a ${
-                daTogliere.length === 1 ? '1 prenotazione' : `${daTogliere.length} prenotazioni`
-              } di questa serata? Tornano tutte "senza tavolo". Chi è già arrivato resta al suo tavolo.`}
-              conferma="Sì, togli i tavoli"
-              disabled={occupato}
-              onConferma={() => {
-                setSceltaId(null);
-                setUnisci(false);
-                void salvaTutte(
-                  daTogliere.map((p) => ({ ...p, tavoliIds: [], salaId: undefined })),
-                  daTogliere.length === 1 ? 'Tolto il tavolo a 1 prenotazione.' : `Tolti i tavoli a ${daTogliere.length} prenotazioni.`,
-                );
-              }}
-            />
-          )}
         </div>
         )}
 
@@ -792,6 +757,49 @@ export function AssegnazioneTavoli(props: Props) {
               ))}
             </ul>
           </section>
+        )}
+        {/* "Togli i tavoli…" in fondo e neutri (la conferma resta): non sono la prima cosa da vedere (revisione 2026-12-11). */}
+        {props.azioniDiMassa !== false && (sala && daTogliereSala.length > 0 || daTogliere.length > 0) && (
+          <div class="azioni azioni--in-fondo">
+          {sala && daTogliereSala.length > 0 && (
+            <PulsanteConferma
+              classe=""
+              etichetta={`Togli i tavoli della ${nomeSalaMinuscolo(sala.nome)}`}
+              domanda={`Togliere il tavolo a ${
+                daTogliereSala.length === 1 ? '1 prenotazione' : `${daTogliereSala.length} prenotazioni`
+              } della ${nomeSalaMinuscolo(sala.nome)}? Tornano "senza tavolo". Chi è già arrivato resta al suo tavolo; le altre sale non cambiano.`}
+              conferma="Sì, togli i tavoli"
+              disabled={occupato}
+              onConferma={() => {
+                setSceltaId(null);
+                setUnisci(false);
+                void salvaTutte(
+                  daTogliereSala.map((p) => ({ ...p, tavoliIds: [], salaId: undefined })),
+                  daTogliereSala.length === 1 ? 'Tolto il tavolo a 1 prenotazione.' : `Tolti i tavoli a ${daTogliereSala.length} prenotazioni.`,
+                );
+              }}
+            />
+          )}
+          {daTogliere.length > 0 && (
+            <PulsanteConferma
+              classe=""
+              etichetta="Togli tutti i tavoli"
+              domanda={`Togliere il tavolo a ${
+                daTogliere.length === 1 ? '1 prenotazione' : `${daTogliere.length} prenotazioni`
+              } di questa serata? Tornano tutte "senza tavolo". Chi è già arrivato resta al suo tavolo.`}
+              conferma="Sì, togli i tavoli"
+              disabled={occupato}
+              onConferma={() => {
+                setSceltaId(null);
+                setUnisci(false);
+                void salvaTutte(
+                  daTogliere.map((p) => ({ ...p, tavoliIds: [], salaId: undefined })),
+                  daTogliere.length === 1 ? 'Tolto il tavolo a 1 prenotazione.' : `Tolti i tavoli a ${daTogliere.length} prenotazioni.`,
+                );
+              }}
+            />
+          )}
+          </div>
         )}
       </aside>
 

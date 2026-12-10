@@ -226,6 +226,15 @@ interface Props {
   storia: string;
   /** Solo per la serata: la sala ha già una disposizione solo per questa sera. */
   disposta?: boolean;
+  /**
+   * Solo per la serata: i numeri del turno (con i tavoli uniti per le prenotazioni), gli stessi della Piantina e
+   * della lista delle prenotazioni. Senza, i numeri delle file come nella pagina Tavoli.
+   */
+  numeri?: ReadonlyMap<Id, string>;
+  /** Solo per la serata: tavoli già presi nel turno (si vedono "prenotati"). */
+  occupati?: ReadonlySet<Id>;
+  /** Solo per la serata: tavoli della prenotazione scelta nella lista (si vedono "proposti", tratteggiati). */
+  evidenziati?: ReadonlySet<Id>;
 }
 
 function numero(v: string): number {
@@ -333,7 +342,19 @@ export function EditorPiantina(props: Props) {
   }
 
   const stati = new Map<Id, StatoTavolo>();
-  for (const t of tavoliSala) stati.set(t.id, !t.attivo ? 'inattivo' : sel.includes(t.id) ? 'selezionato' : 'libero');
+  for (const t of tavoliSala)
+    stati.set(
+      t.id,
+      !t.attivo
+        ? 'inattivo'
+        : sel.includes(t.id)
+          ? 'selezionato'
+          : props.evidenziati?.has(t.id)
+            ? 'proposto'
+            : props.occupati?.has(t.id)
+              ? 'prenotato'
+              : 'libero',
+    );
 
   /**
    * Toccare un tavolo unito ad altri (doppio, unione attaccata, tavoli di una prenotazione) seleziona tutto il
@@ -346,7 +367,7 @@ export function EditorPiantina(props: Props) {
     );
   }
 
-  const numeri = numeriDelleFile(tavoli, [], FILE_NUMERATE);
+  const numeri = props.numeri ?? numeriDelleFile(tavoli, [], FILE_NUMERATE);
   /** Il numero di un blocco di tavoli uniti, uno solo: quello dei camerieri, o il nome dell'unione, o il primo. */
   function numeroDelBlocco(ids: Id[]): string {
     const membri = tavoliSala.filter((t) => ids.includes(t.id)).sort((a, b) => a.ordine - b.ordine);
@@ -399,7 +420,7 @@ export function EditorPiantina(props: Props) {
   const nonAttivi = tavoliSala.some((t) => !t.attivo);
 
   return (
-    <div class="layout-piantina editor-piantina">
+    <div class={`layout-piantina editor-piantina${props.occupati ? ' editor-piantina--turno' : ''}`}>
       <div class="editor-piantina__piantina">
         {sopra}
         <p class="suggerimento">
@@ -428,7 +449,14 @@ export function EditorPiantina(props: Props) {
             etichetta={`Modifica la piantina: ${sala.nome}`}
           />
         </ContenitorePiantina>
-        <Legenda stati={['selezionato', ...(nonAttivi ? (['inattivo'] as const) : [])]} />
+        <Legenda
+          stati={[
+            ...(props.occupati ? (['libero', 'prenotato'] as const) : []),
+            ...(props.evidenziati && props.evidenziati.size > 0 ? (['proposto'] as const) : []),
+            'selezionato',
+            ...(nonAttivi ? (['inattivo'] as const) : []),
+          ]}
+        />
       </div>
 
       <aside class="pannello" aria-live="polite">
@@ -607,7 +635,7 @@ function ModificaTavolo({
           {tavolo.attivo ? 'Disattiva' : 'Riattiva'}
         </button>
         <PulsanteConferma
-          etichetta={perSempre ? 'Elimina' : 'Togli per stasera'}
+          etichetta={perSempre ? 'Elimina' : 'Togli per questa sera'}
           domanda={`${perSempre ? 'Eliminare' : 'Togliere per questa serata'} il tavolo ${tavolo.nome}?${
             frequenti.length ? ` ${perSempre ? 'Verrà eliminata' : 'Si toglie'} anche l'unione ${frequenti.join(', ')}.` : ''
           }`}
@@ -750,7 +778,7 @@ function ModificaComposto(p: {
           />
         )}
         <PulsanteConferma
-          etichetta={p.perSempre ? 'Elimina' : 'Togli per stasera'}
+          etichetta={p.perSempre ? 'Elimina' : 'Togli per questa sera'}
           domanda={`${p.perSempre ? 'Eliminare' : 'Togliere per questa serata'} il tavolo ${p.numero} (${membri.length} tavoli)?`}
           conferma={p.perSempre ? 'Sì, elimina' : 'Sì, togli'}
           onConferma={() => void p.esegui(() => p.operazioni.eliminaTavoli(membri.map((t) => t.id))).then((ok) => ok && p.onEliminato())}

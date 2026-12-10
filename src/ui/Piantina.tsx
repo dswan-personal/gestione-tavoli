@@ -586,6 +586,8 @@ export function Piantina(p: Props) {
               // In orizzontale le scritte si raddrizzano, tranne quelle degli elementi larghi (es. l'ingresso),
               // che diventano verticali come l'elemento.
               class={el.larghezza > el.altezza * 1.5 ? undefined : 'piantina__testo-raddrizza'}
+              // Più grandi possibile dentro l'elemento (prima 18, sullo schermo 6–7 px): fino a 32.
+              style={{ fontSize: `${dimensioneEtichetta(el)}px` }}
               x={el.x + el.larghezza / 2}
               y={el.y + el.altezza / 2}
               transform={
@@ -644,11 +646,15 @@ export function Piantina(p: Props) {
         const disab = p.disabilitati?.has(t.id) ?? false;
         const nascondiNome = inDoppioIntero.has(t.id) || inGruppo.has(t.id) || inUnitaNumerata.has(t.id);
         const u = standardDi.get(t.id);
-        const nomeLeggibile = p.numeri?.has(t.id)
-          ? `${nomeDi(t)} (${t.nome})`
-          : u && nascondiNome
-            ? `${u.nome} (${t.nome})`
-            : t.nome;
+        // Per il lettore di schermo: il numero che si vede e, se è diverso, quello di sempre.
+        const nomeLeggibile =
+          p.numeri?.has(t.id) && nomeDi(t) !== t.nome
+            ? `${nomeDi(t)}, di solito ${t.nome}`
+            : u && nascondiNome
+              ? `${u.nome}, parte ${t.nome}`
+              : p.numeri?.has(t.id)
+                ? nomeDi(t)
+                : t.nome;
         return (
           <g
             key={t.id}
@@ -1004,4 +1010,13 @@ export function ContenitorePiantina({ children }: { children: ComponentChildren 
 function notaCheSta(nota: string, larghezza: number): string {
   const massimo = Math.max(3, Math.floor((larghezza - 8) / 12));
   return nota.length > massimo ? nota.slice(0, massimo) : nota;
+}
+
+/** Dimensione della scritta di un elemento (bar, ingresso…): quanto ci sta lungo il lato lungo, tra 18 e 32. */
+function dimensioneEtichetta(el: { larghezza: number; altezza: number; etichetta?: string }): number {
+  const verticale = el.altezza > el.larghezza * 1.5;
+  const lungo = verticale ? el.altezza : el.larghezza;
+  const corto = verticale ? el.larghezza : el.altezza;
+  const lettere = Math.max(1, el.etichetta?.length ?? 1);
+  return Math.round(Math.max(18, Math.min(32, (lungo - 12) / (lettere * 0.6), corto * 0.7)));
 }

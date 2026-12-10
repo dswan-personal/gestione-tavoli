@@ -458,10 +458,10 @@ export function ModuloPrenotazione({ dati, iniziale, predefiniti, onChiudi, onSa
           </div>
           {dati.serata.doppioTurno && (
             <div class="azioni azioni--piccole">
-              <button type="button" onClick={() => setOra(dati.serata.inizioTurno1)}>
+              <button type="button" aria-pressed={ora === dati.serata.inizioTurno1} onClick={() => setOra(dati.serata.inizioTurno1)}>
                 1° turno {dati.serata.inizioTurno1}
               </button>
-              <button type="button" onClick={() => setOra(dati.serata.inizioTurno2)}>
+              <button type="button" aria-pressed={ora === dati.serata.inizioTurno2} onClick={() => setOra(dati.serata.inizioTurno2)}>
                 2° turno {dati.serata.inizioTurno2}
               </button>
             </div>

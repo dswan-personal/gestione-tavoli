@@ -184,18 +184,13 @@
 }
 
 @media (max-width: 600px) {
-  /* Prenotazioni: titolo e "Oggi" sulla prima riga, frecce e data intera sulla seconda. */
+  /* Prenotazioni: il giorno sulla prima riga; frecce, data intera e "Oggi" (dopo le frecce, come altrove) sotto. */
   .barra-data {
-    grid-template-columns: var(--tocco-minimo) minmax(0, 1fr) var(--tocco-minimo);
+    grid-template-columns: var(--tocco-minimo) minmax(0, 1fr) var(--tocco-minimo) auto;
   }
   .barra-data__titolo {
-    grid-column: 1 / 3;
+    grid-column: 1 / -1;
     align-self: center;
-  }
-  .barra-data__oggi {
-    grid-column: 3;
-    grid-row: 1;
-    justify-self: end;
   }
   /* Orari dei turni: etichetta sopra e campo a tutta larghezza, così "20:00" si legge intero. */
   .impostazioni-serata .riga-campi {
@@ -248,8 +243,10 @@
   /* Frecce, Oggi, Piantina e Altro su una riga sola. */
   .pagina-serata .intestazione > .azioni {
     flex-wrap: nowrap;
+    gap: var(--spazio-1);
   }
-  .pagina-serata .menu-altro {
+  .pagina-serata .menu-altro,
+  .pagina-serata .intestazione > .azioni > button.solo-telefono {
     flex: 0 0 auto;
   }
   /* Contatori: tutti su una riga, numero sopra e etichetta breve sotto. */
@@ -299,5 +296,59 @@
     justify-content: center;
     gap: var(--spazio-1);
     white-space: nowrap;
+  }
+}
+
+@media (max-width: 600px) {
+  /* "Disponi i tavoli": con una prenotazione scelta, il riquadro per assegnare resta fisso in basso, così si
+     selezionano i tavoli nella piantina e si tocca "Assegna" senza scorrere fino alla lista. */
+  .da-disporre__scelta {
+    position: fixed;
+    left: var(--spazio-2);
+    right: var(--spazio-2);
+    bottom: calc(var(--spazio-2) + env(safe-area-inset-bottom, 0px));
+    z-index: 45;
+    background: var(--superficie);
+    box-shadow: 0 -4px 24px rgb(0 0 0 / 0.35);
+  }
+  .sale-serata:has(.da-disporre__scelta) {
+    padding-bottom: 220px;
+  }
+}
+
+@media (max-width: 600px) {
+  /* Prenotazioni: impostazioni della serata chiuse in una riga che si apre. */
+  .impostazioni-serata__corpo:not(.impostazioni-serata__corpo--aperto) {
+    display: none;
+  }
+  .impostazioni-serata__corpo {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spazio-3);
+    margin-top: var(--spazio-3);
+  }
+  .impostazioni-serata:has(.impostazioni-serata__corpo:not(.impostazioni-serata__corpo--aperto)) {
+    padding-top: var(--spazio-1);
+    padding-bottom: var(--spazio-1);
+  }
+  button.impostazioni-serata__apri {
+    width: 100%;
+    justify-content: space-between;
+    border: none;
+    background: transparent;
+    padding: 0;
+    text-align: left;
+  }
+  .impostazioni-serata__apri::after {
+    content: '';
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(-45deg);
+  }
+  .impostazioni-serata__apri[aria-expanded='true']::after {
+    transform: rotate(45deg);
   }
 }
