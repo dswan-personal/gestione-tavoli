@@ -107,7 +107,7 @@ Regole grafiche dell'app. Valgono per ogni pagina nuova e per ogni modifica alla
 - **Modulo prenotazione:** sotto il titolo sempre il giorno ("giovedì 17 dicembre").
 - **Conferme:** mai `confirm()` del browser: `PulsanteConferma` fa comparire la domanda nella pagina.
 - **Viste a tutto schermo** (es. "Modifica sale"): intestazione sottile con titolo, modi e "Fine". Esc chiude.
-- **Passa i dati (QR animati):** vista a tutto schermo; all'inizio due schede, «Da un dispositivo all'altro» (Manda / Ricevi) e «In tutti e due i sensi» (Scambia); poi un passo alla volta al centro (titolo numerato, codice o
+- **Passa i dati (QR animati):** vista a tutto schermo; all'inizio tre scelte grandi e neutre, uguali tra loro (Mando i dati / Ricevo i dati / Scambio in tutti e due i sensi), ognuna con una riga di spiegazione; in alto «Indietro» (dopo la scelta) e «Chiudi»/«Fine»; poi un passo alla volta al centro (titolo numerato, codice o
   fotocamera, una riga di spiegazione, un tasto principale). Il QR è sempre nero su bianco con il margine
   bianco, anche col tema scuro, il più grande possibile; sotto "Codice 2 di 5". Mentre si legge: "Letti 3
   codici su 5…" e una barra di avanzamento in terracotta.
@@ -178,3 +178,20 @@ L'app si usa anche dal telefono (richiesta del titolare, 2026-12-06). Le regole 
 - Effetti da videogioco: bagliori, neon, animazioni vistose (l'unica animazione lunga è quella d'apertura).
 - Un colore di stato senza icona o etichetta.
 - Testi grigi su grigio poco leggibili, pulsanti piccoli.
+
+## Seconda revisione impeccable (2026-12-10)
+
+- **Telefono:** il menu in basso sta sopra ogni contenuto (z-index); i campi data e ora sono a tutta larghezza con
+  l'etichetta sopra; nella Serata le due colonne diventano schede «Da arrivare N | Arrivati N»; nella piantina il
+  turno si sceglie in cima e lo zoom sta in una riga sopra la sala; sui tavoli niente nomi (solo numero e colore).
+- **Piantina:** «Proposto» tratteggiato, «Scelto» pieno con bordo spesso; nomi sui tavoli ~11 px a schermo sul
+  tablet, accorciati se il tavolo è stretto; «2 turni» più grande; quando i numeri di stasera sono cambiati dalle
+  unioni lo dice il testo d'aiuto. Spiegazioni neutre (non salvia: il salvia è per arrivati e salvataggi riusciti).
+- **Serata tablet:** righe basse (persone e tasti sulla stessa riga); finché nessuno è arrivato «Da arrivare»
+  è larga il doppio. Chi resta tutta la sera compare anche nel 2° turno, con il numero di tavolo del turno visto.
+- **Nomi uguali ai titoli:** il tasto «Disponi i tavoli» apre la vista «Disponi i tavoli»; «Oggi» dopo le frecce
+  in tutte le pagine; «Fine modifica» neutro come gli altri «Fine».
+- **Salvataggio:** tutto ciò che si cambia (orari della serata, impostazioni delle serate, tema) si salva da solo,
+  con «Salvato.» accanto ai campi. Nessun tasto «Salva» per le impostazioni.
+- **Promemoria del backup:** mai da un'ora prima del 1° turno fino alle 6.
+- **Tocco:** anche i tag del modulo sono alti 48 px.

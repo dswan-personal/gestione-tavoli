@@ -40,7 +40,7 @@ export function PromemoriaBackup() {
       <div class="dialogo__corpo">
         <p>
           {mai
-            ? 'Non hai ancora fatto un backup. Se il tablet si rompe o si cancellano i dati del browser, le prenotazioni si perdono.'
+            ? 'Non hai ancora fatto un backup. Se questo dispositivo si rompe o si cancellano i dati del browser, le prenotazioni si perdono.'
             : `Sono passati più di ${GIORNI_PROMEMORIA_BACKUP} giorni dall'ultimo backup.`}
         </p>
         <div class="azioni">
@@ -52,7 +52,7 @@ export function PromemoriaBackup() {
               dialogo.current?.close();
             }}
           >
-            Fai il backup
+            Scarica backup
           </button>
           <button type="button" onClick={() => dialogo.current?.close()}>
             Più tardi

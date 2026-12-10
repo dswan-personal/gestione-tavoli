@@ -64,7 +64,8 @@ interface Trascinamento {
   daTavolo: boolean;
 }
 
-type Messaggio = { tipo: 'ok' | 'errore'; testo: string };
+/** `info`: spiegazione neutra (il salvia è solo per gli arrivati e i salvataggi riusciti). */
+type Messaggio = { tipo: 'ok' | 'errore' | 'info'; testo: string };
 
 /** Oltre questa distanza (px) un tocco diventa un trascinamento. */
 const SOGLIA_TRASCINAMENTO = 8;
@@ -454,7 +455,7 @@ export function AssegnazioneTavoli(props: Props) {
     setUnisci(false);
     if (occ && restaDal1(occ)) {
       setSceltaId(null);
-      setMessaggio({ tipo: 'ok', testo: `${occ.nome} resta qui tutta la sera: si sposta dal 1° turno.` });
+      setMessaggio({ tipo: 'info', testo: `${occ.nome} resta qui tutta la sera: per spostarla passa al 1° turno.` });
     } else if (occ) {
       setLiberoId(null);
       scorriAllaScelta.current = sceltaId !== occ.id;
@@ -478,7 +479,7 @@ export function AssegnazioneTavoli(props: Props) {
   // Funzione e non componente: un componente definito qui dentro verrebbe ricreato a ogni render
   // e il pulsante perderebbe il click dopo il pointerdown.
   function voce(p: Prenotazione) {
-    const posto = postoPrenotazione(p, dati);
+    const posto = postoPrenotazione(p, dati, turnoVisto);
     const posti = postiCombinazione(p.tavoliIds, dati.tavoli, dati.unioni, dati.sale);
     const pochi = p.tavoliIds.length > 0 && posti.max < postiRichiesti(p);
     return (
@@ -514,7 +515,7 @@ export function AssegnazioneTavoli(props: Props) {
           </span>
           <span class={`voce-assegna__tavolo${posto ? '' : ' voce-assegna__tavolo--manca'}`}>
             {posto ?? 'Senza tavolo'}
-            {pochi && <span class="avviso-errore"> · pochi posti</span>}
+            {pochi && <span class="avviso-errore"> · posti insufficienti</span>}
           </span>
         </button>
       </li>
@@ -611,7 +612,10 @@ export function AssegnazioneTavoli(props: Props) {
         {serata.doppioTurno && schedeTurno('turni-pannello')}
 
         {messaggio && (
-          <p class={messaggio.tipo === 'ok' ? 'avviso-ok' : 'avviso-errore'} role={messaggio.tipo === 'ok' ? 'status' : 'alert'}>
+          <p
+            class={messaggio.tipo === 'ok' ? 'avviso-ok' : messaggio.tipo === 'info' ? 'sottotitolo' : 'avviso-errore'}
+            role={messaggio.tipo === 'errore' ? 'alert' : 'status'}
+          >
             {messaggio.testo}
           </p>
         )}
@@ -626,16 +630,16 @@ export function AssegnazioneTavoli(props: Props) {
             <p>
               {scelta.tavoliIds.length > 0 ? (
                 <>
-                  Tavolo <strong>{postoPrenotazione(scelta, dati)}</strong>
+                  Tavolo <strong>{postoPrenotazione(scelta, dati, turnoVisto)}</strong>
                 </>
               ) : (
-                (postoPrenotazione(scelta, dati) ?? 'Senza tavolo')
+                (postoPrenotazione(scelta, dati, turnoVisto) ?? 'Senza tavolo')
               )}
             </p>
             {props.azioniScelta && <div class="azioni azioni--piccole">{props.azioniScelta(scelta)}</div>}
             {bozzaSedie && scelta.tavoliIds.length > 0 && (
               <SedieDelTavolo
-                nomeTavolo={postoPrenotazione(scelta, dati) ?? ''}
+                nomeTavolo={postoPrenotazione(scelta, dati, turnoVisto) ?? ''}
                 persone={scelta.persone}
                 seggioloni={scelta.seggioloni ?? 0}
                 lati={bozzaSedie}

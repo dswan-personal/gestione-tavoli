@@ -176,7 +176,7 @@ export function Serata() {
     <SchedaPrenotazione
       key={p.id}
       p={p}
-      posto={postoPrenotazione(p, dati)}
+      posto={postoPrenotazione(p, dati, turno)}
       ritardo={oggi ? minutiRitardo(p, adesso) : 0}
       onTavolo={p.stato === 'in_attesa' || p.stato === 'arrivato' ? () => apriPiantina(p) : undefined}
       onStato={(s) => void cambiaStato(p, s)}
@@ -489,7 +489,7 @@ function SchedaPrenotazione({ p, posto, ritardo, onTavolo, onStato, onModifica }
       <div class="scheda-prenotazione__corpo">
         <p class="scheda-prenotazione__note">
           <strong>{testoPersone(p)}</strong>
-          {p.tuttaSera && ` · tutta la sera${p.turno === 1 ? ' (dal 1° turno)' : ''}`}
+          {p.tuttaSera && ' · tutta la sera'}
           {p.stato === 'arrivato' && p.arrivatoAlle && ` · arrivati alle ${oraDi(p.arrivatoAlle)}`}
           {p.tag?.length ? ` · ${p.tag.map((t) => NOMI_TAG[t]).join(', ')}` : ''}
           {p.motivoBlocco && ` (${p.motivoBlocco})`}

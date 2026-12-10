@@ -943,3 +943,25 @@ non la usa mai (né il tasto, né l'importazione dall'agenda, né il controllo n
   Prenotazioni sul telefono, nomi minuscoli sui tavoli della piantina, densità delle righe su tablet, nomi dei
   tasti diversi dai titoli delle viste, salvataggio automatico o con "Salva" non uniforme, promemoria del backup
   durante il servizio, "Proposto" e "Scelto" quasi uguali, piccoli testi (es. "20 tavoli fisici").
+
+## Revisione impeccable: tutti gli altri punti (2026-12-10, dal titolare)
+
+- Corretti tutti i punti rimasti della prima revisione (vedi DESIGN_SYSTEM.md, «Seconda revisione impeccable»):
+  telefono (menu coperto, campi tagliati, Serata a schede, turno e zoom della piantina), piantina (Proposto
+  tratteggiato, nomi più grandi, avviso «numeri di stasera», niente proposta del tavolo attuale), Serata tablet
+  (righe più basse, colonne 2:1, «tutta la sera» nel 2° turno), nomi dei tasti, salvataggio automatico delle
+  impostazioni delle serate, promemoria del backup fuori dal servizio (`inServizio` in `logic/backup.ts`, con test),
+  Passa i dati (tre scelte, Indietro, Fine in alto), statistiche (5 numeri, giorni vuoti nascosti, «Tavolo N»),
+  calendario, testi, regole CSS doppie tolte. Modulo: Telefono subito dopo il Nome.
+- Seconda revisione: 30/40 (prima 26/40); contrasto, nomi accessibili e campi tagliati a zero. Corretta la
+  regressione trovata (tavolo di chi resta tutta la sera diverso tra riga e piantina nel 2° turno:
+  `postoPrenotazione` ora riceve il turno visto) e i ritocchi piccoli.
+- Da decidere col titolare (toccano struttura o logica, non fatti):
+  - Serata sul telefono ancora alta (la lista parte a ~57% dello schermo): togliere «Disponi i tavoli» dal
+    telefono o metterlo in un menu «Altro», contatori su una riga, ricerca a icona.
+  - Piantina della Serata: «Togli i tavoli della sala» / «Togli tutti i tavoli» in cima al pannello durante il
+    servizio; spostarli in «Disponi i tavoli».
+  - La stessa vista di assegnazione si apre da tre ingressi (Piantina, Disponi → Assegna, Prenotazioni → Tavoli).
+  - Tasti di stato (Arrivati, Non presentati) anche sulle serate future.
+  - Prenotazioni che ricorda la data vista nella Serata.
+  - Pagina Tavoli: piantina verticale a metà larghezza con il pannello quasi vuoto.

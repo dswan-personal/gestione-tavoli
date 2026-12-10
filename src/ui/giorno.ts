@@ -41,9 +41,17 @@ export function nomeTavoli(tavoliIds: Id[], d: Pick<DatiGiorno, 'tavoli' | 'unio
   return nomeConNumeri(tavoliIds, numeriTurno(d, turno), nomeCombinazione(tavoliIds, d.tavoli, d.unioni));
 }
 
-/** Dove siede la prenotazione, come lo dicono i camerieri. `null` se non è ancora assegnata. */
-export function postoPrenotazione(p: Prenotazione, d: Pick<DatiGiorno, 'tavoli' | 'unioni' | 'sale' | 'prenotazioni'>): string | null {
-  if (p.tavoliIds.length > 0) return nomeTavoli(p.tavoliIds, d, p.turno);
+/**
+ * Dove siede la prenotazione, come lo dicono i camerieri. `null` se non è ancora assegnata.
+ * `turno`: il turno che si sta guardando. Conta per chi resta tutta la sera, perché nel 2° turno i numeri
+ * possono essere diversi da quelli del 1° (la piantina e la riga devono dire lo stesso numero).
+ */
+export function postoPrenotazione(
+  p: Prenotazione,
+  d: Pick<DatiGiorno, 'tavoli' | 'unioni' | 'sale' | 'prenotazioni'>,
+  turno: 1 | 2 = p.turno,
+): string | null {
+  if (p.tavoliIds.length > 0) return nomeTavoli(p.tavoliIds, d, p.tuttaSera ? turno : p.turno);
   if (p.salaId) return `${d.sale.find((s) => s.id === p.salaId)?.nome ?? 'Sala'} (tavolo da decidere)`;
   return null;
 }

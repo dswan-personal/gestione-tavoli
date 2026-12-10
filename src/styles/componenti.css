@@ -1370,7 +1370,7 @@ button.azione-testo {
 }
 
 .piantina__due-turni text {
-  font-size: 13px;
+  font-size: 22px;
   font-weight: 600;
   fill: var(--testo-primario);
   text-anchor: middle;
@@ -1636,7 +1636,7 @@ button.azione-testo {
 
 .piantina--grande .piantina__etichetta-doppio .piantina__nota,
 .piantina--grande .piantina__unione--nome .piantina__nota {
-  font-size: 17px;
+  font-size: 24px;
 }
 
 /* Fuori dall'editor il numero del tavolo è più grande (poi cresce ancora con la scala dei tavoli). */
@@ -1651,8 +1651,9 @@ button.azione-testo {
   font-weight: 500;
 }
 
+/* Nomi sui tavoli: ~11 px a schermo sul tablet (revisione 2026-12-10; prima ~7). */
 .piantina--grande .piantina__etichetta .piantina__nota {
-  font-size: 15px;
+  font-size: 23px;
 }
 
 /* Linee guida delle file nell'editor: sottili e tenui; quella a cui il tavolo è agganciato si accende. */
@@ -2012,7 +2013,7 @@ button.chip {
   display: inline-flex;
   align-items: center;
   gap: var(--spazio-2);
-  min-height: 40px;
+  min-height: var(--tocco-minimo);
   padding: 0 var(--spazio-3);
   border-radius: var(--raggio-arco);
   border: 1px solid var(--bordo);
@@ -2652,7 +2653,8 @@ button.riga-agenda__modifica {
 
 /* Bianco attorno anche col tema scuro: il margine bianco fa parte del codice. */
 .qr-animato__codice {
-  width: min(92vw, 62vh, 560px);
+  /* Lascia spazio sotto per le istruzioni dell'altro dispositivo, anche sul tablet in orizzontale. */
+  width: min(92vw, 52vh, 560px);
   height: auto;
   aspect-ratio: 1;
   image-rendering: pixelated;
@@ -2792,11 +2794,6 @@ button.riga-agenda__modifica {
 
 .legenda__colore.tavolo--proposto {
   border-style: dashed;
-}
-
-/* Nomi sui tavoli: più grandi sul tablet (prima ~10 px a schermo). */
-.piantina .piantina__nota {
-  font-size: 17px;
 }
 
 .turni-telefono {

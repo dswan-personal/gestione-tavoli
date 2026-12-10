@@ -120,7 +120,6 @@ export function Tavoli() {
         <div class="azioni">
           <button
             type="button"
-            class={modifica ? 'primario' : ''}
             aria-pressed={modifica}
             onClick={() => {
               setModifica(!modifica);

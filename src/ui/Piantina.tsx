@@ -702,7 +702,7 @@ export function Piantina(p: Props) {
                 </text>
                 {p.note?.get(t.id) && (
                   <text class="piantina__nota" x={cx} y={cy + 18}>
-                    {p.note.get(t.id)}
+                    {notaCheSta(p.note.get(t.id)!, t.larghezza)}
                   </text>
                 )}
               </g>
@@ -782,7 +782,7 @@ export function Piantina(p: Props) {
           aria-hidden="true"
         >
           <g class="piantina__testo-raddrizza">
-            <rect x={-34} y={-13} width={68} height={26} rx={13} />
+            <rect x={-50} y={-18} width={100} height={36} rx={18} />
             <text x={0} y={1}>
               2 turni
             </text>
@@ -995,4 +995,13 @@ export function ContenitorePiantina({ children }: { children: ComponentChildren 
       </div>
     </div>
   );
+}
+
+/**
+ * Il nome sul tavolo singolo non deve uscire dal piano: con il carattere della piantina della serata (~23 unità)
+ * ogni lettera occupa circa 12 unità. Sui tavoli stretti resta l'inizio del nome (il nome intero è nella scheda).
+ */
+function notaCheSta(nota: string, larghezza: number): string {
+  const massimo = Math.max(3, Math.floor((larghezza - 8) / 12));
+  return nota.length > massimo ? nota.slice(0, massimo) : nota;
 }
