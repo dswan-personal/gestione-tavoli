@@ -2613,3 +2613,22 @@ button.riga-agenda__modifica {
   max-width: 720px;
   margin: 0 auto;
 }
+
+/* Domanda prima di salvare: staccare o aggiungere un tavolo alla prenotazione (2026-12-10). Sopra i tasti del dialogo. */
+.domanda-tavolo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spazio-2);
+  padding: var(--spazio-3) var(--spazio-4);
+  border-top: 1px solid var(--bordo);
+  background: var(--superficie-alta);
+}
+
+.domanda-tavolo p {
+  margin: 0;
+  font-weight: 500;
+}
+
+.domanda-tavolo .azioni {
+  flex-wrap: wrap;
+}

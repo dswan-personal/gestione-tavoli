@@ -11,6 +11,7 @@ import {
   postiCombinazione,
   postiRichiesti,
   seggioloniUsati,
+  tavoliOccupati,
   turniDi,
 } from '../logic/assegnazioneTavoli';
 import { cercaClienti, clientiNoti, nomeOSenzaNome, segnalazioneTelefono, type ClienteNoto } from '../logic/clienti';
@@ -24,6 +25,14 @@ import { NOMI_STATO, nomeTavoli, testoPersone, titoloData, type DatiGiorno } fro
 import { PulsanteConferma } from './PulsanteConferma';
 import { tavoliAdatti } from './assegnaAutomatica';
 import { TavoliAdatti } from './TavoliAdatti';
+import {
+  nomeTavoliCambiati as nomeCambiati,
+  proponiIngrandimento,
+  proponiRimpicciolimento,
+  type Ridimensionamento,
+} from '../logic/ridimensiona';
+
+const stessiTavoli = (a: Id[], b: Id[]) => a.length === b.length && a.every((id) => b.includes(id));
 
 interface Props {
   dati: DatiGiorno;
@@ -31,8 +40,14 @@ interface Props {
   /** Valori di partenza per una nuova prenotazione (es. cliente senza prenotazione, tavolo già scelto). */
   predefiniti?: { ora?: string; stato?: StatoPrenotazione; tavoliIds?: Id[] };
   onChiudi: () => void;
-  onSalvato: () => void;
+  /** Con `apriPiantina` la prenotazione va sistemata sulla piantina (es. il tavolo da ingrandire a mano). */
+  onSalvato: (apriPiantina?: Id) => void;
 }
+
+/** Domanda prima di salvare: il tavolo già assegnato va rimpicciolito o ingrandito (2026-12-10). */
+type Domanda =
+  | { tipo: 'stacca' | 'aggiungi'; r: Ridimensionamento }
+  | { tipo: 'piantina' };
 
 function testoPosti(ideali: number, max: number): string {
   return ideali === max ? `${max} posti` : `${ideali} posti (fino a ${max})`;
@@ -51,6 +66,9 @@ export function ModuloPrenotazione({ dati, iniziale, predefiniti, onChiudi, onSa
   const [salaId, setSalaId] = useState<Id | undefined>(iniziale?.salaId);
   const [tag, setTag] = useState<TagPrenotazione[]>(iniziale?.tag ?? []);
   const [motivoBlocco, setMotivoBlocco] = useState(iniziale?.motivoBlocco ?? '');
+  const [domanda, setDomanda] = useState<Domanda | null>(null);
+  // Cambiando di nuovo le persone (o i tavoli) la domanda non vale più.
+  useEffect(() => setDomanda(null), [persone, seggioloni, tavoliIds]);
   /** "Tutta la sera" scelto a mano; `null` = automatico (acceso per i gruppi grandi). */
   const [tuttaSeraScelta, setTuttaSeraScelta] = useState<boolean | null>(iniziale ? iniziale.tuttaSera === true : null);
   /** Tutte le prenotazioni salvate: clienti già noti e numeri segnati "da non riprendere". */
@@ -162,6 +180,30 @@ export function ModuloPrenotazione({ dati, iniziale, predefiniti, onChiudi, onSa
           : `Nel nuovo turno il tavolo è già occupato da: ${chi}. Togli il tavolo e riassegnalo dalla piantina.`,
       );
     }
+    // Persone cambiate su una prenotazione che ha già il suo tavolo: si chiede se staccare o aggiungere un tavolo.
+    const prima = iniziale ? postiRichiesti(iniziale) : 0;
+    if (
+      iniziale &&
+      iniziale.tavoliIds.length > 0 &&
+      stessiTavoli(tavoliIds, iniziale.tavoliIds) &&
+      postiNecessari !== prima &&
+      (stato === 'in_attesa' || stato === 'arrivato')
+    ) {
+      const contesto = { tavoli: dati.tavoli, unioni: dati.unioni, sale: dati.sale };
+      if (postiNecessari < prima) {
+        const r = proponiRimpicciolimento(tavoliIds, postiNecessari, contesto);
+        if (r) return setDomanda({ tipo: 'stacca', r });
+      } else if (posti.ideali < postiNecessari) {
+        const occupati = new Set(tavoliOccupati(dati.prenotazioni, turni, iniziale.id).keys());
+        const r = proponiIngrandimento(tavoliIds, postiNecessari, contesto, occupati);
+        return setDomanda(r ? { tipo: 'aggiungi', r } : { tipo: 'piantina' });
+      }
+    }
+    await salvaCon(tavoliIds);
+  }
+
+  async function salvaCon(tavoliScelti: Id[], apriPiantina = false) {
+    setDomanda(null);
     const campi: NuovaPrenotazione = {
       data: dati.data,
       ora,
@@ -173,7 +215,7 @@ export function ModuloPrenotazione({ dati, iniziale, predefiniti, onChiudi, onSa
       note,
       tag,
       motivoBlocco: tag.includes('da-non-riprendere') ? motivoBlocco : undefined,
-      tavoliIds,
+      tavoliIds: tavoliScelti,
       salaId,
       turno,
       tuttaSera: tuttaSera ? true : undefined,
@@ -193,7 +235,7 @@ export function ModuloPrenotazione({ dati, iniziale, predefiniti, onChiudi, onSa
       } else {
         await d.creaPrenotazione(campi);
       }
-      onSalvato();
+      onSalvato(apriPiantina && iniziale ? iniziale.id : undefined);
     } catch (err) {
       setErrore(messaggioErrore(err));
       setSalvataggio(false);
@@ -208,6 +250,19 @@ export function ModuloPrenotazione({ dati, iniziale, predefiniti, onChiudi, onSa
     } catch (err) {
       setErrore(messaggioErrore(err));
     }
+  }
+
+  const nomeTavoliCambiati = (r: Ridimensionamento) => nomeCambiati(r.cambiati, dati.tavoli, dati.unioni);
+
+  function testoDomanda(q: Domanda): string {
+    const chi = `Ora ${persone === 1 ? 'è 1 persona' : `sono ${persone} persone`}${seggioloni > 0 ? ` (+${seggioloni})` : ''}`;
+    if (q.tipo === 'piantina') {
+      return `${chi}: il tavolo ha ${testoPosti(posti.ideali, posti.max)} e non c'è un tavolo libero attaccato da aggiungere. Lo ingrandisci dalla piantina?`;
+    }
+    const resta = `${testoPosti(q.r.posti.ideali, q.r.posti.max)}`;
+    return q.tipo === 'stacca'
+      ? `${chi}: il tavolo può diventare più piccolo. Stacco ${nomeTavoliCambiati(q.r)}? Restano ${resta}.`
+      : `${chi}: i posti non bastano. Aggiungo ${nomeTavoliCambiati(q.r)}, libero e attaccato? Diventano ${resta}.`;
   }
 
   const nomeTavolo =
@@ -468,6 +523,26 @@ export function ModuloPrenotazione({ dati, iniziale, predefiniti, onChiudi, onSa
             </p>
           )}
         </div>
+
+        {domanda && (
+          <div class="domanda-tavolo" role="alertdialog" aria-labelledby="domanda-tavolo-testo">
+            <p id="domanda-tavolo-testo">{testoDomanda(domanda)}</p>
+            <div class="azioni">
+              {domanda.tipo === 'piantina' ? (
+                <button type="button" class="primario" disabled={salvataggio} onClick={() => void salvaCon(tavoliIds, true)}>
+                  Salva e apri la piantina
+                </button>
+              ) : (
+                <button type="button" class="primario" disabled={salvataggio} onClick={() => void salvaCon(domanda.r.tavoliIds)}>
+                  {domanda.tipo === 'stacca' ? `Sì, stacca ${nomeTavoliCambiati(domanda.r)}` : `Sì, aggiungi ${nomeTavoliCambiati(domanda.r)}`}
+                </button>
+              )}
+              <button type="button" disabled={salvataggio} onClick={() => void salvaCon(tavoliIds)}>
+                No, lascia il tavolo così
+              </button>
+            </div>
+          </div>
+        )}
 
         <footer class="dialogo__piede azioni">
           {iniziale && (

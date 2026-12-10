@@ -369,9 +369,13 @@ export function Serata() {
           iniziale={modulo.iniziale}
           predefiniti={modulo.predefiniti}
           onChiudi={() => setModulo(null)}
-          onSalvato={() => {
+          onSalvato={(daSistemare) => {
             setModulo(null);
             void carica(data);
+            if (daSistemare) {
+              setApertaId(daSistemare);
+              setPiantinaAperta(true);
+            }
           }}
         />
       )}

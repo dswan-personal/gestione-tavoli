@@ -21,6 +21,8 @@ export function Prenotazioni() {
   const [errore, setErrore] = useState<string | null>(null);
   const [modulo, setModulo] = useState<Modulo>(null);
   const [vista, setVista] = useState<Vista>('elenco');
+  /** Prenotazione da aprire sulla piantina dei tavoli (es. dopo il modulo, per ingrandire il tavolo a mano). */
+  const [sceltaPiantina, setSceltaPiantina] = useState<string | null>(null);
   const [messaggio, setMessaggio] = useState<string | null>(null);
   const [assegnando, setAssegnando] = useState(false);
   const [importa, setImporta] = useState(false);
@@ -217,8 +219,9 @@ export function Prenotazioni() {
 
       {pronti && vista === 'tavoli' && (
         <AssegnazioneTavoli
-          key={data}
+          key={`${data}:${sceltaPiantina ?? ''}`}
           dati={dati}
+          sceltaIniziale={sceltaPiantina ?? undefined}
           onCambiato={() => carica(data)}
           onModifica={(p) => setModulo({ tipo: 'modifica', prenotazione: p })}
         />
@@ -302,9 +305,13 @@ export function Prenotazioni() {
           dati={dati}
           iniziale={modulo.tipo === 'modifica' ? modulo.prenotazione : undefined}
           onChiudi={() => setModulo(null)}
-          onSalvato={() => {
+          onSalvato={(daSistemare) => {
             setModulo(null);
             void carica(data);
+            if (daSistemare) {
+              setSceltaPiantina(daSistemare);
+              setVista('tavoli');
+            }
           }}
         />
       )}

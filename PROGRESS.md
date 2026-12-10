@@ -869,3 +869,19 @@ non la usa mai (né il tasto, né l'importazione dall'agenda, né il controllo n
   prenotazione aperta; dal 1° turno non si trascina. Se nel frattempo si siede un altro cliente del 1° turno, si
   vede lui. Solo "andato via": con "non presentati" il tavolo resta libero per il 1° turno.
   Logica: `secondoTurnoDopoAndatiVia` in `src/logic/serata.ts` (con test).
+
+## Tavolo più piccolo o più grande quando cambiano le persone (2026-12-10, confermato dal titolare)
+
+- Modificando una prenotazione che ha già il tavolo (stessi tavoli, persone o seggioloni cambiati, in attesa o
+  arrivata), prima di salvare il modulo chiede:
+  - **in meno:** "Stacco il tavolo 8? Restano 6 posti." se quello che resta basta con i posti ideali;
+  - **in più e i posti ideali non bastano:** "Aggiungo il tavolo 8, libero e attaccato?"; se non c'è un tavolo
+    libero adatto: "Salva e apri la piantina" (si apre con la prenotazione scelta, in Serata e in Prenotazioni).
+  - Sempre anche "No, lascia il tavolo così".
+- Si stacca sempre un pezzo in fondo alla fila (gli altri restano uniti), il meno possibile; a parità resta il
+  tavolo più in alto nell'ordine (es. il 10). I doppi (4, 5, 6, 7) e il 10 + 9 non si dividono mai.
+- Si aggiungono al massimo due pezzi liberi (anche nell'altro turno per chi resta tutta la sera), centrali e in
+  fila; i tavoli a muro mai. Sala tavoloni: un tavolo libero qualsiasi dello stesso verso, prima il più vicino.
+- Sulla piantina, nella scheda della prenotazione, tasto "Stacca il tavolo 8" quando ci starebbero comodi con un
+  tavolo in meno.
+- Logica: `src/logic/ridimensiona.ts` (`proponiRimpicciolimento`, `proponiIngrandimento`, `nomeTavoliCambiati`), con test.

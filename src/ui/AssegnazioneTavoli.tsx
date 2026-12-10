@@ -29,6 +29,7 @@ import { latiAttuali, sedieSceltePer, SOLO_NELLA_SALA_TAVOLONI } from '../logic/
 import { tavoliDaSpostareInsieme } from '../logic/piantina';
 import { nomeSulTavolo } from '../logic/clienti';
 import { prenotazioniAltroTurno, secondoTurnoDopoAndatiVia } from '../logic/serata';
+import { nomeTavoliCambiati, proponiRimpicciolimento, type Ridimensionamento } from '../logic/ridimensiona';
 import { TavoliAdatti } from './TavoliAdatti';
 
 interface Props {
@@ -122,6 +123,10 @@ export function AssegnazioneTavoli(props: Props) {
   const occupantiPer = (p: Prenotazione) =>
     serata.doppioTurno && turniDi(p).length > 1 ? tavoliOccupati(dati.prenotazioni, turniDi(p)) : occupanti;
   const scelta = delTurno.find((p) => p.id === sceltaId) ?? null;
+  /** Tavolo da staccare se la prenotazione scelta sta comoda anche con un tavolo in meno. */
+  const staccabile = scelta
+    ? proponiRimpicciolimento(scelta.tavoliIds, postiRichiesti(scelta), { tavoli: dati.tavoli, unioni: dati.unioni, sale: dati.sale })
+    : null;
   const conBozza = (p: Prenotazione): Prenotazione =>
     bozzaSedie && p.id === sceltaId
       ? { ...p, sedie: { tavoliIds: p.tavoliIds, persone: p.persone, seggioloni: p.seggioloni ?? 0, lati: bozzaSedie } }
@@ -325,6 +330,12 @@ export function AssegnazioneTavoli(props: Props) {
   function assegnaProposta(p: Prenotazione, tavoliIds: Id[], salaPropostaId: Id) {
     void salvaTutte([{ ...p, tavoliIds, salaId: tavoliIds.length === 0 ? salaPropostaId : undefined }]);
     setSceltaId(null);
+  }
+
+  /** Si presentano in meno: si stacca un tavolo in fondo e torna libero (2026-12-10). */
+  function stacca(p: Prenotazione, r: Ridimensionamento) {
+    const nome = nomeTavoliCambiati(r.cambiati, dati.tavoli, dati.unioni);
+    void salvaTutte([{ ...p, tavoliIds: r.tavoliIds, salaId: undefined }], `Staccato ${nome}: ora è libero.`);
   }
 
   function togli(p: Prenotazione) {
@@ -649,6 +660,11 @@ export function AssegnazioneTavoli(props: Props) {
               {scelta.tavoliIds.length > 0 && !bozzaSedie && (
                 <button type="button" onClick={() => apriSedie(scelta)}>
                   {sedieSceltePer(scelta) ? 'Sedie scelte a mano' : 'Scegli le sedie'}
+                </button>
+              )}
+              {staccabile && !unisci && (
+                <button type="button" disabled={occupato} onClick={() => stacca(scelta, staccabile)}>
+                  Stacca {nomeTavoliCambiati(staccabile.cambiati, dati.tavoli, dati.unioni)}
                 </button>
               )}
               {scelta.tavoliIds.length > 0 && (
