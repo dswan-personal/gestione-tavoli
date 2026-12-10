@@ -125,3 +125,17 @@ export function prenotazioniAltroTurno(prenotazioni: Prenotazione[], turno: 1 | 
   }
   return doppie;
 }
+
+/**
+ * Doppio turno, piantina del 1° turno: tavoli liberati da chi del 1° turno è andato via e che hanno una prenotazione
+ * del 2° turno (ancora da arrivare o già arrivata). Su quei tavoli si mostra la prenotazione del 2° turno
+ * (2026-12-10, dal titolare). Per ogni tavolo dà la prenotazione del 2° turno.
+ */
+export function secondoTurnoDopoAndatiVia(prenotazioni: Prenotazione[]): Map<Id, Prenotazione> {
+  const primo = tavoliOccupati(prenotazioni, 1);
+  const secondo = tavoliOccupati(prenotazioni, 2);
+  const lasciati = new Set(prenotazioni.filter((p) => p.turno === 1 && p.stato === 'andato_via').flatMap((p) => p.tavoliIds));
+  const dopo = new Map<Id, Prenotazione>();
+  for (const [id, p] of secondo) if (lasciati.has(id) && !primo.has(id)) dopo.set(id, p);
+  return dopo;
+}

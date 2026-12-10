@@ -864,3 +864,8 @@ non la usa mai (né il tasto, né l'importazione dall'agenda, né il controllo n
 - Chi resta tutta la sera è una prenotazione sola: niente segno. Il lettore di schermo dice anche chi c'è
   nell'altro turno ("prenotato anche al 2° turno: Bianchi alle 21:30").
 - Logica: `prenotazioniAltroTurno` in `src/logic/serata.ts` (con test); disegno: prop `dueTurni` di `Piantina`.
+- Piantina del 1° turno: quando chi era sul tavolo è "andato via", sul tavolo si vede già la prenotazione del
+  2° turno (da arrivare o arrivata, con il suo nome e colore). Toccandolo si passa al 2° turno con quella
+  prenotazione aperta; dal 1° turno non si trascina. Se nel frattempo si siede un altro cliente del 1° turno, si
+  vede lui. Solo "andato via": con "non presentati" il tavolo resta libero per il 1° turno.
+  Logica: `secondoTurnoDopoAndatiVia` in `src/logic/serata.ts` (con test).

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TAVOLI_INIZIALI, UNIONI_INIZIALI } from '../data/datiIniziali';
 import type { Prenotazione } from '../data/tipi';
-import { corrispondeRicerca, minutiRitardo, oraArrotondata, oraAttuale, prenotazioniAltroTurno, riepilogoSerata } from './serata';
+import { corrispondeRicerca, minutiRitardo, oraArrotondata, oraAttuale, prenotazioniAltroTurno, riepilogoSerata, secondoTurnoDopoAndatiVia } from './serata';
 
 let n = 0;
 function pren(tavoli: string[], over: Partial<Prenotazione> = {}): Prenotazione {
@@ -126,5 +126,39 @@ describe('tavoli con una prenotazione per turno', () => {
   it('cancellate e non presentati non occupano il tavolo', () => {
     const lista = [pren(['2']), pren(['2'], { turno: 2, stato: 'cancellata' })];
     expect(prenotazioniAltroTurno(lista, 1).size).toBe(0);
+  });
+});
+
+describe('piantina del 1° turno dopo "Andati via"', () => {
+  it('sul tavolo lasciato da chi è andato via si mostra la prenotazione del 2° turno', () => {
+    const bianchi = pren(['2'], { nome: 'Bianchi', turno: 2, ora: '21:30' });
+    const neri = pren(['6', '6b'], { nome: 'Neri', turno: 2, ora: '21:30' });
+    const lista = [
+      pren(['2'], { nome: 'Rossi', stato: 'andato_via' }),
+      bianchi,
+      pren(['6', '6b'], { nome: 'Verdi', stato: 'andato_via' }),
+      neri,
+      pren(['3'], { stato: 'andato_via' }),
+    ];
+    expect([...secondoTurnoDopoAndatiVia(lista)]).toEqual([
+      ['t-2', bianchi],
+      ['t-6', neri],
+      ['t-6b', neri],
+    ]);
+  });
+
+  it('finché quelli del 1° turno sono seduti, o se non sono venuti, il tavolo resta loro', () => {
+    const lista = [
+      pren(['2'], { stato: 'arrivato' }),
+      pren(['2'], { turno: 2 }),
+      pren(['8'], { stato: 'non_presentato' }),
+      pren(['8'], { turno: 2 }),
+    ];
+    expect(secondoTurnoDopoAndatiVia(lista).size).toBe(0);
+  });
+
+  it('se sul tavolo lasciato si siede un altro cliente del 1° turno, si vede lui', () => {
+    const lista = [pren(['2'], { stato: 'andato_via' }), pren(['2'], { stato: 'arrivato' }), pren(['2'], { turno: 2 })];
+    expect(secondoTurnoDopoAndatiVia(lista).size).toBe(0);
   });
 });

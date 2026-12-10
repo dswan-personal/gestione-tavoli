@@ -28,7 +28,7 @@ import { SedieFuori } from './SedieFuori';
 import { latiAttuali, sedieSceltePer, SOLO_NELLA_SALA_TAVOLONI } from '../logic/sedie';
 import { tavoliDaSpostareInsieme } from '../logic/piantina';
 import { nomeSulTavolo } from '../logic/clienti';
-import { prenotazioniAltroTurno } from '../logic/serata';
+import { prenotazioniAltroTurno, secondoTurnoDopoAndatiVia } from '../logic/serata';
 import { TavoliAdatti } from './TavoliAdatti';
 
 interface Props {
@@ -105,6 +105,14 @@ export function AssegnazioneTavoli(props: Props) {
   // "Togli tutti i tavoli": tutta la serata (come "Assegna tavoli"), ma non chi è già seduto.
   const daTogliere = dati.prenotazioni.filter((p) => p.stato === 'in_attesa' && (p.tavoliIds.length > 0 || p.salaId));
   const occupanti = tavoliOccupati(dati.prenotazioni, turnoVisto);
+  /**
+   * Piantina del 1° turno: sui tavoli lasciati da chi è andato via si vede già la prenotazione del 2° turno.
+   * Toccandoli si passa al 2° turno con quella prenotazione aperta; da qui non si trascinano.
+   */
+  const dopoAndatiVia =
+    serata.doppioTurno && turnoVisto === 1 ? secondoTurnoDopoAndatiVia(dati.prenotazioni) : new Map<Id, Prenotazione>();
+  /** Chi si vede su ogni tavolo: chi lo occupa in questo turno, o chi arriva al 2° turno dopo "Andati via". */
+  const visti = new Map([...dopoAndatiVia, ...occupanti]);
   /** Doppio turno: tavoli che hanno anche una prenotazione dell'altro turno (si vedono con il segno "2 turni"). */
   const altroTurno = serata.doppioTurno ? prenotazioniAltroTurno(dati.prenotazioni, turnoVisto) : new Map<Id, Prenotazione>();
   /** Prenotazioni del turno visto: le altre sul piano sono quelle del 1° turno che restano tutta la sera. */
@@ -119,7 +127,7 @@ export function AssegnazioneTavoli(props: Props) {
       ? { ...p, sedie: { tavoliIds: p.tavoliIds, persone: p.persone, seggioloni: p.seggioloni ?? 0, lati: bozzaSedie } }
       : p;
   // Al 2° turno si disegnano anche i tavoli di chi resta dal 1° (uniti e con il nome).
-  const dal1 = [...new Set(occupanti.values())].filter(restaDal1);
+  const dal1 = [...new Set(visti.values())].filter(restaDal1);
   const decorazioni = decorazioniPiantina([...conTavolo, ...dal1].map(conBozza), dati);
 
   // Cambiando prenotazione (o tavolo) la bozza delle sedie si chiude.
@@ -179,7 +187,7 @@ export function AssegnazioneTavoli(props: Props) {
         })
       : [];
   const proposti = new Set(adatti.flatMap((a) => a.tavoliIds).filter((id) => !scelta?.tavoliIds.includes(id)));
-  const libero = liberoId && !scelta && !occupanti.has(liberoId) ? dati.tavoli.find((t) => t.id === liberoId && t.attivo) : undefined;
+  const libero = liberoId && !scelta && !visti.has(liberoId) ? dati.tavoli.find((t) => t.id === liberoId && t.attivo) : undefined;
   const liberiScelti = libero ? tavoliDa(libero.id) : [];
 
   // Stato dei tavoli: chi è seduto dove, e la prenotazione scelta in evidenza.
@@ -189,7 +197,7 @@ export function AssegnazioneTavoli(props: Props) {
   const trascinabili = new Set<Id>();
   const dueTurni = new Map<Id, string>();
   for (const t of tavoliSala) {
-    const occ = occupanti.get(t.id);
+    const occ = visti.get(t.id);
     const altra = altroTurno.get(t.id);
     if (occ && altra) dueTurni.set(t.id, `${altra.turno}° turno: ${altra.nome} alle ${altra.ora}`);
     if (!t.attivo) {
@@ -412,6 +420,15 @@ export function AssegnazioneTavoli(props: Props) {
     if (ignoraClick.current) return;
     setMessaggio(null);
     const occ = occupanti.get(id);
+    const dopo = dopoAndatiVia.get(id);
+    if (dopo) {
+      setTurno(2);
+      setUnisci(false);
+      setLiberoId(null);
+      scorriAllaScelta.current = true;
+      setSceltaId(dopo.id);
+      return;
+    }
     if (scelta && unisci) {
       assegna(scelta, id);
       return;
