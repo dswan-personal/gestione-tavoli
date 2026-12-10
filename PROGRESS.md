@@ -896,3 +896,27 @@ non la usa mai (né il tasto, né l'importazione dall'agenda, né il controllo n
 - Seconda card "Tempo a tavola per numero di persone (media)": "2 persone 1 h 18 min (2)", dai gruppi più piccoli.
 - Logica: `minutiATavola`, `testoDurata`, `durataMedia`/`duratePerTavolo`/`duratePerPersone` in
   `src/logic/statistiche.ts`, con test.
+
+## Passa i dati tra tablet e telefono con i QR animati (2026-12-10, deciso dal titolare)
+
+- Impostazioni → "Passa i dati": i due dispositivi (un Android e un iPhone) si inquadrano a vicenda con una serie
+  di codici QR, **senza wifi né internet**, e passa **solo quello che manca, in tutti e due i sensi**
+  (anche le prenotazioni prese dal telefono).
+- Passi: A "Inizia da qui" mostra il riassunto → B "Inquadra l'altro" e mostra i dati che ad A mancano →
+  A li riceve e mostra quelli che mancano a B → B li riceve: "Fatto". Alla fine: "Ricevuto: 3 prenotazioni
+  nuove, 1 aggiornata, 1 eliminata".
+- Riassunto: un'impronta per mese (hash di id e ora di modifica di prenotazioni, serate, eliminazioni); si
+  mandano tutti i dati dei mesi con l'impronta diversa. Unione: vince la modifica più recente; una prenotazione
+  eliminata sparisce anche dall'altra parte (se non è stata cambiata dopo); le date di modifica restano quelle
+  originali.
+- **Passano:** prenotazioni, serate (turni e sale della sera), eliminazioni. **Non passano:** piantina di sempre,
+  unioni, impostazioni: ognuno tiene le sue.
+- **Schema 28:** archivio `eliminazioni` (prenotazioni eliminate e serate rimesse come prima) e
+  `Serata.modificataIl` (facoltativo). I backup della versione 27 si importano ancora (senza eliminazioni).
+- Codici: JSON compresso (deflate) in Base45, fotogrammi `GT:<id>:<n>:<totale>:…` da 560 caratteri, 5 al
+  secondo, in giro finché l'altro li ha tutti. Fotocamera: lettore del browser su Android, jsQR su iPhone.
+  Dipendenze nuove: `qrcode-generator`, `jsqr`. Dati ricevuti controllati come un backup.
+- Servono le due app alla stessa versione (altrimenti lo dice) e il permesso della fotocamera.
+- Logica: `src/logic/sincronia.ts` e `src/logic/qrAnimato.ts`, con test; interfaccia `src/ui/PassaDati.tsx`,
+  `src/ui/QrAnimato.tsx`. Provato nel browser (codice letto con jsQR, 18 prenotazioni in 4 codici); la
+  fotocamera vera va provata sui due telefoni.

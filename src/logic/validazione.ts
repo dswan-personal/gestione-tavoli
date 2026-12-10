@@ -10,6 +10,7 @@ import {
   type ColoreSedia,
   TIPI_ELEMENTI,
   type ConfigTurni,
+  type Eliminazione,
   type Impostazioni,
   type Prenotazione,
   type Sala,
@@ -210,6 +211,19 @@ export function erroriSerata(s: Serata): string[] {
   if (!isData(s.data)) e.push('Data della serata non valida.');
   if (typeof s.salaSottoAperta !== 'boolean') e.push('Impostazione della sala tavoloni non valida.');
   if (s.disposizioni !== undefined) e.push(...erroriDisposizioni(s.disposizioni));
+  if (s.modificataIl !== undefined && !isoValido(s.modificataIl)) e.push('Data di modifica della serata non valida.');
+  return e;
+}
+
+/** Ricordo di una prenotazione eliminata o di una serata rimessa come prima. */
+export function erroriEliminazione(x: Eliminazione): string[] {
+  const e: string[] = [];
+  if (x.tipo !== 'prenotazione' && x.tipo !== 'serata') e.push('Tipo non valido.');
+  if (!idValido(x.id)) e.push('Identificativo non valido.');
+  if (!isData(x.data)) e.push('Data non valida.');
+  if (x.tipo === 'serata' && x.id !== x.data) e.push('Data della serata non valida.');
+  if (x.chiave !== `${x.tipo}:${x.id}`) e.push('Chiave non valida.');
+  if (!isoValido(x.eliminataIl)) e.push("Data dell'eliminazione non valida.");
   return e;
 }
 

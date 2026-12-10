@@ -41,6 +41,9 @@ function datiProva(): DatiBackup {
     prenotazioni: [prenotazione],
     serate: [{ data: '2026-12-05', doppioTurno: true, inizioTurno1: '19:30', inizioTurno2: '21:15', salaSottoAperta: true }],
     impostazioni: IMPOSTAZIONI_INIZIALI,
+    eliminazioni: [
+      { chiave: 'prenotazione:p-vecchia', tipo: 'prenotazione', id: 'p-vecchia', data: '2026-12-04', eliminataIl: '2026-12-04T22:00:00.000Z' },
+    ],
   };
 }
 
@@ -66,10 +69,26 @@ describe('controllo dei backup', () => {
     expect(leggiBackup('non è json')).toMatchObject({ ok: false });
   });
 
-  it('rifiuta versioni diverse da quella attuale', () => {
+  it('rifiuta versioni più nuove o troppo vecchie', () => {
     const f = copia(creaFileBackup(datiProva()));
     expect(errori({ ...f, versioneSchema: VERSIONE_SCHEMA + 1 })[0]).toMatch(/più recente/);
+    expect(errori({ ...f, versioneSchema: 26 })[0]).toMatch(/precedente/);
     expect(errori({ ...f, versioneSchema: 'tre' })).toHaveLength(1);
+  });
+
+  it('accetta i backup della versione 27 (prima del passaggio dei dati): nessuna eliminazione', () => {
+    const f = copia(creaFileBackup(datiProva())) as unknown as { versioneSchema: number; dati: Record<string, unknown> };
+    f.versioneSchema = 27;
+    delete f.dati.eliminazioni;
+    const esito = controllaBackup(f);
+    expect(esito.ok).toBe(true);
+    if (esito.ok) expect(esito.dati.eliminazioni).toEqual([]);
+  });
+
+  it('controlla le eliminazioni', () => {
+    const f = copia(creaFileBackup(datiProva())) as unknown as { dati: { eliminazioni: Record<string, unknown>[] } };
+    f.dati.eliminazioni[0]!.chiave = 'serata:2026-12-04';
+    expect(errori(f)[0]).toMatch(/Eliminazione/);
   });
 
   it('scarta i campi sconosciuti', () => {

@@ -16,6 +16,7 @@ import { messaggioErrore } from '../ui/errori';
 import { PulsanteConferma } from '../ui/PulsanteConferma';
 import { aggiornaAdesso, seguiAggiornamento, VERSIONE_APP } from '../ui/aggiornamento';
 import { applicaTema } from '../ui/tema';
+import { PassaDati } from '../ui/PassaDati';
 
 const TEMI: { valore: Imp['tema']; etichetta: string }[] = [
   { valore: 'sistema', etichetta: 'Come il dispositivo' },
@@ -43,6 +44,7 @@ export function Impostazioni() {
   const [importazione, setImportazione] = useState<Importazione | null>(null);
   const [occupato, setOccupato] = useState(false);
   const [aggiornamentoPronto, setAggiornamentoPronto] = useState(false);
+  const [passaDati, setPassaDati] = useState(false);
   useEffect(() => seguiAggiornamento(setAggiornamentoPronto), []);
 
   async function carica() {
@@ -203,6 +205,20 @@ export function Impostazioni() {
           </div>
         )}
       </section>
+
+      <section class="scheda modulo" aria-labelledby="titolo-passa-dati-sezione">
+        <h2 id="titolo-passa-dati-sezione">Passa i dati a un altro dispositivo</h2>
+        <p class="sottotitolo">
+          Per avere le stesse prenotazioni sul tablet e sul telefono: i due si inquadrano a vicenda con dei codici QR,
+          senza wifi né internet. Passa solo quello che manca, in tutti e due i sensi.
+        </p>
+        <div class="azioni">
+          <button type="button" class="primario" onClick={() => setPassaDati(true)}>
+            Passa i dati
+          </button>
+        </div>
+      </section>
+      {passaDati && <PassaDati onChiudi={() => setPassaDati(false)} />}
 
       <form
         class="scheda modulo"

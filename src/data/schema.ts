@@ -1,12 +1,12 @@
 import type { DBSchema } from 'idb';
-import type { Impostazioni, Prenotazione, Sala, Serata, Tavolo, Unione } from './tipi';
+import type { Eliminazione, Impostazioni, Prenotazione, Sala, Serata, Tavolo, Unione } from './tipi';
 
 /**
  * Versione attuale dello schema dati.
  * Va aumentata di 1 a ogni cambiamento, aggiungendo la migrazione corrispondente in migrazioni.ts.
  * È salvata nel database (versione IndexedDB + record "schema") e verrà scritta in ogni backup.
  */
-export const VERSIONE_SCHEMA = 27;
+export const VERSIONE_SCHEMA = 28;
 
 export const NOME_DATABASE = 'gestionale-tavoli';
 
@@ -21,6 +21,7 @@ export interface SchemaDb extends DBSchema {
   prenotazioni: { key: string; value: Prenotazione; indexes: { data: string } };
   serate: { key: string; value: Serata };
   meta: { key: string; value: RecordMeta };
+  eliminazioni: { key: string; value: Eliminazione };
 }
 
-export type NomeStore = 'sale' | 'tavoli' | 'unioni' | 'prenotazioni' | 'serate' | 'meta';
+export type NomeStore = 'sale' | 'tavoli' | 'unioni' | 'prenotazioni' | 'serate' | 'meta' | 'eliminazioni';

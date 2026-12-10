@@ -99,6 +99,10 @@ Regole grafiche dell'app. Valgono per ogni pagina nuova e per ogni modifica alla
   tenue con icona, data e motivo; non blocca il salvataggio.
 - **Conferme:** mai `confirm()` del browser: `PulsanteConferma` fa comparire la domanda nella pagina.
 - **Viste a tutto schermo** (es. "Modifica sale"): intestazione sottile con titolo, modi e "Fine". Esc chiude.
+- **Passa i dati (QR animati):** vista a tutto schermo, un passo alla volta al centro (titolo numerato, codice o
+  fotocamera, una riga di spiegazione, un tasto principale). Il QR è sempre nero su bianco con il margine
+  bianco, anche col tema scuro, il più grande possibile; sotto "Codice 2 di 5". Mentre si legge: "Letti 3
+  codici su 5…" e una barra di avanzamento in terracotta.
 - **Testi:** italiano, diretto, da sala ("Arrivato", "In attesa", "Tav. 18 · 4 coperti"). Niente punti
   esclamativi, niente emoji.
 

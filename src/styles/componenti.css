@@ -2632,3 +2632,70 @@ button.riga-agenda__modifica {
 .domanda-tavolo .azioni {
   flex-wrap: wrap;
 }
+
+/* Passa i dati con i QR animati (2026-12-10): a schermo intero, il codice il più grande possibile. */
+.passa-dati {
+  overflow-y: auto;
+}
+
+.passa-dati__corpo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spazio-3);
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.passa-dati__scelta {
+  text-align: left;
+}
+
+.passa-dati__titolo {
+  margin: 0;
+  font-size: var(--testo-grande);
+  font-weight: 500;
+}
+
+.qr-animato {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spazio-2);
+}
+
+/* Bianco attorno anche col tema scuro: il margine bianco fa parte del codice. */
+.qr-animato__codice {
+  width: min(92vw, 62vh, 560px);
+  height: auto;
+  aspect-ratio: 1;
+  image-rendering: pixelated;
+  background: #ffffff;
+  border-radius: var(--raggio);
+}
+
+.lettore-qr {
+  width: min(92vw, 56vh, 520px);
+  aspect-ratio: 1;
+  border-radius: var(--raggio);
+  overflow: hidden;
+  background: var(--superficie-alta);
+}
+
+.lettore-qr__video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.lettore-qr .avviso-errore {
+  padding: var(--spazio-4);
+}
+
+.passa-dati__avanzamento {
+  width: min(92vw, 520px);
+  accent-color: var(--accento);
+}

@@ -241,7 +241,28 @@ export interface Serata extends ConfigTurni {
   salaSottoAperta: boolean;
   /** Sale disposte in modo diverso solo per questa serata, per id della sala. */
   disposizioni?: Record<Id, DisposizioneSerata>;
+  /**
+   * Ultima modifica (versione 28): passando i dati tra due dispositivi vince la serata modificata per ultima.
+   * Assente nelle serate salvate prima.
+   */
+  modificataIl?: string;
 }
+
+/**
+ * Ricordo di una prenotazione eliminata o di una serata rimessa ai turni predefiniti (versione 28): passando i dati
+ * a un altro dispositivo, lì sparisce anche lei. `chiave` = "prenotazione:<id>" o "serata:<data>".
+ */
+export interface Eliminazione {
+  chiave: string;
+  tipo: 'prenotazione' | 'serata';
+  /** Id della prenotazione, o data della serata. */
+  id: Id;
+  /** Data della serata a cui apparteneva (AAAA-MM-GG). */
+  data: string;
+  eliminataIl: string;
+}
+
+export const chiaveEliminazione = (tipo: Eliminazione['tipo'], id: Id) => `${tipo}:${id}`;
 
 export interface Impostazioni {
   turniPredefiniti: ConfigTurni;

@@ -6,6 +6,7 @@ import { openDB, type IDBPDatabase } from 'idb';
 import { controllaBackup, creaFileBackup, type DatiBackup } from '../logic/backup';
 import { minutiSerata } from '../logic/date';
 import {
+  erroriEliminazione,
   erroriImpostazioni,
   erroriPrenotazione,
   erroriSala,
@@ -18,7 +19,20 @@ import { ErroreDatiPiuNuovi, salvaCopia, versioneSalvata } from './copieSicurezz
 import { applicaMigrazioni } from './migrazioni';
 import { NOME_DATABASE, VERSIONE_SCHEMA, type SchemaDb } from './schema';
 import { sedieSceltePer } from '../logic/sedie';
-import { VENUTI, type DisposizioneSerata, type Id, type Impostazioni, type Prenotazione, type Sala, type Serata, type Tavolo, type Unione } from './tipi';
+import { unisci, type DatiSincronia, type Unione as UnioneDati } from '../logic/sincronia';
+import {
+  chiaveEliminazione,
+  VENUTI,
+  type DisposizioneSerata,
+  type Eliminazione,
+  type Id,
+  type Impostazioni,
+  type Prenotazione,
+  type Sala,
+  type Serata,
+  type Tavolo,
+  type Unione,
+} from './tipi';
 
 export class ErroreValidazione extends Error {
   constructor(public readonly errori: string[]) {
@@ -79,6 +93,14 @@ export interface Dati {
   salvaDisposizioneSerata(data: string, salaId: Id, disposizione: DisposizioneSerata | null): Promise<string[]>;
   /** Serate personalizzate tra due date incluse (per il calendario). */
   getSerateTra(da: string, a: string): Promise<Serata[]>;
+
+  /** Prenotazioni, serate ed eliminazioni: quello che si passa a un altro dispositivo. */
+  datiDaPassare(): Promise<DatiSincronia>;
+  /**
+   * Unisce i dati arrivati da un altro dispositivo (già controllati) a quelli di qui, in un'unica scrittura:
+   * vince la versione modificata per ultima. Restituisce cosa è cambiato.
+   */
+  unisciDati(ricevuti: DatiSincronia): Promise<UnioneDati>;
 
   /** Tutti i dati, per il backup. */
   esporta(): Promise<DatiBackup>;
@@ -316,7 +338,21 @@ export async function creaDati(nome?: string): Promise<Dati> {
       return agg;
     },
     async eliminaPrenotazione(id) {
-      await db.delete('prenotazioni', id);
+      // Si ricorda l'eliminazione: passando i dati a un altro dispositivo, sparisce anche lì.
+      const tx = db.transaction(['prenotazioni', 'eliminazioni'], 'readwrite');
+      const p = await tx.objectStore('prenotazioni').get(id);
+      if (p) {
+        const e: Eliminazione = {
+          chiave: chiaveEliminazione('prenotazione', id),
+          tipo: 'prenotazione',
+          id,
+          data: p.data,
+          eliminataIl: new Date().toISOString(),
+        };
+        await tx.objectStore('eliminazioni').put(e);
+        await tx.objectStore('prenotazioni').delete(id);
+      }
+      await tx.done;
     },
 
     async getSerata(data) {
@@ -326,18 +362,31 @@ export async function creaDati(nome?: string): Promise<Dati> {
       return { data, ...imp.turniPredefiniti, salaSottoAperta: false };
     },
     async salvaSerata(s) {
-      verifica(erroriSerata(s));
-      await db.put('serate', s);
+      const agg: Serata = { ...s, modificataIl: new Date().toISOString() };
+      verifica(erroriSerata(agg));
+      await db.put('serate', agg);
     },
     async ripristinaSerata(data) {
       // I turni tornano quelli predefiniti; la disposizione delle sale di quella sera resta.
       const salvata = await db.get('serate', data);
+      const ora = new Date().toISOString();
       if (!salvata?.disposizioni) {
-        await db.delete('serate', data);
+        // Si ricorda: passando i dati, la serata torna come prima anche sull'altro dispositivo.
+        const tx = db.transaction(['serate', 'eliminazioni'], 'readwrite');
+        const e: Eliminazione = { chiave: chiaveEliminazione('serata', data), tipo: 'serata', id: data, data, eliminataIl: ora };
+        await tx.objectStore('eliminazioni').put(e);
+        await tx.objectStore('serate').delete(data);
+        await tx.done;
         return;
       }
       const imp = await getImpostazioni();
-      await db.put('serate', { data, ...imp.turniPredefiniti, salaSottoAperta: false, disposizioni: salvata.disposizioni });
+      await db.put('serate', {
+        data,
+        ...imp.turniPredefiniti,
+        salaSottoAperta: false,
+        disposizioni: salvata.disposizioni,
+        modificataIl: ora,
+      });
     },
     async salvaDisposizioneSerata(data, salaId, disposizione) {
       const imp = await getImpostazioni();
@@ -346,7 +395,7 @@ export async function creaDati(nome?: string): Promise<Dati> {
       const disposizioni = { ...(serata.disposizioni ?? {}) };
       if (disposizione) disposizioni[salaId] = disposizione;
       else delete disposizioni[salaId];
-      const nuova: Serata = { ...serata, disposizioni };
+      const nuova: Serata = { ...serata, disposizioni, modificataIl: new Date().toISOString() };
       if (Object.keys(disposizioni).length === 0) delete nuova.disposizioni;
       verifica(erroriSerata(nuova));
       // Tavoli che esistono quella sera: quelli di sempre delle sale non disposte, più quelli delle disposizioni.
@@ -371,26 +420,58 @@ export async function creaDati(nome?: string): Promise<Dati> {
       return db.getAll('serate', IDBKeyRange.bound(da, a));
     },
 
+    async datiDaPassare() {
+      const tx = db.transaction(['prenotazioni', 'serate', 'eliminazioni'], 'readonly');
+      const [prenotazioni, serate, eliminazioni] = await Promise.all([
+        tx.objectStore('prenotazioni').getAll(),
+        tx.objectStore('serate').getAll(),
+        tx.objectStore('eliminazioni').getAll(),
+      ]);
+      await tx.done;
+      return { prenotazioni, serate, eliminazioni };
+    },
+    async unisciDati(ricevuti) {
+      // Si ricontrolla tutto anche qui: i dati arrivano da fuori.
+      ricevuti.prenotazioni.forEach((p) => verifica(erroriPrenotazione(p)));
+      ricevuti.serate.forEach((s) => verifica(erroriSerata(s)));
+      ricevuti.eliminazioni.forEach((e) => verifica(erroriEliminazione(e)));
+      const tx = db.transaction(['prenotazioni', 'serate', 'eliminazioni'], 'readwrite');
+      const prenotazioni = tx.objectStore('prenotazioni');
+      const serate = tx.objectStore('serate');
+      const eliminazioni = tx.objectStore('eliminazioni');
+      const [p, s, e] = await Promise.all([prenotazioni.getAll(), serate.getAll(), eliminazioni.getAll()]);
+      const esito = unisci({ prenotazioni: p, serate: s, eliminazioni: e }, ricevuti);
+      // Le date di modifica restano quelle arrivate: servono a capire, la prossima volta, chi è più recente.
+      for (const x of esito.prenotazioniDaSalvare) await prenotazioni.put(normalizzaPrenotazione(x));
+      for (const id of esito.prenotazioniDaTogliere) await prenotazioni.delete(id);
+      for (const x of esito.serateDaSalvare) await serate.put(x);
+      for (const data of esito.serateDaTogliere) await serate.delete(data);
+      for (const x of esito.eliminazioniDaSalvare) await eliminazioni.put(x);
+      await tx.done;
+      return esito;
+    },
+
     async esporta() {
-      const tx = db.transaction(['sale', 'tavoli', 'unioni', 'prenotazioni', 'serate', 'meta'], 'readonly');
-      const [sale, tavoli, unioni, prenotazioni, serate, imp] = await Promise.all([
+      const tx = db.transaction(['sale', 'tavoli', 'unioni', 'prenotazioni', 'serate', 'meta', 'eliminazioni'], 'readonly');
+      const [sale, tavoli, unioni, prenotazioni, serate, imp, eliminazioni] = await Promise.all([
         tx.objectStore('sale').getAll(),
         tx.objectStore('tavoli').getAll(),
         tx.objectStore('unioni').getAll(),
         tx.objectStore('prenotazioni').getAll(),
         tx.objectStore('serate').getAll(),
         tx.objectStore('meta').get('impostazioni'),
+        tx.objectStore('eliminazioni').getAll(),
       ]);
       await tx.done;
       const impostazioni = imp?.chiave === 'impostazioni' ? imp.valore : IMPOSTAZIONI_INIZIALI;
-      return { sale, tavoli, unioni, prenotazioni, serate, impostazioni };
+      return { sale, tavoli, unioni, prenotazioni, serate, impostazioni, eliminazioni };
     },
     async importa(dati) {
       // Ricontrolla tutto anche qui: l'importazione sostituisce l'intero archivio.
       const esito = controllaBackup(creaFileBackup(dati));
       if (!esito.ok) throw new ErroreValidazione(esito.errori);
       const d = esito.dati;
-      const nomi = ['sale', 'tavoli', 'unioni', 'prenotazioni', 'serate', 'meta'] as const;
+      const nomi = ['sale', 'tavoli', 'unioni', 'prenotazioni', 'serate', 'meta', 'eliminazioni'] as const;
       const tx = db.transaction([...nomi], 'readwrite');
       await Promise.all([
         tx.objectStore('sale').clear(),
@@ -398,6 +479,7 @@ export async function creaDati(nome?: string): Promise<Dati> {
         tx.objectStore('unioni').clear(),
         tx.objectStore('prenotazioni').clear(),
         tx.objectStore('serate').clear(),
+        tx.objectStore('eliminazioni').clear(),
       ]);
       await Promise.all([
         ...d.sale.map((x) => tx.objectStore('sale').put(x)),
@@ -405,6 +487,7 @@ export async function creaDati(nome?: string): Promise<Dati> {
         ...d.unioni.map((x) => tx.objectStore('unioni').put(x)),
         ...d.prenotazioni.map((x) => tx.objectStore('prenotazioni').put(x)),
         ...d.serate.map((x) => tx.objectStore('serate').put(x)),
+        ...d.eliminazioni.map((x) => tx.objectStore('eliminazioni').put(x)),
         tx.objectStore('meta').put({ chiave: 'impostazioni', valore: d.impostazioni }),
       ]);
       await tx.done;

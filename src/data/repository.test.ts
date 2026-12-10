@@ -271,3 +271,61 @@ describe('tutta la sera', () => {
     expect(salvata1.tuttaSera).toBe(true);
   });
 });
+
+describe('passaggio dei dati tra due dispositivi', () => {
+  it('eliminando una prenotazione la si ricorda, e il backup se la porta dietro', async () => {
+    const d = await dbNuovo();
+    const p = await d.creaPrenotazione(nuova());
+    await d.eliminaPrenotazione(p.id);
+    const dati = await d.datiDaPassare();
+    expect(dati.prenotazioni).toHaveLength(0);
+    expect(dati.eliminazioni).toMatchObject([{ chiave: `prenotazione:${p.id}`, tipo: 'prenotazione', data: '2026-12-05' }]);
+    expect((await d.esporta()).eliminazioni).toHaveLength(1);
+  });
+
+  it('le serate salvate hanno l’ora di modifica; rimesse come prima, si ricorda anche quello', async () => {
+    const d = await dbNuovo();
+    const s = await d.getSerata('2026-12-05');
+    await d.salvaSerata({ ...s, doppioTurno: true });
+    expect((await d.getSerata('2026-12-05')).modificataIl).toBeTruthy();
+    await d.ripristinaSerata('2026-12-05');
+    expect((await d.datiDaPassare()).eliminazioni.map((e) => e.chiave)).toEqual(['serata:2026-12-05']);
+  });
+
+  it('due dispositivi si scambiano i dati e finiscono uguali', async () => {
+    const tablet = await dbNuovo();
+    const telefono = await dbNuovo();
+    const { riassunto, mesiDaMandare, datiDeiMesi } = await import('../logic/sincronia');
+
+    const soloTablet = await tablet.creaPrenotazione(nuova({ nome: 'Tablet' }));
+    const daEliminare = await tablet.creaPrenotazione(nuova({ nome: 'Da eliminare' }));
+    // Il telefono ha avuto la prenotazione da eliminare con un passaggio precedente.
+    await telefono.unisciDati({ prenotazioni: [daEliminare], serate: [], eliminazioni: [] });
+    await tablet.eliminaPrenotazione(daEliminare.id);
+    await telefono.creaPrenotazione(nuova({ nome: 'Telefono', data: '2027-01-08' }));
+
+    // 1. Il telefono mostra il riassunto; 2. il tablet manda i mesi diversi; 3. il telefono risponde.
+    const rTel = riassunto(await telefono.datiDaPassare());
+    const daTablet = await tablet.datiDaPassare();
+    const rTab = riassunto(daTablet);
+    const esito1 = await telefono.unisciDati(datiDeiMesi(daTablet, mesiDaMandare(rTab, rTel)));
+    expect(esito1.conteggi).toMatchObject({ nuove: 1, eliminate: 1 });
+    const daTelefono = await telefono.datiDaPassare();
+    await tablet.unisciDati(datiDeiMesi(daTelefono, mesiDaMandare(riassunto(daTelefono), rTab)));
+
+    const nomi = async (d: Dati) => (await d.datiDaPassare()).prenotazioni.map((p) => p.nome).sort();
+    expect(await nomi(tablet)).toEqual(['Tablet', 'Telefono']);
+    expect(await nomi(telefono)).toEqual(['Tablet', 'Telefono']);
+    expect(riassunto(await tablet.datiDaPassare())).toEqual(riassunto(await telefono.datiDaPassare()));
+    expect(soloTablet.id).toBeTruthy();
+  });
+
+  it('rifiuta dati ricevuti non validi senza scrivere niente', async () => {
+    const d = await dbNuovo();
+    const p = await d.creaPrenotazione(nuova());
+    await expect(d.unisciDati({ prenotazioni: [{ ...p, id: 'x', persone: -1 }], serate: [], eliminazioni: [] })).rejects.toBeInstanceOf(
+      ErroreValidazione,
+    );
+    expect((await d.datiDaPassare()).prenotazioni).toHaveLength(1);
+  });
+});

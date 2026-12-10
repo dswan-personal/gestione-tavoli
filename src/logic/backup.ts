@@ -7,6 +7,7 @@
 import { VERSIONE_SCHEMA } from '../data/schema';
 import type {
   ElementoPianta,
+  Eliminazione,
   Impostazioni,
   Prenotazione,
   Sala,
@@ -17,6 +18,7 @@ import type {
   SedieScelte,
 } from '../data/tipi';
 import {
+  erroriEliminazione,
   erroriImpostazioni,
   erroriPrenotazione,
   erroriSala,
@@ -44,7 +46,12 @@ export interface DatiBackup {
   prenotazioni: Prenotazione[];
   serate: Serata[];
   impostazioni: Impostazioni;
+  /** Prenotazioni eliminate e serate rimesse come prima (versione 28; nei backup più vecchi: nessuna). */
+  eliminazioni: Eliminazione[];
 }
+
+/** Versione più vecchia dei backup che si possono ancora importare (convertiti a quella attuale). */
+export const VERSIONE_BACKUP_MINIMA = 27;
 
 export interface FileBackup {
   app: typeof ID_APP;
@@ -96,7 +103,7 @@ function pulisciUnione(o: Grezzo): Unione {
   return scegli<Unione>(o, ['id', 'nome', 'tipo', 'tavoliIds', 'postiMax', 'postiIdeali', 'divisibile']);
 }
 
-function pulisciPrenotazione(o: Grezzo): Prenotazione {
+export function pulisciPrenotazione(o: Grezzo): Prenotazione {
   const p = scegli<Prenotazione>(o, [
     'id', 'data', 'ora', 'nome', 'persone', 'seggioloni', 'telefono', 'note', 'tavoliIds', 'salaId',
     'turno', 'tuttaSera', 'stato', 'arrivatoAlle', 'andatoViaAlle', 'creataIl', 'modificataIl', 'tag', 'motivoBlocco', 'sedie',
@@ -109,8 +116,8 @@ function pulisciPrenotazione(o: Grezzo): Prenotazione {
   return p;
 }
 
-function pulisciSerata(o: Grezzo): Serata {
-  const s = scegli<Serata>(o, ['data', 'doppioTurno', 'inizioTurno1', 'inizioTurno2', 'salaSottoAperta', 'disposizioni']);
+export function pulisciSerata(o: Grezzo): Serata {
+  const s = scegli<Serata>(o, ['data', 'doppioTurno', 'inizioTurno1', 'inizioTurno2', 'salaSottoAperta', 'disposizioni', 'modificataIl']);
   if (isOggetto(s.disposizioni)) {
     const pulite: Record<string, unknown> = {};
     for (const [salaId, d] of Object.entries(s.disposizioni)) {
@@ -124,6 +131,10 @@ function pulisciSerata(o: Grezzo): Serata {
     s.disposizioni = pulite as Serata['disposizioni'];
   }
   return s;
+}
+
+export function pulisciEliminazione(o: Grezzo): Eliminazione {
+  return scegli<Eliminazione>(o, ['chiave', 'tipo', 'id', 'data', 'eliminataIl']);
 }
 
 function pulisciImpostazioni(o: Grezzo): Impostazioni {
@@ -140,7 +151,7 @@ export type EsitoBackup = { ok: true; dati: DatiBackup; esportatoIl: string } | 
 
 const MAX_ERRORI = 10;
 
-function elenco<T>(
+export function elenco<T>(
   nome: string,
   v: unknown,
   pulisci: (o: Grezzo) => T,
@@ -190,11 +201,10 @@ export function controllaBackup(grezzo: unknown): EsitoBackup {
   if (v > VERSIONE_SCHEMA) {
     return { ok: false, errori: ["Il backup viene da una versione più recente dell'app: aggiorna l'app e riprova."] };
   }
-  if (v < VERSIONE_SCHEMA) {
-    // Nessun backup di versioni precedenti esiste ancora: quando lo schema cambierà,
-    // qui andrà aggiunto l'aggiornamento dei dati del backup.
+  if (v < VERSIONE_BACKUP_MINIMA) {
     return { ok: false, errori: ['Il backup viene da una versione precedente non supportata.'] };
   }
+  // Versione 27 → 28: il backup non ha ancora le eliminazioni (si parte da nessuna); il resto è uguale.
   const esportatoIl = typeof grezzo.esportatoIl === 'string' && !Number.isNaN(Date.parse(grezzo.esportatoIl)) ? grezzo.esportatoIl : '';
 
   const d = grezzo.dati;
@@ -211,6 +221,10 @@ export function controllaBackup(grezzo: unknown): EsitoBackup {
     errori,
   );
   const serate = elenco('serate', d.serate, pulisciSerata, erroriSerata, (s, i) => `Serata ${testo(s.data, i)}`, errori);
+  const eliminazioni =
+    v < 28 || d.eliminazioni === undefined
+      ? []
+      : elenco('eliminazioni', d.eliminazioni, pulisciEliminazione, erroriEliminazione, (x, i) => `Eliminazione ${testo(x.chiave, i)}`, errori);
   let impostazioni: Impostazioni | undefined;
   if (!isOggetto(d.impostazioni)) {
     errori.push('Mancano le impostazioni.');
@@ -227,6 +241,7 @@ export function controllaBackup(grezzo: unknown): EsitoBackup {
     duplicati('Ci sono unioni ripetute.', unioni.map((u) => u.id), errori);
     duplicati('Ci sono prenotazioni ripetute.', prenotazioni.map((p) => p.id), errori);
     duplicati('Ci sono serate ripetute.', serate.map((s) => s.data), errori);
+    duplicati('Ci sono eliminazioni ripetute.', eliminazioni.map((x) => x.chiave), errori);
     if (sale.length === 0) errori.push('Il backup non contiene nessuna sala.');
 
     const idSale = new Set(sale.map((s) => s.id));
@@ -246,7 +261,7 @@ export function controllaBackup(grezzo: unknown): EsitoBackup {
     if (errori.length > MAX_ERRORI) mostrati.push(`…e altri ${errori.length - MAX_ERRORI} errori.`);
     return { ok: false, errori: mostrati };
   }
-  return { ok: true, dati: { sale, tavoli, unioni, prenotazioni, serate, impostazioni }, esportatoIl };
+  return { ok: true, dati: { sale, tavoli, unioni, prenotazioni, serate, impostazioni, eliminazioni }, esportatoIl };
 }
 
 /** Legge il testo di un file di backup. Non lancia eccezioni. */

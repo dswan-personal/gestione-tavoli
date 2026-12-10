@@ -654,6 +654,14 @@ export const MIGRAZIONI: Migrazione[] = [
     descrizione: 'Numero del tavolo scritto a mano, che non scala con le unioni (campo facoltativo: niente da convertire)',
     applica() {},
   },
+  {
+    versione: 28,
+    descrizione:
+      'Passaggio dei dati tra dispositivi: archivio delle prenotazioni eliminate e ora di modifica delle serate (campo facoltativo)',
+    applica(db) {
+      db.createObjectStore('eliminazioni', { keyPath: 'chiave' });
+    },
+  },
 ];
 
 /** Altezze (y) dei tavoli centrali nella versione 18. */
