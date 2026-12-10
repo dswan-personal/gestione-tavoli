@@ -2740,3 +2740,51 @@ button.riga-agenda__modifica {
 .passa-dati .sale-serata__testa > button {
   flex-shrink: 0;
 }
+
+/* Tasti di stato delle prenotazioni (2026-12-10, revisione): alti quanto il tocco minimo, e "Non presentati"
+   lontano da "Arrivati", in fondo alla riga. */
+.azioni--piccole button {
+  min-height: var(--tocco-minimo);
+}
+
+.azione-lontana {
+  order: 3;
+  margin-left: auto;
+}
+
+/* "Annulla" dopo un cambio di stato: una barra in basso al centro, sopra anche la piantina a tutto schermo. */
+.annulla-ultimo {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--spazio-5) + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: var(--spazio-4);
+  max-width: calc(100vw - 2 * var(--spazio-4));
+  padding: var(--spazio-2) var(--spazio-2) var(--spazio-2) var(--spazio-4);
+  border: 1px solid var(--bordo);
+  border-radius: var(--raggio-grande);
+  background: var(--superficie-alta);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+}
+
+.annulla-ultimo span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.annulla-ultimo button {
+  flex-shrink: 0;
+  color: var(--accento);
+  font-weight: 600;
+}
+
+/* "Arrivati" nelle righe della Serata: salvia (il colore degli arrivati), contorno e testo, non pieno. */
+.tasto-arrivati {
+  border-color: var(--successo);
+  color: var(--successo);
+  font-weight: 600;
+}

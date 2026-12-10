@@ -32,6 +32,9 @@ export function Serata() {
   /** "Piantina": la piantina della serata a tutto schermo (la lista resta la vista principale). */
   const [piantinaAperta, setPiantinaAperta] = useState(false);
   const [messaggio, setMessaggio] = useState<string | null>(null);
+  /** Ultimo cambio di stato, per poterlo annullare per qualche secondo (un tocco sbagliato in servizio). */
+  const [ultimo, setUltimo] = useState<{ prima: Prenotazione; testo: string } | null>(null);
+  const timerUltimo = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [assegnando, setAssegnando] = useState(false);
   /** Ricerca per nome (o telefono): a che tavolo va una prenotazione. */
   const [ricerca, setRicerca] = useState('');
@@ -99,11 +102,36 @@ export function Serata() {
     const arrivatoAlle = stato === 'arrivato' || stato === 'andato_via' ? p.arrivatoAlle : undefined;
     try {
       await (await getDati()).salvaPrenotazione({ ...p, stato, arrivatoAlle, andatoViaAlle: undefined });
+      mostraAnnulla(p, `${p.nome}: ${TESTO_CAMBIO[stato]}`);
     } catch (e) {
       setErrore(messaggioErrore(e));
     }
     await carica(data);
   }
+
+  function mostraAnnulla(prima: Prenotazione, testo: string) {
+    if (timerUltimo.current) clearTimeout(timerUltimo.current);
+    setUltimo({ prima, testo });
+    timerUltimo.current = setTimeout(() => setUltimo(null), SECONDI_ANNULLA * 1000);
+  }
+
+  /** Rimette la prenotazione com'era prima dell'ultimo tocco (stato e orari). */
+  async function annullaUltimo() {
+    if (!ultimo) return;
+    if (timerUltimo.current) clearTimeout(timerUltimo.current);
+    setUltimo(null);
+    setErrore(null);
+    try {
+      await (await getDati()).salvaPrenotazione(ultimo.prima);
+    } catch (e) {
+      setErrore(messaggioErrore(e));
+    }
+    await carica(data);
+  }
+
+  useEffect(() => () => {
+    if (timerUltimo.current) clearTimeout(timerUltimo.current);
+  }, []);
 
   if (!dati) return errore ? <p class="avviso-errore">{errore}</p> : null;
   const pronti = dati.data === data;
@@ -210,7 +238,7 @@ export function Serata() {
       {/* Contatori in una riga sottile: lo spazio va alle liste. */}
       <div class="contatori-serata" aria-live="polite">
         <Contatore valore={r.personeAttese} etichetta="persone attese" />
-        <Contatore valore={r.personeArrivate} etichetta="arrivate" />
+        <Contatore valore={r.personeATavola} etichetta="a tavola" />
         <Contatore valore={r.prenotazioniDaArrivare} etichetta={r.prenotazioniDaArrivare === 1 ? 'tavolo da arrivare' : 'tavoli da arrivare'} />
         <Contatore valore={r.tavoliLiberi} di={r.tavoliTotali} etichetta="tavoli liberi" />
         {seggioloniInUso > 0 && (
@@ -314,7 +342,7 @@ export function Serata() {
               <h1 id="titolo-piantina-serata">Piantina</h1>
               <span class="sottotitolo">{titoloData(data)}</span>
             </div>
-            <button type="button" class="primario" onClick={() => setPiantinaAperta(false)}>
+            <button type="button" onClick={() => setPiantinaAperta(false)}>
               Fine
             </button>
           </header>
@@ -378,6 +406,15 @@ export function Serata() {
             }
           }}
         />
+      )}
+
+      {ultimo && (
+        <div class="annulla-ultimo" role="status">
+          <span>{ultimo.testo}</span>
+          <button type="button" onClick={() => void annullaUltimo()}>
+            Annulla
+          </button>
+        </div>
       )}
     </section>
   );
@@ -462,10 +499,21 @@ function oraDi(iso: string): string {
   return Number.isNaN(d.getTime()) ? '' : `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
+/** Secondi in cui resta il tasto "Annulla" dopo un cambio di stato. */
+const SECONDI_ANNULLA = 8;
+
+const TESTO_CAMBIO: Record<StatoPrenotazione, string> = {
+  in_attesa: 'di nuovo in attesa',
+  arrivato: 'arrivati',
+  andato_via: 'andati via',
+  non_presentato: 'non presentati',
+  cancellata: 'cancellata',
+};
+
 function AzioniScheda({ p, onStato, onModifica }: Pick<PropsScheda, 'p' | 'onStato' | 'onModifica'>) {
   return (
     <div class="azioni azioni--piccole">
-      <AzioniStato p={p} onStato={onStato} />
+      <AzioniStato p={p} onStato={onStato} inRiga />
       <button type="button" onClick={onModifica}>
         Modifica
       </button>
@@ -473,16 +521,21 @@ function AzioniScheda({ p, onStato, onModifica }: Pick<PropsScheda, 'p' | 'onSta
   );
 }
 
-/** Pulsanti per cambiare lo stato (Arrivati, Andati via, Annulla...): nella scheda e nella piantina. */
-function AzioniStato({ p, onStato }: Pick<PropsScheda, 'p' | 'onStato'>) {
+/**
+ * Pulsanti per cambiare lo stato (Arrivati, Andati via, Annulla...): nella scheda e nella piantina.
+ * Nelle righe della lista "Arrivati" è salvia e non terracotta: il terracotta pieno resta all'azione principale
+ * della pagina ("Nuova prenotazione"), non ripetuto su ogni riga (revisione 2026-12-10).
+ */
+function AzioniStato({ p, onStato, inRiga = false }: Pick<PropsScheda, 'p' | 'onStato'> & { inRiga?: boolean }) {
   return (
       <>
         {p.stato === 'in_attesa' && (
           <>
-            <button type="button" class="primario" onClick={() => onStato('arrivato')}>
+            <button type="button" class={inRiga ? 'tasto-arrivati' : 'primario'} onClick={() => onStato('arrivato')}>
               Arrivati
             </button>
-            <button type="button" onClick={() => onStato('non_presentato')}>
+            {/* Lontano da "Arrivati": è il tocco sbagliato che fa più danno. */}
+            <button type="button" class="azione-lontana" onClick={() => onStato('non_presentato')}>
               Non presentati
             </button>
           </>
@@ -490,11 +543,11 @@ function AzioniStato({ p, onStato }: Pick<PropsScheda, 'p' | 'onStato'>) {
         {p.stato === 'arrivato' && (
           <>
             <span class={`distintivo distintivo--${p.stato}`}>{NOMI_STATO[p.stato]}</span>
-            <button type="button" class="primario" onClick={() => onStato('andato_via')}>
+            <button type="button" class={inRiga ? undefined : 'primario'} onClick={() => onStato('andato_via')}>
               Andati via
             </button>
             <button type="button" onClick={() => onStato('in_attesa')}>
-              Annulla
+              Rimetti in attesa
             </button>
           </>
         )}
@@ -502,7 +555,7 @@ function AzioniStato({ p, onStato }: Pick<PropsScheda, 'p' | 'onStato'>) {
           <>
             <span class={`distintivo distintivo--${p.stato}`}>{NOMI_STATO[p.stato]}</span>
             <button type="button" onClick={() => onStato('arrivato')}>
-              Annulla
+              Sono ancora qui
             </button>
           </>
         )}
@@ -510,7 +563,7 @@ function AzioniStato({ p, onStato }: Pick<PropsScheda, 'p' | 'onStato'>) {
           <>
             <span class={`distintivo distintivo--${p.stato}`}>{NOMI_STATO[p.stato]}</span>
             <button type="button" onClick={() => onStato('in_attesa')}>
-              Annulla
+              Rimetti in attesa
             </button>
           </>
         )}

@@ -18,7 +18,7 @@ import { cercaClienti, clientiNoti, nomeOSenzaNome, segnalazioneTelefono, type C
 import { TAG_PRENOTAZIONE, type TagPrenotazione } from '../data/tipi';
 import { Icona } from './Icone';
 import { ICONA_TAG, NOMI_TAG } from './giorno';
-import { isOra, turnoPerOra } from '../logic/date';
+import { isData, isOra, turnoPerOra } from '../logic/date';
 import { LIMITI } from '../logic/validazione';
 import { messaggioErrore } from './errori';
 import { NOMI_STATO, nomeTavoli, testoPersone, titoloData, type DatiGiorno } from './giorno';
@@ -67,6 +67,9 @@ export function ModuloPrenotazione({ dati, iniziale, predefiniti, onChiudi, onSa
   const [tag, setTag] = useState<TagPrenotazione[]>(iniziale?.tag ?? []);
   const [motivoBlocco, setMotivoBlocco] = useState(iniziale?.motivoBlocco ?? '');
   const [domanda, setDomanda] = useState<Domanda | null>(null);
+  /** "Sposta a un altro giorno" (revisione 2026-12-10): la data nuova, o quella della pagina. */
+  const [nuovaData, setNuovaData] = useState(dati.data);
+  const spostando = !!iniziale && isData(nuovaData) && nuovaData !== dati.data;
   // Cambiando di nuovo le persone (o i tavoli) la domanda non vale più.
   useEffect(() => setDomanda(null), [persone, seggioloni, tavoliIds]);
   /** "Tutta la sera" scelto a mano; `null` = automatico (acceso per i gruppi grandi). */
@@ -164,6 +167,7 @@ export function ModuloPrenotazione({ dati, iniziale, predefiniti, onChiudi, onSa
     setErrore(null);
     if (!isOra(ora)) return setErrore('Orario non valido.');
     if (!personeValide) return setErrore('Il numero di persone deve essere almeno 1.');
+    if (spostando) return void sposta();
     if (seggioloni > Math.max(seggioloniLiberi, 0) && seggioloni > (iniziale?.seggioloni ?? 0)) {
       return setErrore(
         seggioloniLiberi <= 0
@@ -242,6 +246,42 @@ export function ModuloPrenotazione({ dati, iniziale, predefiniti, onChiudi, onSa
     }
   }
 
+  /**
+   * Sposta la prenotazione a un altro giorno: il tavolo si toglie (quel giorno va riassegnato), il turno si
+   * ricalcola con i turni di quella serata, e torna "in attesa".
+   */
+  async function sposta() {
+    if (!iniziale) return;
+    setSalvataggio(true);
+    try {
+      const d = await getDati();
+      const serataNuova = await d.getSerata(nuovaData);
+      await d.salvaPrenotazione({
+        ...iniziale,
+        data: nuovaData,
+        ora,
+        nome: nomeOSenzaNome(nome),
+        persone,
+        seggioloni,
+        telefono,
+        note,
+        tag,
+        motivoBlocco: tag.includes('da-non-riprendere') ? motivoBlocco : undefined,
+        tavoliIds: [],
+        salaId: undefined,
+        turno: turnoPerOra(ora, serataNuova),
+        tuttaSera: undefined,
+        stato: 'in_attesa',
+        arrivatoAlle: undefined,
+        andatoViaAlle: undefined,
+      });
+      onSalvato();
+    } catch (err) {
+      setErrore(messaggioErrore(err));
+      setSalvataggio(false);
+    }
+  }
+
   async function elimina() {
     if (!iniziale) return;
     try {
@@ -276,7 +316,13 @@ export function ModuloPrenotazione({ dati, iniziale, predefiniti, onChiudi, onSa
     <dialog ref={dialogo} class="dialogo" aria-labelledby="titolo-prenotazione" onClose={onChiudi}>
       <form class="modulo modulo-prenotazione" onSubmit={(e) => void salva(e)}>
         <header class="dialogo__testa">
-          <h2 id="titolo-prenotazione">{iniziale ? 'Modifica prenotazione' : 'Nuova prenotazione'}</h2>
+          <div>
+            <h2 id="titolo-prenotazione">{iniziale ? 'Modifica prenotazione' : 'Nuova prenotazione'}</h2>
+            {/* Il giorno sempre scritto: al telefono, con il cliente che detta, si vede per quando si prenota. */}
+            <span class="sottotitolo">
+              <time dateTime={dati.data}>{titoloData(dati.data)}</time>
+            </span>
+          </div>
           <button type="button" class="dialogo__chiudi" aria-label="Chiudi" onClick={() => dialogo.current?.close()}>
             ×
           </button>
@@ -517,6 +563,18 @@ export function ModuloPrenotazione({ dati, iniziale, predefiniti, onChiudi, onSa
             <textarea rows={2} maxLength={LIMITI.note} value={note} onInput={(e) => setNote(e.currentTarget.value)} />
           </label>
 
+          {iniziale && iniziale.stato === 'in_attesa' && (
+            <label class="campo">
+              <span>Sposta a un altro giorno</span>
+              <input type="date" value={nuovaData} onInput={(e) => setNuovaData(e.currentTarget.value || dati.data)} />
+              {spostando && (
+                <span class="suggerimento">
+                  Si sposta a {titoloData(nuovaData)} alle {ora}. Il tavolo si toglie: va riassegnato quel giorno.
+                </span>
+              )}
+            </label>
+          )}
+
           {errore && (
             <p class="avviso-errore" role="alert">
               {errore}
@@ -558,7 +616,7 @@ export function ModuloPrenotazione({ dati, iniziale, predefiniti, onChiudi, onSa
             Annulla
           </button>
           <button type="submit" class="primario" disabled={salvataggio}>
-            {iniziale ? 'Salva' : 'Aggiungi'}
+            {spostando ? 'Sposta' : iniziale ? 'Salva' : 'Aggiungi'}
           </button>
         </footer>
       </form>

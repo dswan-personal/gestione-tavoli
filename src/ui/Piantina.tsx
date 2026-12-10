@@ -971,7 +971,7 @@ export function ContenitorePiantina({ children }: { children: ComponentChildren 
         <Icona nome="zoomPiu" />
       </button>
       {schermoIntero ? (
-        <button type="button" class="primario" onClick={() => setSchermoIntero(false)}>
+        <button type="button" onClick={() => setSchermoIntero(false)}>
           Chiudi
         </button>
       ) : (

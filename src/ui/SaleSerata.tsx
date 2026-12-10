@@ -135,7 +135,7 @@ export function SaleSerata({ dati, onCambiato, onModifica, onChiudi }: Props) {
             Assegna le prenotazioni
           </button>
         </div>
-        <button type="button" class="primario" onClick={fine}>
+        <button type="button" onClick={fine}>
           Fine
         </button>
       </header>

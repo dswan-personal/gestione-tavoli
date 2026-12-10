@@ -213,7 +213,7 @@ export function Impostazioni() {
           senza wifi né internet. Passa solo quello che manca, in tutti e due i sensi.
         </p>
         <div class="azioni">
-          <button type="button" class="primario" onClick={() => setPassaDati(true)}>
+          <button type="button" onClick={() => setPassaDati(true)}>
             Passa i dati
           </button>
         </div>

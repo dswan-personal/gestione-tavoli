@@ -160,7 +160,7 @@ export function PassaDati({ onChiudi }: { onChiudi: () => void }) {
           <h1 id="titolo-passa-dati">Passa i dati</h1>
           <span class="sottotitolo">Tra due dispositivi con i codici QR, senza wifi né internet</span>
         </div>
-        <button type="button" class="primario" onClick={onChiudi}>
+        <button type="button" onClick={onChiudi}>
           {passo.tipo === 'fine' ? 'Fine' : 'Chiudi'}
         </button>
       </header>
@@ -181,10 +181,10 @@ export function PassaDati({ onChiudi }: { onChiudi: () => void }) {
                 riceve aggiunge le prenotazioni che gli mancano e prende le modifiche più recenti.
               </p>
               <div class="azioni">
-                <button type="button" class="primario" onClick={() => manda('da-oggi')}>
+                <button type="button" onClick={() => manda('da-oggi')}>
                   Manda
                 </button>
-                <button type="button" class="primario" onClick={() => leggi("Inquadra il codice dell'altro dispositivo")}>
+                <button type="button" onClick={() => leggi("Inquadra il codice dell'altro dispositivo")}>
                   Ricevi
                 </button>
               </div>
@@ -238,7 +238,7 @@ export function PassaDati({ onChiudi }: { onChiudi: () => void }) {
                   Avanti: inquadra l'altro
                 </button>
               ) : (
-                <button type="button" class="primario" onClick={onChiudi}>
+                <button type="button" onClick={onChiudi}>
                   Fine
                 </button>
               )}

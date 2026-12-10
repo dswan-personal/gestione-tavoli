@@ -12,6 +12,8 @@ export const MINUTI_RITARDO = 15;
 export interface Riepilogo {
   personeAttese: number;
   personeArrivate: number;
+  /** Persone a tavola adesso: arrivate e non ancora andate via (quelle della colonna "Arrivati"). */
+  personeATavola: number;
   prenotazioniDaArrivare: number;
   prenotazioniArrivate: number;
   nonPresentati: number;
@@ -71,6 +73,7 @@ export function riepilogoSerata(
   return {
     personeAttese: somma(attesa),
     personeArrivate: somma(arrivati),
+    personeATavola: somma(delTurno.filter((p) => p.stato === 'arrivato')),
     prenotazioniDaArrivare: attesa.length,
     prenotazioniArrivate: arrivati.length,
     nonPresentati: delTurno.filter((p) => p.stato === 'non_presentato').length,

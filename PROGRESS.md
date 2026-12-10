@@ -923,3 +923,23 @@ non la usa mai (né il tasto, né l'importazione dall'agenda, né il controllo n
 - Logica: `src/logic/sincronia.ts` e `src/logic/qrAnimato.ts`, con test; interfaccia `src/ui/PassaDati.tsx`,
   `src/ui/QrAnimato.tsx`. Provato nel browser (codice letto con jsQR, 18 prenotazioni in 4 codici); la
   fotocamera vera va provata sui due telefoni.
+
+## Revisione con impeccable e prime 5 correzioni (2026-12-10, dal titolare)
+
+- Skill impeccable scaricata da GitHub (`pbakaus/impeccable`) e installata in `~/.claude/skills/impeccable` solo
+  con le istruzioni (SKILL.md e reference): il suo programma (scarica ed esegue un eseguibile) non è installato.
+- Revisione dell'app: 26/40 (Nielsen), 22 punti trovati. Corretti i 5 più gravi:
+  1. Contatore della Serata "a tavola" (`personeATavola`: solo chi è arrivato e non è andato via) al posto di
+     "arrivate", che contava anche gli andati via.
+  2. Tasti di stato alti 48 px, "Non presentati" in fondo alla riga, barra "Annulla" per 8 secondi dopo ogni
+     cambio di stato (rimette la prenotazione com'era); "Annulla" sulle righe diventa "Rimetti in attesa" /
+     "Sono ancora qui".
+  3. Prenotazioni: spegnere il doppio turno con prenotazioni al 2° turno chiede conferma (dice quante e chi).
+  4. Modulo: il giorno sotto il titolo; in modifica (prenotazione in attesa) "Sposta a un altro giorno": il
+     tavolo si toglie, il turno si ricalcola con i turni di quel giorno, torna in attesa.
+  5. Terracotta solo sull'azione principale (vedi DESIGN_SYSTEM.md).
+- Da fare (dalla revisione, non ancora deciso): Serata sul telefono (metà schermo di intestazione, colonne a
+  schede), barra in basso coperta dalla piantina nella pagina Tavoli sul telefono, orari e data tagliati in
+  Prenotazioni sul telefono, nomi minuscoli sui tavoli della piantina, densità delle righe su tablet, nomi dei
+  tasti diversi dai titoli delle viste, salvataggio automatico o con "Salva" non uniforme, promemoria del backup
+  durante il servizio, "Proposto" e "Scelto" quasi uguali, piccoli testi (es. "20 tavoli fisici").

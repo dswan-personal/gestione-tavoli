@@ -47,6 +47,7 @@ export function Prenotazioni() {
     esitoDopoCambio.current = null;
     setMessaggio(esito && !esito.incompleto ? esito.testo : null);
     if (esito?.incompleto) setErrore(esito.testo);
+    setConfermaUnTurno(false);
   }, [data]);
 
   function dopoImportazione(giorno: string, testo: string, incompleto: boolean) {
@@ -78,6 +79,9 @@ export function Prenotazioni() {
     setAssegnando(false);
   }
 
+  /** Spegnere il doppio turno con prenotazioni al 2° turno: prima si chiede (revisione 2026-12-10). */
+  const [confermaUnTurno, setConfermaUnTurno] = useState(false);
+
   async function salvaSerata(s: Serata) {
     setErrore(null);
     try {
@@ -99,6 +103,7 @@ export function Prenotazioni() {
   const daAssegnareTot = dati.prenotazioni.filter(daAssegnare).length;
   const divise = senzaTavoloDivise(dati);
   const haSalaSotto = dati.sale.some((s) => s.id === ID_SALA_SOTTERRANEA);
+  const alSecondo = attive.filter((p) => p.turno === 2 && p.stato !== 'non_presentato');
 
   return (
     <section>
@@ -151,10 +156,47 @@ export function Prenotazioni() {
           <input
             type="checkbox"
             checked={serata.doppioTurno}
-            onChange={(e) => void salvaSerata({ ...serata, doppioTurno: e.currentTarget.checked })}
+            onChange={(e) => {
+              const acceso = e.currentTarget.checked;
+              if (!acceso && alSecondo.length > 0) {
+                e.currentTarget.checked = true;
+                setConfermaUnTurno(true);
+                return;
+              }
+              setConfermaUnTurno(false);
+              void salvaSerata({ ...serata, doppioTurno: acceso });
+            }}
           />
           <span>Doppio turno</span>
         </label>
+        {confermaUnTurno && serata.doppioTurno && (
+          <div class="conferma" role="alert">
+            <p>
+              {alSecondo.length === 1 ? "C'è 1 prenotazione" : `Ci sono ${alSecondo.length} prenotazioni`} al 2° turno (
+              {alSecondo
+                .slice(0, 4)
+                .map((p) => p.nome)
+                .join(', ')}
+              {alSecondo.length > 4 ? '…' : ''}). Con un turno solo nella Serata non si vedono più e i loro tavoli si
+              sovrappongono a quelli del 1° turno. Spegni lo stesso il doppio turno?
+            </p>
+            <div class="azioni">
+              <button
+                type="button"
+                class="pericolo"
+                onClick={() => {
+                  setConfermaUnTurno(false);
+                  void salvaSerata({ ...serata, doppioTurno: false });
+                }}
+              >
+                Sì, spegni
+              </button>
+              <button type="button" onClick={() => setConfermaUnTurno(false)}>
+                No, lascialo
+              </button>
+            </div>
+          </div>
+        )}
         {serata.doppioTurno && (
           <div class="riga-campi">
             <label class="campo">

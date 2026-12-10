@@ -49,6 +49,13 @@ describe('riepilogo della serata', () => {
     });
   });
 
+  it("a tavola: solo chi è arrivato e non è ancora andato via", () => {
+    const lista = [pren(['2'], { persone: 2, stato: 'arrivato' }), pren(['3'], { persone: 4, stato: 'andato_via' })];
+    const r = riepilogoSerata(lista, 1, TAVOLI_INIZIALI, UNIONI_INIZIALI);
+    expect(r.personeATavola).toBe(2);
+    expect(r.personeArrivate).toBe(6);
+  });
+
   it('un doppio diviso conta come due tavoli', () => {
     const r = riepilogoSerata([pren(['7'])], 1, TAVOLI_INIZIALI, UNIONI_INIZIALI);
     expect(r.tavoliTotali).toBe(17);

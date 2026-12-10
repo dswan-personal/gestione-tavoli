@@ -101,7 +101,7 @@
 .calendario__dati strong {
   font-family: var(--font-numeri);
   font-size: var(--testo);
-  color: var(--accento);
+  color: var(--testo-primario);
 }
 
 .calendario__prenotazioni {
@@ -186,7 +186,8 @@
 .grafico__barra span {
   display: block;
   height: 100%;
-  background: var(--accento);
+  /* Neutre: il terracotta è per le azioni, non per i dati (revisione 2026-12-10). */
+  background: var(--testo-secondario);
   border-radius: 4px;
 }
 

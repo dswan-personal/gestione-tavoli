@@ -97,6 +97,14 @@ Regole grafiche dell'app. Valgono per ogni pagina nuova e per ogni modifica alla
 - **Tag della prenotazione:** chip a pillola con icona (menu fisso, giro pizza, senza glutine, compleanno, da non
   riprendere). Attivo: salvia tenue; "da non riprendere" in corallo. Avviso del numero segnato: riquadro corallo
   tenue con icona, data e motivo; non blocca il salvataggio.
+- **Terracotta pieno solo per l'azione principale della vista** (es. "Nuova prenotazione"), una per vista
+  (revisione impeccable, 2026-12-10). "Fine" e "Chiudi" delle viste a tutto schermo sono neutri; nelle righe
+  della Serata "Arrivati" è salvia (contorno e testo), "Andati via" neutro; nella scheda della piantina
+  "Arrivati" resta pieno. Barre dei grafici e numeri del calendario in colori neutri: i dati non sono azioni.
+- **Tasti di stato:** alti 48 px; "Non presentati" in fondo alla riga, lontano da "Arrivati". Dopo ogni cambio
+  di stato compare per 8 secondi una barra in basso "Bianchi: arrivati · Annulla" (sopra il menu sul telefono).
+  "Annulla" sulle righe ora si chiama "Rimetti in attesa" (o "Sono ancora qui" dopo "Andati via").
+- **Modulo prenotazione:** sotto il titolo sempre il giorno ("giovedì 17 dicembre").
 - **Conferme:** mai `confirm()` del browser: `PulsanteConferma` fa comparire la domanda nella pagina.
 - **Viste a tutto schermo** (es. "Modifica sale"): intestazione sottile con titolo, modi e "Fine". Esc chiude.
 - **Passa i dati (QR animati):** vista a tutto schermo; all'inizio due schede, «Da un dispositivo all'altro» (Manda / Ricevi) e «In tutti e due i sensi» (Scambia); poi un passo alla volta al centro (titolo numerato, codice o
